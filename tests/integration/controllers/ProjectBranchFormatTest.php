@@ -208,7 +208,8 @@ class ProjectBranchFormatTest extends WebControllerTestCase
      */
     public function testRegressionTheNewProjectFormSavesAManualProjectWithABranchTypedUnderGit(string $branch): void
     {
-        $this->loginAs($this->createUserWithRole('branch-format-manual-creator', 'operator'));
+        // Creating a manual project needs project.local-path (admins, LocalPathPolicy).
+        $this->loginAs($this->createUserWithRole('branch-format-manual-creator', 'admin'));
         $name = 'branch-format-manual-' . uniqid('', true);
         // The form sends the hidden Git fields too.
         $this->setPost(['Project' => [

@@ -11,6 +11,7 @@ use app\models\AuditLog;
 use app\models\Project;
 use app\controllers\api\v1\traits\ApiTeamScopingTrait;
 use app\services\LintService;
+use app\services\LocalPathPolicy;
 use app\services\ProjectService;
 use yii\data\ActiveDataProvider;
 use yii\db\ActiveRecord;
@@ -105,6 +106,10 @@ class ProjectsController extends BaseApiController
         $model->created_by = (int)\Yii::$app->user->id;
         $model->status = 'new';
 
+        $refusal = $this->localPathRefusal($model);
+        if ($refusal !== null) {
+            return $this->error($refusal, 403);
+        }
         if (!$model->validate()) {
             return $this->error($this->firstError($model), 422);
         }
@@ -150,6 +155,10 @@ class ProjectsController extends BaseApiController
         $body = (array)\Yii::$app->request->bodyParams;
         $this->applyBody($model, $body);
 
+        $refusal = $this->localPathRefusal($model);
+        if ($refusal !== null) {
+            return $this->error($refusal, 403);
+        }
         if (!$model->validate()) {
             return $this->error($this->firstError($model), 422);
         }
@@ -314,6 +323,18 @@ class ProjectsController extends BaseApiController
         if (array_key_exists('scm_credential_id', $body)) {
             $model->setAttribute('scm_credential_id', SubmittedInteger::orAsSubmitted($body['scm_credential_id']));
         }
+    }
+
+    /**
+     * Why the save of $model is refused (LocalPathPolicy): the body makes
+     * the project manual, a new manual project included, and the caller
+     * lacks project.local-path. The API sets no directory (local_path), so
+     * that is the only change of it a body makes. Answered 403 before the
+     * body is validated.
+     */
+    private function localPathRefusal(Project $model): ?string
+    {
+        return (new LocalPathPolicy())->refusal($model, $this->userCan(LocalPathPolicy::PERMISSION));
     }
 
     /**

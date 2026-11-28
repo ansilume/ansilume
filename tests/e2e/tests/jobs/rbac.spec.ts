@@ -12,6 +12,7 @@ import {
 } from '../../lib/approvals';
 import { HOST_INVENTORY, HOST_TEMPLATE } from '../../lib/inventories';
 import { LOGSTREAM_RUNNING_JOB, seededJobId } from '../../lib/jobs';
+import { SITE_PLAY, VIEW_PLAYBOOK, expectFilesCommit, expectShown, openFilesJob } from '../../lib/project-files';
 import { expectTheJobPageNamesTheRecoveringRun, expectTheListNamesTheRecoveringRun, recoveryJobs } from '../../lib/recovery';
 import { cancelJobIfActive } from '../../lib/runs';
 import { asAdmin } from '../../lib/scoping';
@@ -103,6 +104,29 @@ test.describe('Jobs RBAC', () => {
     } finally {
       await asAdmin(browser, testInfo, (admin) => cancelJobIfActive(admin, jobId));
     }
+  });
+
+  // The commit a job ran (job.scm_revision), whether the server's copy of
+  // its project is at the same one, and its playbook, which links to the
+  // reader for those who may read project files (project.read-files):
+  // commands/E2eProjectFilesSeeder.php, a git project without a team.
+  test('operator sees the commit a job ran and opens its playbook in the reader', async ({ page }) => {
+    await openFilesJob(page);
+
+    await expectFilesCommit(page);
+    const link = page.locator('#job-playbook-link');
+    await expect(link).toHaveText(VIEW_PLAYBOOK);
+    await Promise.all([page.waitForURL(/\/project-file\/view\?/), link.click()]);
+
+    await expectShown(page, 'site.yml', 'yaml', SITE_PLAY);
+  });
+
+  test('viewer sees the commit a job ran and its playbook, without a link into the reader', async ({ page }) => {
+    await openFilesJob(page);
+
+    await expectFilesCommit(page);
+    await expect(page.locator('#job-playbook-link')).toHaveCount(0);
+    await expect(page.locator('#page-content a[href*="/project-file/view"]')).toHaveCount(0);
   });
 
   // An operator launches and re-launches what the operator may operate; a

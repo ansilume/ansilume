@@ -40,9 +40,16 @@ final class RepoPath
      * Where an existing file or directory is inside the root once every
      * symlink is resolved: its path relative to the real root, or null when
      * it is missing, is the root itself or lies outside it.
+     *
+     * A path with a NUL byte names no file: realpath() throws a ValueError
+     * for it, and repository text (a password source of ansible.cfg, a
+     * playbook's vars_files) can hold one.
      */
     public static function realRelative(string $root, string $path): ?string
     {
+        if (str_contains($root . $path, "\0")) {
+            return null;
+        }
         $realRoot = realpath($root);
         $real = realpath($path);
         if ($realRoot === false || $real === false) {

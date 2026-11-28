@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\controllers;
 
+use app\components\JobCommit;
 use app\components\JobInventory;
 use app\components\JobTemplateWarnings;
 use app\models\AuditLog;
@@ -128,6 +129,8 @@ class JobController extends BaseController
             'context' => $contexts->forJob($job, Viewer::current()),
             // The later run of the same job template that recovered a failure; null otherwise.
             'recoveredBy' => RecoveredFailures::recoveredBy([$job])[(int)$job->id] ?? null,
+            // The playbook as launched, the commit the job ran and the server's copy of its project.
+            'commit' => JobCommit::ofJob($job, $this->currentUserId()),
         ]);
     }
 

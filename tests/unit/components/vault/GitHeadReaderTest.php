@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace app\tests\unit\components\vault;
 
 use app\components\vault\GitHeadReader;
+use app\tests\unit\RunsUnprivileged;
+use app\tests\unit\WritesToFifo;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -12,7 +14,9 @@ use PHPUnit\Framework\TestCase;
  */
 class GitHeadReaderTest extends TestCase
 {
+    use RunsUnprivileged;
     use TemporaryTree;
+    use WritesToFifo;
 
     private const SHA1 = 'c59644280db0b2ea2792d572f8ba1843ff8c625f';
     private const SHA256 = '0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0';
@@ -78,6 +82,10 @@ class GitHeadReaderTest extends TestCase
             'ref with a space' => ["ref: refs/heads/my branch\n", ['refs/heads/my branch' => self::SHA1]],
             'ref with a backslash' => ["ref: refs/heads/a\\b\n", ['refs/heads/a\\b' => self::SHA1]],
             'oversized HEAD' => [self::SHA1 . str_repeat("\n", 5000), []],
+            'oversized loose ref, not its older packed one' => ["ref: refs/heads/main\n", [
+                'refs/heads/main' => self::SHA1 . str_repeat("\n", 5000),
+                'packed-refs' => "45d92790e58519bae3bc9b3910d5079126d67500 refs/heads/main\n",
+            ]],
         ];
     }
 
@@ -102,6 +110,79 @@ class GitHeadReaderTest extends TestCase
         $this->assertNull(GitHeadReader::sha($plain . '/missing'));
         $this->assertNull(GitHeadReader::sha($gitFile), 'worktrees and submodules are not supported');
         $this->assertNull(GitHeadReader::sha($noHead));
+    }
+
+    /**
+     * The project file reader asks for the commit in a web request, as the
+     * web server's user: a ref it may not read gives no commit. Regression:
+     * is_readable() asks for the real user, root in the tests, and
+     * file_get_contents() then warned, which the error handler turned into
+     * an exception.
+     *
+     * @return array<string, array{0: string, 1: array<string, string>, 2: string}>
+     */
+    public static function unreadableRefProvider(): array
+    {
+        return [
+            'HEAD' => [self::SHA1 . "\n", [], 'HEAD'],
+            'a loose ref' => ["ref: refs/heads/main\n", ['refs/heads/main' => self::SHA1 . "\n"], 'refs/heads/main'],
+            'packed-refs' => ["ref: refs/heads/main\n", ['packed-refs' => self::SHA1 . " refs/heads/main\n"], 'packed-refs'],
+        ];
+    }
+
+    /**
+     * @dataProvider unreadableRefProvider
+     * @param array<string, string> $files
+     */
+    public function testARefTheWebServerMayNotReadGivesNoCommit(string $head, array $files, string $unreadable): void
+    {
+        $root = $this->repository($head, $files);
+        chmod($root . '/.git/' . $unreadable, 0600);
+
+        $this->assertNull(self::unprivileged(static fn (): ?string => GitHeadReader::sha($root)));
+    }
+
+    /**
+     * A loose ref that is there is the commit, whatever packed-refs says
+     * (git writes the newer one loose): one the web server may not read
+     * gives no commit, not the older packed one.
+     */
+    public function testAnUnreadableLooseRefGivesNoCommitRatherThanAPackedOne(): void
+    {
+        $root = $this->repository("ref: refs/heads/main\n", [
+            'refs/heads/main' => self::SHA1 . "\n",
+            'packed-refs' => "45d92790e58519bae3bc9b3910d5079126d67500 refs/heads/main\n",
+        ]);
+        chmod($root . '/.git/refs/heads/main', 0600);
+
+        $this->assertNull(self::unprivileged(static fn (): ?string => GitHeadReader::sha($root)));
+    }
+
+    /**
+     * Opening a FIFO waits for a writer: HEAD as a FIFO, or as a directory,
+     * gives no commit (WritesToFifo: a reader that opened the FIFO would
+     * return the commit in it instead of hanging).
+     */
+    public function testAHeadThatIsNoFileGivesNoCommit(): void
+    {
+        $fifo = $this->newTree();
+        mkdir($fifo . '/.git');
+        $writer = self::fifoWithWriter($fifo . '/.git/HEAD', self::SHA1 . "\n");
+        try {
+            $this->assertNull(GitHeadReader::sha($fifo));
+            $this->assertFalse(self::fifoWasOpened($writer), 'the reader opened the FIFO');
+        } finally {
+            self::releaseFifo($fifo . '/.git/HEAD', $writer);
+        }
+        $directory = $this->newTree();
+        mkdir($directory . '/.git/HEAD', 0755, true);
+
+        $this->assertNull(GitHeadReader::sha($directory));
+    }
+
+    public function testAnEmptyHeadGivesNoCommit(): void
+    {
+        $this->assertNull(GitHeadReader::sha($this->repository('')));
     }
 
     /**

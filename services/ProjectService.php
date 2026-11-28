@@ -269,8 +269,16 @@ class ProjectService extends Component
      */
     public function localPath(Project $project): string
     {
-        $base = (string)\Yii::getAlias(rtrim($this->workspacePath, '/'));
-        return $base . '/' . $project->id;
+        return $this->workspace() . '/' . $project->id;
+    }
+
+    /**
+     * The directory that holds the checkouts of git projects, each at
+     * <workspace>/<project ID> (localPath()).
+     */
+    public function workspace(): string
+    {
+        return (string)\Yii::getAlias(rtrim($this->workspacePath, '/'));
     }
 
     /**

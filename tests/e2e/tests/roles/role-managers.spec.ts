@@ -30,8 +30,12 @@ function permissionRefused(permission: string): string {
 /** app\models\RoleForm::NOT_HELD_HINT. */
 const NOT_HELD_HINT = 'Permissions you do not hold are disabled: you can grant only what you hold.';
 
-/** Permissions e2e-role-editor lacks: user and approval-rule management, launching. */
-const NOT_HELD = ['user.view', 'user.update', 'approval-rule.update', 'job.launch'];
+/**
+ * Permissions e2e-role-editor lacks: user and approval-rule management,
+ * launching, reading project files and setting the directories of manual
+ * projects (the default role viewer holds neither).
+ */
+const NOT_HELD = ['user.view', 'user.update', 'approval-rule.update', 'job.launch', 'project.read-files', 'project.local-path'];
 
 /** Permissions e2e-role-editor holds: through its role, and through the default role viewer. */
 const HELD = ['role.view', 'role.update', 'project.view', 'job.view'];

@@ -133,9 +133,10 @@ The builds need Docker Hub (`php:8.5-fpm`, `composer:2.10`), which limits
 anonymous pulls: `docker login` lifts the limit. When a build fails after
 `git pull`, the running containers already serve the new code without its
 migrations: fix the cause and run step 3 again, or go back to the release
-you updated from until a build gets through (`git checkout v2.15.1` from
-2.15.1, `git checkout v2.14.0` from 2.14.0, `git checkout v2.13.1` from
-2.13.1, `git checkout v2.12.2` from 2.12.2; right after `git pull`,
+you updated from until a build gets through (`git checkout v2.15.3` from
+2.15.3, `git checkout v2.15.1` from 2.15.1, `git checkout v2.14.0` from
+2.14.0, `git checkout v2.13.1` from 2.13.1, `git checkout v2.12.2` from
+2.12.2; right after `git pull`,
 `git describe --tags ORIG_HEAD` names it, and a commit after a release as
 `v2.13.1-1-gc017f1c`, which `git checkout` takes too), and
 `git checkout main` again before the next update. Updating from 2.13.1 or
@@ -185,6 +186,321 @@ Run the diagnostics script if anything looks wrong:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ansilume/ansilume/main/bin/diagnose | bash
 ```
+
+---
+
+## After updating from 2.15.3 or older: project files, a job's commit, manual project directories
+
+Operators and admins read the files of a git project in the web UI and the
+API, a job records the commit it ran, and only admins set the directory of
+a manual project, which may no longer lie inside the checkout of another
+project.
+
+**Who must act:**
+
+- **Admins:** check the manual projects (see **Manual projects whose
+  directory is refused**) and the custom roles (see **Custom roles**).
+- **Admins:** check the repositories of git projects for plaintext secrets
+  before the update: afterwards operators read every file of the projects
+  they see (see **Known limits of the reader**).
+- **Admins:** a custom role that assigns the operator role, or changes the
+  users who hold it, without containing it needs `project.read-files` to
+  keep doing so (see **Custom roles**).
+- **Runners:** update them to see the commit of each job (see **A job
+  records its commit**). Runners of older releases keep working.
+- Nothing else: the update needs no new setting in `.env` and no new
+  service, and runs two migrations (see **Database**).
+
+**Read the files of a project.** The project page links its detected
+playbooks and the files of its repository structure to a page that shows
+one file (`/project-file/view?id=<project>&path=<file>`), and so do the
+page of a job template and the page of a job, for their playbook. It shows
+every file of a git project's checkout on the server, not only playbooks,
+as text with line numbers and syntax highlighting. Git stays the only way
+to change a file: there is no editor and no download. The page shows the
+server's copy from the last sync and does not sync when it opens; a user
+who may sync the project (`project.update` and operator access to it) gets
+a **Sync** button. Its header names the branch, the commit of the checkout
+when the file was read (short, the full commit in its title), when the
+project last synced and its status, and says
+`Jobs fetch the head of <branch> when they start; this is the server's copy from the last sync.`
+Manual projects are not read in this release:
+`Ansilume shows the files of git projects only.`
+
+**Who may read them.** Reading needs the new permission
+`project.read-files` ("Read project files"), which the update grants to
+operator and admin, not to viewer, the default role of every signed-in
+user, and view access to the project, as the project page does: a user who
+holds the permission but may not see the project gets `403` with
+`You do not have access to this project.` on the page and `Forbidden.`
+from the API. A viewer sees the project page
+and its repository structure as before, without the links.
+
+**What the page shows.** The file as the checkout holds it, never
+decrypted; the reader runs nothing either:
+
+- a whole-file vault as an **Ansible Vault** badge with
+  `The whole file is encrypted with Ansible Vault; its content is not shown.`
+  and no content;
+- each inline vault value as `[vault-encrypted]` on its first line, the
+  other lines of the value empty, so that every line keeps its number,
+  under a note such as `Inline vault values shown as [vault-encrypted]: 2.`:
+  a `!vault |` or `!vault >` block, and every other `$ANSIBLE_VAULT;`
+  envelope at the start of a value, in a single- or double-quoted value
+  (YAML or JSON, `{"__ansible_vault": "$ANSIBLE_VAULT;…"}` included, in flow
+  mappings and sequences too) up to its closing quote, and in a plain value,
+  such as after the verbatim tag `!<!vault> |`, to the end of its line with
+  the lines of hex digits after it; a mention of `ANSIBLE_VAULT` without the
+  envelope stays;
+- the credentials of URLs (`https://user:token@git.example.com/...`)
+  redacted, as in the output of a sync;
+- invalid UTF-8 replaced, line ends made LF, a byte order mark left out.
+
+It highlights YAML, Jinja2, Python, shell, INI (`.ini`, `.cfg`, `.conf`),
+TOML, Markdown and JSON in the browser, from the text it shows; a file of
+more than 200000 bytes or 5000 lines is shown without, with
+`Shown without highlighting: the reader highlights files of up to 200000 bytes and 5000 lines.`
+An empty file shows `The file is empty.`
+
+**What the page refuses.** Each refusal names its reason, on the page and
+in the API, and is answered with this HTTP status:
+
+| Outcome | Status | Reason |
+|---|---|---|
+| `invalid_path` | 400 | `The path must be text.`, `Name the file to show: the path is empty.`, `The path is longer than 512 bytes.`, `The path contains a control character.` or `The path contains a ".." segment.` |
+| `hidden_path` | 403 | `Files and directories whose name starts with "." are not shown.`: `.git/config` holds the remote URL with its credentials |
+| `outside` | 403 | `The path leads outside the checkout or through a symlinked directory.`; a symlinked file is shown when it leads to a file inside the checkout whose path there has no segment that starts with `.` (else `hidden_path`) |
+| `password_source` | 403 | `The file is a vault password source of the project and is not shown.`: the `vault_password_file` and every source of `vault_identity_list` of the root `ansible.cfg`, files and scripts, and `.vault_pass`, `.vault_password`, `vault_pass.txt`, `vault_password.txt` and `.vault-password` in the root |
+| `not_found` | 404 | `The checkout has no file at this path.` |
+| `unreadable` | 404 | `The file exists, but the web server may not read it.`, also a file in a directory it may list but not enter, which the listing marks unreadable |
+| `not_a_file` | 422 | `The path names a directory or another entry that is not a regular file.` |
+| `too_large` | 413 | `The file has 600000 bytes; the reader shows files of up to 524288 bytes.` |
+| `binary` | 415 | `The file is binary: it has a NUL byte in its first 8192 bytes.` |
+| `not_synced` | 409 | `Ansilume shows the files of git projects only.` or `The project has no checkout on the server yet: sync it first.`, also before the first sync of a git project, whatever directory is at its path |
+| `syncing` | 409 | `The project is syncing: open the file again once the sync has finished.` or `The checkout changed while the file was read: open it again.` |
+| `cfg_unreadable` | 409 | `The repository's ansible.cfg cannot be read, so Ansilume cannot tell which files hold vault passwords: no file of the project is shown until it can be read.` |
+
+The last one refuses every file of the project while the root of its
+checkout has an `ansible.cfg` that the server cannot read: a directory, a
+symlink out of the checkout or to nothing, a file larger than 1000000 bytes
+or one the web server's user may not read (see
+[troubleshooting.md](troubleshooting.md#reading-a-project-file-the-repositorys-ansiblecfg-cannot-be-read)).
+
+**Every read is audited.** Each request for a file that passes the access
+checks writes one `project.file-read` audit entry, refusals included: the
+project, the user, the path, the commit, the size, the outcome and `via`
+(`web` or `api`), never the content.
+
+**API.** `GET /api/v1/projects/{id}/files` (`project.view` and view access
+to the project, as the project page; not audited) lists what the project
+page lists: `branch`, `commit`, `last_synced_at`, `status`, `playbooks`,
+`tree`, `unreadable` and `note`.
+`GET /api/v1/projects/{id}/files/content?path=<file>`
+(`project.read-files` and view access) answers `path`, `commit`, `bytes`,
+`language`, `whole_file_vault`, `masked_values` and `content` (null for a
+whole-file vault), or a refusal with its status as
+`{"error": {"message": "<reason>", "outcome": "<outcome>"}}`.
+
+**Known limits of the reader.**
+
+- Plaintext secrets committed to a repository are shown as they are
+  committed: a password in `group_vars/all.yml` without Ansible Vault is
+  shown to everyone who may read the project's files. They belong in
+  Ansible Vault: encrypt them, and change a secret that was committed in
+  plaintext, as the repository's history keeps it.
+- The page shows the server's copy from the last sync. A job fetches the
+  head of the branch when it starts, which can be newer: the job page
+  names the commit the job ran (see **A job records its commit**).
+- A sync that swaps a directory of the path, or the file, for a symlink
+  while the file is read is caught: after the open the reader checks that
+  the file it opened is the one at the path it checked, and refuses it with
+  `The checkout changed while the file was read: open it again.` A sync
+  that swaps it and swaps it back between those two checks remains
+  possible: PHP offers no `openat()` or `O_NOFOLLOW` that would close the
+  gap. The commit check and the project's syncing status stay the other
+  guards.
+
+**A job records its commit.** A runner of this release reads the commit of
+its checkout of a git project after its sync and reports it with the job's
+completion (`scm_revision`), also when the job fails after the sync. The
+job page shows it in a **Commit** row, short, with the full commit in its
+title, and says whether the server's copy is at the same commit:
+`The server's copy of the project is at the same commit.` or
+`The server's copy of the project differs: it is at <commit>.` A
+**Playbook** row names the playbook the job was launched with and links it
+to the reader (**View playbook**) for those who may read the project's
+files. Both go by the project the job was launched in: a user who may not
+see that project, as after its job template moved to another team's
+project, sees the commit without the comparison and the link.
+
+Every job of the API has `scm_revision` (`GET /api/v1/jobs` and
+`/api/v1/jobs/{id}`, and the answers of `POST /api/v1/jobs` and
+`POST /api/v1/jobs/{id}/cancel`); one job, not the list, adds `playbook`,
+`project_id` (null for a caller who may not see it) and `server_commit`,
+the commit of the server's copy when there is one to compare.
+
+A job has no commit when it ran before the update, in a manual project, on
+a runner of an older release, or when its sync failed. The server stores
+none for a value of another shape, which never fails the completion, and
+none for a job whose launch names no git project. A job put back in the
+queue (`JOB_RECLAIM_MODE=requeue`) loses the commit of its stuck run.
+Update the runners to get commits (see
+[runners.md](runners.md#network-requirements)).
+
+**Only admins set the directory of a manual project.** Up to 2.15.3
+everyone with `project.create` or `project.update`, operators by default,
+set a manual project's directory to any directory on the server, and a new
+project belongs to no team, so every signed-in user may see it. An
+operator could point one at the checkout of another team's git project
+(`runtime/projects/<id>`) and read its files through the project page,
+Parse Inventory, lint and the vault scan. Now:
+
+- Setting or changing the directory of a manual project, making a project
+  manual (a new manual project included) and changing the `local_path` of
+  a git project need the new permission `project.local-path` ("Set the
+  server directory of manual projects"), which the update grants to admin
+  only. Operators no longer create manual projects. On the edit form of a
+  manual project the **Local Path** field is disabled for them, with the
+  hint `Only administrators set the server directory of a manual project.`,
+  and their save keeps the stored directory; the **Type** of the form
+  offers them no **Manual (no SCM)**, except on the edit form of a manual
+  project. A form that sets one anyway, or switches a project to manual,
+  gets that message as the field's error, and the API answers `403` with it to `POST /api/v1/projects` of a
+  manual project and to a `PUT` that makes a project manual; nothing is
+  saved (see
+  [troubleshooting.md](troubleshooting.md#the-local-path-of-a-manual-project-is-disabled-only-administrators-set-it)).
+- For everyone, admins included, a manual project's directory may not lie
+  inside the checkout of another project
+  (`The directory lies inside the checkout of another project.`), which is
+  `runtime/projects/<ID>` of another project, nor be `runtime/projects`,
+  which holds the checkouts of all projects, or a directory above it, such
+  as `runtime`, `@runtime` or `/var/www`
+  (`The directory holds the checkouts of all projects.`). A directory in
+  `runtime/projects` whose name is no number, such as
+  `runtime/projects/playbooks`, is no checkout and is allowed. The rule reads
+  the directory as it is named, with `.` and `..` resolved, and where it
+  really is after symlinks; a directory in the checkout of another project
+  is refused by its name even where the server does not have it, as a
+  runner may. It is checked on every save, as the error of the **Local
+  Path** field or the `422` of `PUT /api/v1/projects/{id}`, and whenever the
+  directory is read: the project page says it instead of listing files,
+  and Parse Inventory, lint and the vault scan say it instead of reading
+  (see
+  [troubleshooting.md](troubleshooting.md#saving-a-manual-project-is-refused-the-directory-belongs-to-other-projects)).
+- A job of such a project fails when a runner claims it, before any
+  credential is decrypted, with a log such as
+  `Job aborted before execution: the directory of manual project #12 "web" is refused: The directory lies inside the checkout of another project. Ask an administrator to set another directory in the project settings, then launch the job template again. The job did not run: no credentials were decrypted or sent to the runner.`;
+  its `job.finished` audit entry records
+  `claim_refusal: project_directory_refused` and `project_id` (see
+  [troubleshooting.md](troubleshooting.md#job-aborted-before-execution-the-directory-of-the-manual-project-is-refused)).
+- A job of a git project runs in the project's checkout
+  (`runtime/projects/<id>`), whatever `local_path` the project had stored,
+  before its first sync too: up to 2.15.3 such a job ran in
+  `/tmp/ansilume/projects`, which every git project shared before its
+  first sync.
+
+The rule cannot see a runner's own filesystem: a manual project's directory
+that is a symlink into a checkout only on a runner, where the server cannot
+follow it, is not refused there. Only admins set such directories now.
+
+**Manual projects whose directory is refused.** After the update, an admin
+checks the manual projects. This read-only query, with the database client
+of the `db` container or your own client for an external database, lists
+them with their directories as stored and who created them; on a default
+installation it lists the Selftest project, whose directory
+`/var/www/ansible/selftest` is allowed:
+
+```bash
+docker compose exec db sh -c 'mariadb -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"'
+```
+
+```sql
+-- Manual projects with their directories
+SELECT p.id, p.name, p.local_path, p.created_by, u.username AS creator
+FROM project p
+JOIN user u ON u.id = p.created_by
+WHERE p.scm_type = 'manual'
+ORDER BY p.id;
+```
+
+Open the page of each project it lists: a refused directory shows
+`The directory lies inside the checkout of another project.` or
+`The directory holds the checkouts of all projects.` in place of its
+playbooks and repository structure, as `note` of
+`GET /api/v1/projects/{id}/files` does. Give such a project a directory of
+its own: copy the files it should hold to a directory outside
+`runtime/projects/<ID>` of another project, mounted into the app and the
+queue-worker or kept in `runtime/projects` under a name that is no number
+(see [deployment.md](deployment.md#architecture)), and set it on the project's
+edit form; or make it a git project of the repository it read. Until then
+every save of it is refused, a rename included, and its jobs fail at the
+claim. What such a project read before the update stays where it was
+stored: the hosts that Parse Inventory stored for its file inventories, its
+vault entries, and the lint output of the project and its job templates.
+Click **Refresh** (Parse Inventory) on each of its file inventories,
+**Rescan** and **Run Lint** on the project page, and **Run Lint** on each
+of its job templates (or save each): each stores the refusal in place of
+what it read.
+
+**Custom roles.** The update grants `project.read-files` to operator and
+admin and `project.local-path` to admin, and changes no other role. A
+custom role that holds `project.create` or `project.update` no longer
+creates manual projects or sets their directories: add
+`project.local-path` to it only if its users should choose which directory
+on the server a project reads, as an admin does. A custom role whose users
+should read the files of projects needs `project.read-files`. A role that
+contains the operator role reads files too. A custom role that held every
+permission of the operator role without containing it, such as a help
+desk's that manages operators, can no longer assign `operator`
+(`You cannot assign the role "operator": it grants permissions you do not hold.`)
+or change or delete the users who hold it
+(`You cannot change or delete this user: they are a superadmin, or a role assigned to them grants permissions you do not hold.`)
+until an admin adds `project.read-files` to it, which also lets its users
+read the files of the projects they see.
+
+**Database.** The update runs two migrations:
+
+- `m000096_000000_add_project_file_permissions`: the permissions
+  `project.read-files` and `project.local-path`, with their grants. It
+  changes only the roles; running it again changes nothing, and a
+  permission that exists keeps its description.
+- `m000097_000000_add_job_scm_revision`: the column `scm_revision` of
+  `job` (`VARCHAR(64)`, null); jobs from before the update have none.
+
+**Going back.** To go back to 2.15.3, first revert the migrations of this
+release, with this release and before you start 2.15.3: once it runs it
+cannot revert them, as it has not their code. `migrate/down 2` reverts
+`m000097` and `m000096`:
+
+```bash
+docker compose exec -u www-data app php yii migrate/down 2 --interactive=0
+```
+
+An installation the quickstart made from source adds
+`-f docker-compose.prebuilt.yml`, as to each `docker compose` command. It
+drops the commits that jobs recorded and removes both permissions with
+their grants, from custom roles too: updating again grants
+`project.read-files` to operator and admin and `project.local-path` to
+admin only. Then pin 2.15.3 (`ANSILUME_IMAGE_TAG=2.15.3`, see
+[Rollback](#rollback)); a source installation started from
+`docker-compose.yml` goes back with `git checkout v2.15.3` and step 3 of
+[Manual update — source (git)](#manual-update--source-git), and the deploy
+role with `ansilume_version: "v2.15.3"`. Runners of this release keep
+working with 2.15.3: it ignores the `scm_revision` of their completions and
+completes the job as before.
+
+Going back also brings back what this release fixes: operators set the
+directories of manual projects again, and a manual project's directory may
+again lie inside the checkout of another project or hold the checkouts of
+all projects, which the project page, Parse Inventory, lint and the vault
+scan then read and its jobs run in. Pin 2.15.3 only for as long as you
+must. Going back to 2.15.1 needs the same `migrate/down 2`. Going back
+further, `migrate/down 7` with this release reverts these two migrations,
+`m000095` and the four of 2.15.0, as going back to 2.14.0 needs, and
+`migrate/down 8` `m000090` too, as going back to 2.13.1 or older needs;
+the rest is as **Going back** of
+[After updating from 2.15.1 or older](#after-updating-from-2151-or-older-php-8513-schedules-in-cuba)
+says.
 
 ---
 
@@ -7947,6 +8263,17 @@ the release that has it; `migrate/down 5` there reverts `m000094` to
 2.15.1 run PHP 8.5.12, with the flaws that 8.5.13 fixes, and run the
 schedules in Cuba an hour late until 2027-03-14: pin them only for as long
 as you must.
+
+To roll back from the update after 2.15.3 (the reader of project files, a
+job's commit and the directories of manual projects; the migrations
+`m000096` and `m000097`), revert its migrations with that release before
+you start 2.15.3: `migrate/down 2` reverts `m000097` and `m000096`, which
+2.15.3 cannot revert once it runs. See **Going back** at the end of
+[After updating from 2.15.3 or older](#after-updating-from-2153-or-older-project-files-a-jobs-commit-manual-project-directories):
+`migrate/down 7` there reverts `m000095` and the four migrations of 2.15.0
+as well, as going back to 2.14.0 needs, and `migrate/down 8` `m000090`
+too, as going back to 2.13.1 or older needs. 2.15.3 lets operators set the
+directories of manual projects again: pin it only for as long as you must.
 
 ---
 

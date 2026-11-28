@@ -72,6 +72,8 @@ class ApiAccessRulesTest extends WebControllerTestCase
             'test' => 'notification-template.update', 'delete' => 'notification-template.delete',
         ],
         'Profile' => ['change-password' => '@'],
+        // The listing needs what the project page needs, the content what the reader page needs.
+        'ProjectFiles' => ['index' => 'project.view', 'content' => 'project.read-files'],
         'ProjectVault' => ['view' => 'project.view', 'scan' => 'project.update'],
         'Projects' => [
             'index' => 'project.view', 'view' => 'project.view', 'create' => 'project.create',

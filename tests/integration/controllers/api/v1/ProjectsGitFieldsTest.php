@@ -90,9 +90,10 @@ class ProjectsGitFieldsTest extends WebControllerTestCase
      */
     public function testRegressionPostOfAManualProjectWithACredentialOfAnotherTypeSavesIt(string $url, string $type): void
     {
-        $operator = $this->createUserWithRole('git-fields-api-creator', 'operator');
-        $credential = $this->createCredential((int)$operator->id, $type);
-        $this->authenticate($operator);
+        // Creating a manual project needs project.local-path (admins, LocalPathPolicy).
+        $admin = $this->createUserWithRole('git-fields-api-creator', 'admin');
+        $credential = $this->createCredential((int)$admin->id, $type);
+        $this->authenticate($admin);
         $name = 'git-fields-api-' . uniqid('', true);
         $this->setBody(['name' => $name, 'scm_type' => Project::SCM_TYPE_MANUAL, 'scm_url' => $url, 'scm_credential_id' => $credential->id]);
 
@@ -210,11 +211,12 @@ class ProjectsGitFieldsTest extends WebControllerTestCase
      */
     public function testACredentialThatDoesNotExistIsRefusedForEveryProject(): void
     {
-        $operator = $this->createUserWithRole('git-fields-api-missing', 'operator');
-        $credential = $this->createCredential((int)$operator->id, Credential::TYPE_TOKEN);
+        // Creating a manual project needs project.local-path (admins, LocalPathPolicy).
+        $admin = $this->createUserWithRole('git-fields-api-missing', 'admin');
+        $credential = $this->createCredential((int)$admin->id, Credential::TYPE_TOKEN);
         $missing = (int)$credential->id;
         $credential->delete();
-        $this->authenticate($operator);
+        $this->authenticate($admin);
 
         foreach ([Project::SCM_TYPE_MANUAL, Project::SCM_TYPE_GIT] as $scmType) {
             $name = 'git-fields-api-missing-' . uniqid('', true);

@@ -12,6 +12,7 @@ use app\commands\E2eExtraVarsEditorSeeder;
 use app\commands\E2eFailingNotificationSeeder;
 use app\commands\E2eInventoryGateSeeder;
 use app\commands\E2eLockedTemplateSeeder;
+use app\commands\E2eProjectFilesSeeder;
 use app\commands\E2eRunnerGroupGuardSeeder;
 use app\commands\E2eScheduleRunAsSeeder;
 use app\commands\E2eSurveyEditorSeeder;
@@ -556,7 +557,11 @@ class E2eControllerTest extends DbTestCase
      *   and E2eTeamScopingSeeder still creates its teams (it creates
      *   e2e-team-beta under a unique name);
      * - e2e-inventory and e2e-approval-rule gate nothing new: the other specs
-     *   launch e2e-template without an approval.
+     *   launch e2e-template without an approval;
+     * - the projects of the project file fixtures (E2eProjectFilesSeeder::
+     *   seedProjects()) are older than e2e-project, so they never push it off
+     *   the first page of the project list (projects/sync-lint.spec.ts); their
+     *   checkouts come at the end of the seed, which the test does not reach.
      *
      * The seed writes the files of its artifact job on the way
      * (E2eArtifactSeeder): the test points @runtime/artifacts at a scratch
@@ -622,6 +627,14 @@ class E2eControllerTest extends DbTestCase
         $this->assertNotNull($admin);
         $this->assertTrue($access->canView((int)$admin->id, (int)$hidden->project_id));
 
+        $e2eProject = Project::findOne(['name' => 'e2e-project']);
+        $this->assertNotNull($e2eProject);
+        foreach ([E2eProjectFilesSeeder::PROJECT, E2eProjectFilesSeeder::TEAM_PROJECT, E2eProjectFilesSeeder::REFUSED_PROJECT] as $name) {
+            $files = Project::findOne(['name' => $name]);
+            $this->assertNotNull($files, "{$name} is restored before the checkouts are written");
+            // The project list shows the newest first; specs find e2e-project on its first page.
+            $this->assertLessThan((int)$e2eProject->id, (int)$files->id, "{$name} is older than e2e-project");
+        }
         $this->assertNull($shared->getAttribute('approval_rule_id'), 'e2e-inventory stays ungated');
         $sharedRule = ApprovalRule::findOne(['name' => E2eApprovalSeeder::RULE]);
         $this->assertNotNull($sharedRule);

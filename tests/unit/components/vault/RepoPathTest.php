@@ -65,6 +65,24 @@ class RepoPathTest extends TestCase
         $this->assertNull(RepoPath::realRelative($base . '/missing', $root . '/dir/file.yml'));
     }
 
+    /**
+     * Regression: a password source of a repository's ansible.cfg with a NUL
+     * byte (vault_password_file = a<NUL>b.txt) reached realpath(), which
+     * throws a ValueError for it, and every read of the project file reader
+     * and every vault scan of that project failed with it. No file has such
+     * a name.
+     */
+    public function testAPathWithANulByteIsNowhereInTheRoot(): void
+    {
+        $root = $this->newTree();
+        $this->put($root, 'a', 'x');
+
+        $this->assertNull(RepoPath::realRelative($root, $root . "/a\0b.txt"));
+        $this->assertNull(RepoPath::realRelative($root, $root . "/a\0"));
+        $this->assertNull(RepoPath::realRelative($root . "\0", $root . '/a'));
+        $this->assertSame('a', RepoPath::realRelative($root, $root . '/a'));
+    }
+
     public function testParent(): void
     {
         $this->assertSame('inventories/prod', RepoPath::parent('inventories/prod/hosts.yml'));

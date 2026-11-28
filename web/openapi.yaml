@@ -218,7 +218,12 @@ tags:
       `job.finished` audit entry names the reason in `claim_refusal`
       (`not_approved`, `inventory_missing`, `inventory_not_recorded`,
       `inventory_empty` or `inventory_no_source`). Launch it again: a job
-      that needs an approval then waits for it.
+      that needs an approval then waits for it. A job of a manual project
+      whose directory lies inside the checkout of another project, or holds
+      the checkouts of all projects, fails the same way, with
+      `project_directory_refused`: an administrator sets another directory
+      first. A job of a git project runs in the project's checkout
+      (`runtime/projects/<id>`), whatever directory the project had stored.
   - name: Schedules
     description: |
       A schedule launches its job template at the times of its cron
@@ -439,7 +444,11 @@ paths:
     post:
       tags: [Projects]
       summary: Create a project
-      description: Requires `project.create`.
+      description: |
+        Requires `project.create`. A manual project (`scm_type` `manual`)
+        also requires `project.local-path` (admins); without it the answer
+        is 403, and nothing is saved:
+        `Only administrators set the server directory of a manual project.`
       requestBody:
         required: true
         content:
@@ -479,6 +488,24 @@ paths:
         Requires `project.update` and operator access. Changing
         `vault_password_source` is audited as `project.vault-source-changed`
         and re-checks the project's job templates against the last vault scan.
+        Making a git project manual (`scm_type` `manual`) also requires
+        `project.local-path` (admins); without it the answer is 403, and
+        nothing is saved:
+        `Only administrators set the server directory of a manual project.`
+        Everyone who may update a manual project changes the rest of it.
+
+        The directory of a manual project, which only the web UI sets, never
+        lies inside the checkout of another project (`runtime/projects/<id>`)
+        nor holds the checkouts of all projects (`runtime/projects` itself or
+        a directory above it, such as `runtime` or `/var/www`). A manual
+        project stored with such a directory before 2.16.0 is refused on
+        every `PUT`, a rename included, with 422 and nothing saved, until an
+        administrator sets another directory on its edit page:
+        `The directory lies inside the checkout of another project.` or
+        `The directory holds the checkouts of all projects.` For example
+        `{"name": "web"}` for a manual project whose directory is
+        `/var/www/runtime/projects/3`, the checkout of project 3, answers
+        `{"error": {"message": "The directory lies inside the checkout of another project."}}`.
       requestBody:
         required: true
         content:
@@ -560,6 +587,232 @@ paths:
         '200': { $ref: '#/components/responses/ProjectVaultResponse' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/projects/{id}/files:
+    get:
+      tags: [Projects]
+      summary: The files of a project on the server
+      description: |
+        Requires `project.view` and view access to the project, as the
+        project page, which lists the same: the server's copy of a git
+        project (its checkout from the last sync, `runtime/projects/<id>`),
+        or the directory of a manual project. Jobs fetch the head of the
+        branch when they start; this is the server's copy from the last
+        sync. `branch` is a git project's branch (null for a manual
+        project), `commit` the commit the files are at, read when the
+        request reads them (null without a checkout, or for a directory
+        that is no git working copy).
+
+        `playbooks` are the playbooks the project page detects (YAML files
+        in the root and below `playbooks/` whose document is a list),
+        `tree` the entries up to five levels deep without hidden ones (a
+        symlink is a `link`, never followed), and `unreadable` the paths the
+        web server may not read, relative to the checkout (`.` for the
+        checkout itself); none while the project syncs, as a sync replaces
+        files while they are read. A git project without a checkout, and a
+        manual project whose directory cannot be found, lies inside the
+        checkout of another project or holds the checkouts of all projects,
+        list nothing. `note` is what the project page says about the
+        listing: why it lists nothing, or which paths the web server may not
+        read; null when there is nothing to say. The `rel` of a file is the
+        `path` that `GET /api/v1/projects/{id}/files/content` takes for a git
+        project; a manual project's files are listed, but their content is
+        not shown (`not_synced`, 409).
+
+        Names are listed as the repository holds them, as valid UTF-8: in a
+        name that is no UTF-8, each invalid byte sequence is replaced by `?`
+        (in `name`, `rel`, `playbooks`, `unreadable` and `note`). The `rel`
+        of such an entry does not name its file, and cannot be passed to
+        `GET /api/v1/projects/{id}/files/content`. Not audited, as the
+        project page: it shows no file's content.
+      parameters: [{ $ref: '#/components/parameters/IdPath' }]
+      responses:
+        '200': { $ref: '#/components/responses/ProjectFilesResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/projects/{id}/files/content:
+    get:
+      tags: [Projects]
+      summary: One file of a git project's checkout
+      description: |
+        Requires `project.read-files` (admins and operators, not viewers)
+        and view access to the project, as the reader page. The permission
+        comes first, then `404` for an unknown project, then `403` without
+        view access, before anything is read. Git stays the only way to
+        change a file: the API reads, it never writes.
+
+        The file of the server's checkout from the last sync, as the reader
+        page shows it: its text, never decrypted; inline vault values
+        (`!vault` blocks, and every `$ANSIBLE_VAULT;` envelope at the start
+        of a quoted or plain value, YAML or JSON) masked as
+        `[vault-encrypted]` (`masked_values` counts them), the
+        credentials in URLs redacted, invalid UTF-8 replaced, line ends
+        made LF. A whole-file vault answers 200 with `whole_file_vault`
+        true and `content` null. Plaintext secrets committed to the
+        repository are shown as they are: they belong in Ansible Vault.
+        `content` is text, not HTML: encode it before a page shows it.
+        `commit` is the checkout's commit when the file was read; jobs fetch
+        the head of the branch when they start.
+
+        Every call that passes these checks is audited once as
+        `project.file-read`, the reader's refusals included: the path, the
+        commit, the size, the outcome and `via: api`, never the content.
+
+        A refusal answers its status with the reason as `message` and the
+        `outcome` (`ProjectFileRefusal`). The outcomes, with their status:
+
+        - `shown` (200): the text.
+        - `vault_file` (200): a whole-file vault, without its content.
+        - `invalid_path` (400): no path, an empty one, a list
+          (`path[]=x`), one longer than 512 bytes, one with a control
+          character or a `..` segment.
+        - `hidden_path` (403): a segment of the path, as requested or where
+          a symlink leads, starts with `.` (`.git/config` holds the remote
+          URL with its credentials).
+        - `outside` (403): the path leads out of the checkout, or through a
+          symlinked directory.
+        - `password_source` (403): a vault password file or script that the
+          root `ansible.cfg` names (`vault_password_file`,
+          `vault_identity_list`), or one of `.vault_pass`,
+          `.vault_password`, `vault_pass.txt`, `vault_password.txt` and
+          `.vault-password` in the root.
+        - `not_found` (404): no file at the path. The query is decoded once,
+          as every query: `path=%2e%2e/x.yml` is `../x.yml` (400), and
+          `path=%252e%252e/x.yml` is the path `%2e%2e/x.yml`, in a directory
+          of that name.
+        - `not_a_file` (422): a directory, a FIFO, a socket or a device.
+        - `unreadable` (404): the file exists, but the web server may not
+          read it, also in a directory it may list but not enter, as
+          `unreadable` of `GET /api/v1/projects/{id}/files` lists it.
+        - `too_large` (413): more than 524288 bytes; the message names the
+          size.
+        - `binary` (415): a NUL byte in its first 8192 bytes.
+        - `not_synced` (409): a manual project (the reader shows the files
+          of git projects only), or a git project before its first sync or
+          without a checkout, whatever directory is at its path: sync it
+          first.
+        - `syncing` (409): the project syncs, or its checkout changed while
+          the file was read: read it again.
+        - `cfg_unreadable` (409): the root `ansible.cfg` cannot be read, so
+          which files hold vault passwords is not known: no file of the
+          project is shown until it can be read.
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+        - name: path
+          in: query
+          required: true
+          description: |
+            The file, relative to the checkout and `/` separated, as `rel`
+            of `GET /api/v1/projects/{id}/files` names it; at most 512
+            bytes.
+          schema: { type: string }
+          example: playbooks/deploy.yml
+      responses:
+        '200': { $ref: '#/components/responses/ProjectFileContentResponse' }
+        '400':
+          description: The path is invalid (`invalid_path`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectFileRefusal' }
+              examples:
+                parent:
+                  summary: A `..` segment
+                  value: { error: { message: 'The path contains a ".." segment.', outcome: invalid_path } }
+                list:
+                  summary: A list (`path[]=x`)
+                  value: { error: { message: 'The path must be text.', outcome: invalid_path } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: |
+            The caller lacks `project.read-files` or view access to the
+            project (`ErrorResponse`, nothing read or audited), or the
+            reader does not show the file (`ProjectFileRefusal`:
+            `hidden_path`, `outside`, `password_source`).
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/ProjectFileRefusal'
+              examples:
+                forbidden:
+                  summary: No permission or no view access
+                  value: { error: { message: Forbidden. } }
+                hidden:
+                  summary: A hidden path
+                  value: { error: { message: 'Files and directories whose name starts with "." are not shown.', outcome: hidden_path } }
+                outside:
+                  summary: A symlink out of the checkout
+                  value: { error: { message: 'The path leads outside the checkout or through a symlinked directory.', outcome: outside } }
+                password:
+                  summary: A vault password file
+                  value: { error: { message: 'The file is a vault password source of the project and is not shown.', outcome: password_source } }
+        '404':
+          description: |
+            An unknown project (`FrameworkError`, nothing read or audited),
+            or no file the web server may read at the path
+            (`ProjectFileRefusal`: `not_found`, `unreadable`).
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/FrameworkError'
+                  - $ref: '#/components/schemas/ProjectFileRefusal'
+              examples:
+                project:
+                  summary: An unknown project
+                  value: { name: Not Found, message: 'Project #42 not found.', code: 0, status: 404 }
+                missing:
+                  summary: No file at the path
+                  value: { error: { message: 'The checkout has no file at this path.', outcome: not_found } }
+                unreadable:
+                  summary: A file the web server may not read
+                  value: { error: { message: 'The file exists, but the web server may not read it.', outcome: unreadable } }
+        '409':
+          description: The project has no checkout to read, syncs, or has an `ansible.cfg` that cannot be read (`not_synced`, `syncing`, `cfg_unreadable`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectFileRefusal' }
+              examples:
+                manual:
+                  summary: A manual project
+                  value: { error: { message: 'Ansilume shows the files of git projects only.', outcome: not_synced } }
+                unsynced:
+                  summary: A git project before its first sync
+                  value: { error: { message: 'The project has no checkout on the server yet: sync it first.', outcome: not_synced } }
+                syncing:
+                  summary: A sync runs
+                  value: { error: { message: 'The project is syncing: open the file again once the sync has finished.', outcome: syncing } }
+                cfg:
+                  summary: The root ansible.cfg cannot be read
+                  value: { error: { message: "The repository's ansible.cfg cannot be read, so Ansilume cannot tell which files hold vault passwords: no file of the project is shown until it can be read.", outcome: cfg_unreadable } }
+        '413':
+          description: The file is larger than the reader shows (`too_large`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectFileRefusal' }
+              examples:
+                large:
+                  summary: A file of 2 MiB
+                  value: { error: { message: 'The file has 2097152 bytes; the reader shows files of up to 524288 bytes.', outcome: too_large } }
+        '415':
+          description: The file is binary (`binary`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectFileRefusal' }
+              examples:
+                binary:
+                  summary: An image
+                  value: { error: { message: 'The file is binary: it has a NUL byte in its first 8192 bytes.', outcome: binary } }
+        '422':
+          description: The path names a directory or another entry that is not a regular file (`not_a_file`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectFileRefusal' }
+              examples:
+                directory:
+                  summary: A directory
+                  value: { error: { message: 'The path names a directory or another entry that is not a regular file.', outcome: not_a_file } }
   /api/v1/projects/{id}/sync:
     post:
       tags: [Projects]
@@ -5250,6 +5503,61 @@ components:
             type: object
             properties:
               data: { $ref: '#/components/schemas/ProjectVault' }
+    ProjectFilesResponse:
+      description: The files of the project on the server
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: { $ref: '#/components/schemas/ProjectFiles' }
+          example:
+            data:
+              branch: main
+              commit: '<commit>'
+              last_synced_at: 1764000000
+              status: synced
+              playbooks: [playbooks/deploy.yml, site.yml]
+              tree:
+                - name: playbooks
+                  rel: playbooks
+                  type: dir
+                  children:
+                    - { name: deploy.yml, rel: playbooks/deploy.yml, type: file, children: [] }
+                - { name: site.yml, rel: site.yml, type: file, children: [] }
+              unreadable: []
+              note: null
+    ProjectFileContentResponse:
+      description: The file, or a whole-file vault without its content
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: { $ref: '#/components/schemas/ProjectFileContent' }
+          examples:
+            shown:
+              summary: A playbook
+              value:
+                data:
+                  path: playbooks/deploy.yml
+                  commit: '<commit>'
+                  bytes: 65
+                  language: yaml
+                  whole_file_vault: false
+                  masked_values: 0
+                  content: "- hosts: web\n  roles:\n    - nginx\n    - { role: app, tags: app }\n"
+            vault:
+              summary: A whole-file vault
+              value:
+                data:
+                  path: group_vars/all/vault.yml
+                  commit: '<commit>'
+                  bytes: 1290
+                  language: yaml
+                  whole_file_vault: true
+                  masked_values: 0
+                  content: null
     ProjectResponse:
       description: Project
       content:
@@ -6752,6 +7060,77 @@ components:
         name: { type: string }
         group: { type: string, nullable: true }
         software_version: { type: string, nullable: true }
+    ProjectFiles:
+      type: object
+      description: The files of a project on the server, as the project page lists them (`GET /api/v1/projects/{id}/files`).
+      required: [branch, commit, last_synced_at, status, playbooks, tree, unreadable, note]
+      properties:
+        branch: { type: string, nullable: true, description: "The branch of a git project; null for a manual project" }
+        commit: { type: string, nullable: true, description: "The commit the files are at (40 or 64 hex characters), read when the request reads them; null without one" }
+        last_synced_at: { type: integer, nullable: true, description: "When the project last synced (Unix time); null before its first sync" }
+        status: { type: string, enum: [new, syncing, synced, error] }
+        playbooks:
+          type: array
+          description: The detected playbooks, relative to the checkout, sorted.
+          items: { type: string }
+        tree:
+          type: array
+          description: The entries of the checkout up to five levels deep, without hidden ones; directories first, then by name.
+          items: { $ref: '#/components/schemas/ProjectFileTreeNode' }
+        unreadable:
+          type: array
+          description: The paths the web server may not read, relative to the checkout (`.` for the checkout itself), sorted; none while the project syncs.
+          items: { type: string }
+        note:
+          type: string
+          nullable: true
+          description: What the project page says about the listing, why it lists nothing or which paths the web server may not read; null when there is nothing to say.
+    ProjectFileTreeNode:
+      type: object
+      required: [name, rel, type, children]
+      properties:
+        name: { type: string, description: "The entry's name; each byte sequence of it that is no UTF-8 replaced by `?`" }
+        rel: { type: string, description: "Its path relative to the checkout: the `path` of `GET /api/v1/projects/{id}/files/content` for a file, unless a byte sequence of it that is no UTF-8 was replaced by `?`" }
+        type: { type: string, enum: [dir, file, link], description: "A symlink is a `link`, never followed" }
+        children:
+          type: array
+          description: The entries of a directory; empty for a file and a link.
+          items: { $ref: '#/components/schemas/ProjectFileTreeNode' }
+    ProjectFileContent:
+      type: object
+      description: One file of a git project's checkout, as the reader shows it (`GET /api/v1/projects/{id}/files/content`).
+      required: [path, commit, bytes, language, whole_file_vault, masked_values, content]
+      properties:
+        path: { type: string, description: "The path read, relative to the checkout" }
+        commit: { type: string, nullable: true, description: "The checkout's commit when the file was read; null when it has none that can be read" }
+        bytes: { type: integer, description: "The file's size on disk" }
+        language:
+          type: string
+          description: |
+            The CodeMirror 5 mode the reader page highlights the text with,
+            by the file's extension: `yaml` (.yml, .yaml), `jinja2` (.j2,
+            .jinja, .jinja2), `python` (.py), `shell` (.sh, .bash),
+            `properties` (INI: .ini, .cfg, .conf, so `ansible.cfg` too),
+            `toml` (.toml), `markdown` (.md), `application/json` (.json);
+            empty for plain text.
+          enum: ['', yaml, jinja2, python, shell, properties, toml, markdown, application/json]
+        whole_file_vault: { type: boolean, description: "The whole file is encrypted with Ansible Vault: `content` is null" }
+        masked_values: { type: integer, description: "How many inline vault values the text shows as `[vault-encrypted]`" }
+        content: { type: string, nullable: true, description: "The text, not encoded for HTML; null for a whole-file vault" }
+    ProjectFileRefusal:
+      type: object
+      description: Why the reader does not show the file, with the HTTP status of its outcome (see `GET /api/v1/projects/{id}/files/content`).
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [message, outcome]
+          properties:
+            message: { type: string, description: "The reason, as the reader page shows it" }
+            outcome:
+              type: string
+              description: The refusal; `shown` and `vault_file` answer 200 instead.
+              enum: [invalid_path, hidden_path, outside, password_source, not_found, not_a_file, unreadable, too_large, binary, not_synced, syncing, cfg_unreadable]
     ProjectList:
       type: object
       properties:
@@ -7396,6 +7775,21 @@ components:
             to that run. Whoever may see the job may see that run: both
             belong to the same job template.
           example: 136
+        scm_revision:
+          type: string
+          nullable: true
+          description: |
+            The commit the job ran: 40 (SHA-1) or 64 (SHA-256) lower-case
+            hex digits, as the runner read it from its checkout of the git
+            project after its sync and reported it with the job's
+            completion. null for a job of a manual project (the server
+            stores no commit for a job whose launch names no git project),
+            for a job that a runner of an older release ran (those report
+            none), for a job that has not run or whose sync failed, and when
+            the runner reported a value of another shape. `JobDetail` adds
+            the commit of the server's copy of the job's project
+            (`server_commit`) to compare it with.
+          example: '<commit>'
         execution_command:
           type: string
           nullable: true
@@ -7426,6 +7820,39 @@ components:
               type: array
               description: The job's credentials as launched, primary first. Never includes secrets.
               items: { $ref: '#/components/schemas/JobCredential' }
+            playbook:
+              type: string
+              nullable: true
+              description: |
+                The playbook the job was launched with, as its launch recorded
+                it: a path in the project, also after the job template got
+                another playbook. null for a job whose launch named none,
+                such as the placeholder job of a workflow approval step.
+              example: site.yml
+            project_id:
+              type: integer
+              nullable: true
+              description: |
+                The project the job was launched in, as its launch recorded
+                it: the project whose checkout the job ran, also after its job
+                template moved to another project. null for a job whose
+                launch named none, when the project was deleted, and when the
+                caller may not view it (it can belong to another team than
+                the job template's project now).
+              example: 3
+            server_commit:
+              type: string
+              nullable: true
+              description: |
+                The commit the server's copy of that project is at now (the
+                copy that `GET /api/v1/projects/{id}/files` shows), to compare
+                with `scm_revision` as the job page does: equal, the server's
+                copy is at the commit the job ran; otherwise it differs. Read
+                only when there is something to compare: null when
+                `scm_revision` or `project_id` is null, for a manual project,
+                and when the copy has no commit that can be read, such as
+                before the project's first sync.
+              example: '<commit>'
             approval_request_id:
               type: integer
               nullable: true

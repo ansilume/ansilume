@@ -5,9 +5,12 @@ declare(strict_types=1);
 /** @var yii\web\View $this */
 /** @var app\models\Project $model */
 /** @var app\models\Credential[] $scmCredentials */
+/** @var bool $maySetDirectory  whether the user sets the server directory of manual projects (LocalPathPolicy) */
 
+use app\controllers\ProjectController;
 use app\models\Credential;
 use app\models\Project;
+use app\services\LocalPathPolicy;
 use yii\helpers\Html;
 use yii\widgets\ActiveForm;
 
@@ -19,6 +22,14 @@ foreach ($scmCredentials as $c) {
 }
 // The form hides the Git fields, with the errors under them, for every type but Git.
 $hiddenGitFieldErrors = $model->scm_type !== Project::SCM_TYPE_GIT ? $model->gitFieldErrors() : [];
+// The directory field is disabled, and so not sent, for users who may not set it.
+$localPathHint = $maySetDirectory ? ProjectController::LOCAL_PATH_HINT : LocalPathPolicy::REFUSED;
+// Users who may not set the directory are not offered Manual (no SCM), a save they could never make; the
+// form of a project stored as manual keeps it, so its save keeps its type.
+$scmTypes = [Project::SCM_TYPE_GIT => 'Git'];
+if ($maySetDirectory || $model->getOldAttribute('scm_type') === Project::SCM_TYPE_MANUAL) {
+    $scmTypes[Project::SCM_TYPE_MANUAL] = 'Manual (no SCM)';
+}
 ?>
 <div class="row justify-content-center">
 <div class="col-lg-7">
@@ -49,10 +60,7 @@ $hiddenGitFieldErrors = $model->scm_type !== Project::SCM_TYPE_GIT ? $model->git
     <?= $form->field($model, 'name')->textInput(['maxlength' => 128, 'autofocus' => true]) ?>
     <?= $form->field($model, 'description')->textarea(['rows' => 3]) ?>
 
-    <?= $form->field($model, 'scm_type')->dropDownList([
-        Project::SCM_TYPE_GIT => 'Git',
-        Project::SCM_TYPE_MANUAL => 'Manual (no SCM)',
-    ]) ?>
+    <?= $form->field($model, 'scm_type')->dropDownList($scmTypes) ?>
 
     <div id="git-fields" <?= $model->scm_type !== Project::SCM_TYPE_GIT ? 'style="display:none"' : '' // xss-ok: hardcoded attribute?>>
 
@@ -69,7 +77,8 @@ $hiddenGitFieldErrors = $model->scm_type !== Project::SCM_TYPE_GIT ? $model->git
         <?= $form->field($model, 'local_path')->textInput([
             'maxlength' => 512,
             'placeholder' => '/opt/playbooks/myproject',
-        ])->hint('Absolute path on the host where playbooks and roles are located. The worker must have read access to this directory.') ?>
+            'disabled' => !$maySetDirectory,
+        ])->hint(Html::encode($localPathHint)) ?>
     </div>
 
     <?= $form->field($model, 'vault_password_source')->dropDownList([

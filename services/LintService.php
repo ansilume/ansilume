@@ -7,6 +7,7 @@ namespace app\services;
 use app\components\ErrorText;
 use app\components\ExceptionLogText;
 use app\components\ProcessStarter;
+use app\components\ProjectCheckout;
 use app\components\StoredLintOutput;
 use app\components\SubprocessEnvironment;
 use app\components\VaultIsolation;
@@ -102,14 +103,13 @@ class LintService extends Component
 
     /**
      * The stored output of a run of a job template whose project has no
-     * path: a manual project without a local path, or a git project whose
-     * checkout has none yet.
+     * path: a manual project without a local path.
      */
     public const NO_LOCAL_PATH = 'No local path configured for this project.';
 
     /**
      * The stored output when the directory of a manual project is missing
-     * where lint runs, in the queue-worker; sprintf(): the path.
+     * where lint runs, in the queue-worker; sprintf(): the path as stored.
      */
     public const PATH_NOT_FOUND = 'Project path not found: %s';
 
@@ -215,12 +215,10 @@ class LintService extends Component
     private function lintProject(Project $project): ?array
     {
         $projectPath = $this->resolveProjectPath($project);
-        if ($projectPath === null) {
-            return null;
-        }
+        if ($projectPath === null || !is_dir($projectPath)) {
+            $missing = $this->missingPathMessage($project);
 
-        if (!is_dir($projectPath)) {
-            return [null, $this->missingPathMessage($project, $projectPath)];
+            return $missing === null ? null : [null, $missing];
         }
 
         if (!$this->isAvailable()) {
@@ -246,12 +244,8 @@ class LintService extends Component
         }
 
         $projectPath = $this->resolveProjectPath($project);
-        if ($projectPath === null) {
-            return [null, self::NO_LOCAL_PATH];
-        }
-
-        if (!is_dir($projectPath)) {
-            return [null, $this->missingPathMessage($project, $projectPath)];
+        if ($projectPath === null || !is_dir($projectPath)) {
+            return [null, $this->missingPathMessage($project) ?? self::NO_LOCAL_PATH];
         }
 
         if (!file_exists($projectPath . '/' . ltrim($template->playbook, '/'))) {
@@ -267,26 +261,44 @@ class LintService extends Component
         return [$exitCode, $output ?: '(no output)'];
     }
 
-    private function missingPathMessage(Project $project, string $projectPath): string
+    /**
+     * Why a run of $project has no directory to lint in: the checkout of a
+     * git project is missing (WORKSPACE_NOT_FOUND); the directory of a
+     * manual project is refused (ProjectCheckout::refusalOf(): it lies
+     * inside the checkout of another project, or holds the checkouts) or is
+     * missing (PATH_NOT_FOUND). Null for a manual project without a
+     * directory.
+     */
+    private function missingPathMessage(Project $project): ?string
     {
-        return $project->scm_type === Project::SCM_TYPE_MANUAL
-            ? sprintf(self::PATH_NOT_FOUND, $projectPath)
-            : self::WORKSPACE_NOT_FOUND;
+        if ($project->scm_type !== Project::SCM_TYPE_MANUAL) {
+            return self::WORKSPACE_NOT_FOUND;
+        }
+        if ((string)$project->local_path === '') {
+            return null;
+        }
+
+        return $this->checkout()->refusalOf($project)
+            ?? sprintf(self::PATH_NOT_FOUND, (string)$project->local_path);
     }
 
     /**
-     * Resolve the filesystem path for a project, regardless of SCM type.
-     * Returns null if no path is configured (e.g. new git project not yet synced).
+     * The directory a run of $project lints in (ProjectCheckout::root()):
+     * the checkout of a git project, the directory of a manual one, never
+     * one inside the checkout of another project or one that holds the
+     * checkouts; null when there is none.
      */
     protected function resolveProjectPath(Project $project): ?string
     {
-        if ($project->scm_type === Project::SCM_TYPE_MANUAL) {
-            return !empty($project->local_path) ? $project->local_path : null;
-        }
+        return $this->checkout()->root($project);
+    }
 
-        /** @var ProjectService $projectService */
-        $projectService = \Yii::$app->get('projectService');
-        return $projectService->localPath($project);
+    private function checkout(): ProjectCheckout
+    {
+        /** @var ProjectCheckout $checkout */
+        $checkout = \Yii::$app->get('projectCheckout');
+
+        return $checkout;
     }
 
     /**

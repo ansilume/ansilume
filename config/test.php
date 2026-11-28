@@ -201,6 +201,12 @@ return [
         'projectService' => [
             'class' => 'app\services\ProjectService',
         ],
+        'projectCheckout' => [
+            'class' => 'app\components\ProjectCheckout',
+        ],
+        'projectFileReader' => [
+            'class' => 'app\services\ProjectFileReader',
+        ],
         'totpService' => [
             'class' => 'app\services\TotpService',
             'rateLimiter' => [

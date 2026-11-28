@@ -1,8 +1,17 @@
 import { test, expect, Page } from '@playwright/test';
-import { expectFlash, expectForbidden, fieldError, postJsonWithPageCsrf, showAnswer } from '../../lib/helpers';
+import { expectFlash, expectForbidden, fieldError, postJsonWithPageCsrf, showAnswer, templateId } from '../../lib/helpers';
 import { LINT_QUEUED, LINT_RAN, expectLintResult, lintQueuedFlash, lintStatus, openProject } from '../../lib/lint';
+import {
+  FILES_PROJECT,
+  FILES_TEMPLATE,
+  LOCAL_PATH_REFUSED,
+  SITE_PLAY,
+  expectShown,
+  readerLinks,
+  readerUrl,
+} from '../../lib/project-files';
 import { NOT_A_CREDENTIAL_ID, gitProjectWithCredential, projectId } from '../../lib/projects';
-import { asAdmin, forgePost } from '../../lib/scoping';
+import { asAdmin, forgePost, indexRows, rowsWhere } from '../../lib/scoping';
 import { BTN_CREATE } from '../../lib/selectors';
 
 // Fixtures from commands/E2eVaultScanSeeder.php: an open project (no team),
@@ -54,6 +63,19 @@ async function createProjectWithUrlCredentials(admin: Page, name: string, url: s
 async function deleteProject(admin: Page, id: string): Promise<void> {
   await admin.goto(`/project/view?id=${id}`);
   await forgePost(admin, `/project/delete?id=${id}`, {}, /\/project\/index/);
+}
+
+/** The manual project of e2e-template, which e2e-operator's team operates (commands/E2eController.php). */
+const OPERATED_MANUAL_PROJECT = 'e2e-project';
+
+/** The Local path of the open project page, as stored. */
+async function shownLocalPath(page: Page): Promise<string> {
+  return ((await page.locator('#page-content dt', { hasText: /^Local path$/ }).locator('xpath=following-sibling::dd[1]').textContent()) ?? '').trim();
+}
+
+/** The server directory field of the open project form, and its hint. */
+function directoryField(page: Page) {
+  return { input: page.locator('#project-local_path'), hint: page.locator('.field-project-local_path .hint-block') };
 }
 
 async function expectVaultCard(page: Page) {
@@ -242,6 +264,120 @@ test.describe('Projects RBAC', () => {
     } finally {
       await asAdmin(browser, testInfo, (admin) => deleteProject(admin, id));
     }
+  });
+
+  // The project file reader (project.read-files: operators and admins, not
+  // viewers). Fixtures: commands/E2eProjectFilesSeeder.php, a git project
+  // without a team.
+  test('operator reads a playbook from the project page in the reader', async ({ page }) => {
+    await openProject(page, FILES_PROJECT);
+    await expect(readerLinks(page, 'project-tree').filter({ hasText: /^main\.yml$/ })).toHaveCount(1);
+
+    await Promise.all([
+      page.waitForURL(/\/project-file\/view\?/),
+      readerLinks(page, 'project-playbooks').filter({ hasText: /^site\.yml$/ }).click(),
+    ]);
+
+    await expectShown(page, 'site.yml', 'yaml', SITE_PLAY);
+  });
+
+  test('viewer sees the files of a git project and the playbook of its template without links into the reader, and the reader refuses them', async ({ page }) => {
+    const id = await openProject(page, FILES_PROJECT);
+    await expect(page.getByTestId('project-playbooks').locator('code', { hasText: /^site\.yml$/ })).toBeVisible();
+    await expect(page.getByTestId('project-tree')).toContainText('main.yml');
+    await expect(page.locator('#page-content a[href*="/project-file/view"]')).toHaveCount(0);
+
+    await page.goto(`/job-template/view?id=${await templateId(page, FILES_TEMPLATE)}`);
+    await expect(page.locator('code#job-template-playbook')).toHaveText('site.yml');
+    await expect(page.locator('a#job-template-playbook')).toHaveCount(0);
+
+    const answer = await page.goto(readerUrl(id, 'site.yml'));
+    expect(answer?.status()).toBe(403);
+    await expectForbidden(page);
+    expect(await page.content(), 'none of the file\'s text').not.toContain(SITE_PLAY);
+  });
+
+  // regression: operators set the server directory of manual projects, and
+  // a new project has no team, so every signed-in user saw it: an operator
+  // pointed one at another team's checkout and read it on the project page.
+  // Only admins set it now (project.local-path, LocalPathPolicy).
+  // regression (final review): the New Project form offered operators
+  // Manual (no SCM), a save always refused after the submit; the forged
+  // post below keeps the server's refusal covered.
+  test('operator is offered no manual type for a new project, and sees the server directory of a manual project disabled, with the reason, and saves it', async ({ page }) => {
+    await page.goto('/project/create');
+    await expect(page.locator('#project-scm_type option')).toHaveText(['Git']);
+    await expect(page.locator('#project-scm_type option[value="manual"]')).toHaveCount(0);
+
+    const id = await openProject(page, OPERATED_MANUAL_PROJECT);
+    const stored = await shownLocalPath(page);
+    expect(stored, 'e2e-project has a directory').not.toBe('');
+    await page.goto(`/project/update?id=${id}`);
+    await expect(page.locator('#project-scm_type'), 'a manual project keeps its type').toHaveValue('manual');
+    const edited = directoryField(page);
+    await expect(edited.input).toBeDisabled();
+    await expect(edited.input).toHaveValue(stored);
+    await expect(edited.hint).toHaveText(LOCAL_PATH_REFUSED);
+
+    // The real form, no field changed: the disabled directory is not sent, and the save keeps it.
+    await Promise.all([
+      page.waitForURL(new RegExp(`/project/view\\?id=${id}$`)),
+      page.locator('#project-form button[type="submit"]').click(),
+    ]);
+    await expectFlash(page, 'success', `Project "${OPERATED_MANUAL_PROJECT}" updated.`);
+    expect(await shownLocalPath(page), 'the directory is kept').toBe(stored);
+  });
+
+  test('operator follows the playbook link of a job template into the reader', async ({ page }) => {
+    const id = await projectId(page, FILES_PROJECT);
+    await page.goto(`/job-template/view?id=${await templateId(page, FILES_TEMPLATE)}`);
+    const link = page.locator('a#job-template-playbook');
+    await expect(link).toHaveText('site.yml');
+    await expect(link).toHaveAttribute('href', readerUrl(id, 'site.yml'));
+
+    await Promise.all([page.waitForURL(/\/project-file\/view\?/), link.click()]);
+
+    await expectShown(page, 'site.yml', 'yaml', SITE_PLAY);
+  });
+
+  test('operator cannot set the directory of a new or a manual project with a forged request: refused, nothing saved', async ({ page }) => {
+    const name = `e2e-files-forged-manual-${Date.now()}`;
+    const gitName = `e2e-files-forged-git-${Date.now()}`;
+    await page.goto('/project/index');
+    // Real form posts with a valid CSRF token: only the server's check may refuse them.
+    await forgePost(page, '/project/create', {
+      'Project[name]': name,
+      'Project[scm_type]': 'manual',
+      'Project[local_path]': '/var/www/ansible/selftest',
+    }, /\/project\/create/);
+    await expect(fieldError(page, 'project', 'local_path')).toHaveText(LOCAL_PATH_REFUSED);
+
+    // A git project keeps its directory once an admin makes it manual: none is set without the permission either.
+    await page.goto('/project/index');
+    await forgePost(page, '/project/create', {
+      'Project[name]': gitName,
+      'Project[scm_type]': 'git',
+      'Project[scm_url]': 'https://127.0.0.1:1/org/e2e-forged.git',
+      'Project[scm_branch]': 'main',
+      'Project[local_path]': '/var/www/ansible/selftest',
+    }, /\/project\/create/);
+    await expect(fieldError(page, 'project', 'local_path')).toHaveText(LOCAL_PATH_REFUSED);
+
+    const id = await openProject(page, OPERATED_MANUAL_PROJECT);
+    const stored = await shownLocalPath(page);
+    // The same directory by its alias: a change of the stored text, harmless should it be saved.
+    await forgePost(page, `/project/update?id=${id}`, {
+      'Project[name]': OPERATED_MANUAL_PROJECT,
+      'Project[scm_type]': 'manual',
+      'Project[local_path]': '@runtime/e2e-project',
+    }, new RegExp(`/project/update\\?id=${id}$`));
+    await expect(fieldError(page, 'project', 'local_path')).toHaveText(LOCAL_PATH_REFUSED);
+
+    await page.goto(`/project/view?id=${id}`);
+    expect(await shownLocalPath(page), 'the directory is kept').toBe(stored);
+    const rows = await indexRows(page, '/project/index');
+    expect(rowsWhere(rows, 1, name), 'no manual project was created').toHaveLength(0);
+    expect(rowsWhere(rows, 1, gitName), 'no git project was created').toHaveLength(0);
   });
 
   // Run Lint queues a run of the project, which the queue-worker makes

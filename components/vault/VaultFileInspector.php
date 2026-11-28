@@ -7,6 +7,10 @@ namespace app\components\vault;
 /**
  * Lists the vault content of one file: the file itself when it is a whole
  * encrypted file, otherwise its inline `!vault` values.
+ *
+ * The content is that of any file of a checkout, which the project file
+ * reader shows too, plaintext secrets committed to the repository among it:
+ * every parameter that carries it is marked #[\SensitiveParameter].
  */
 final class VaultFileInspector
 {
@@ -26,7 +30,7 @@ final class VaultFileInspector
      * @param string $path relative to the checkout root
      * @return list<VaultScanEntry>
      */
-    public static function inspect(string $path, string $content): array
+    public static function inspect(string $path, #[\SensitiveParameter] string $content): array
     {
         if (self::isWholeFileVault($content)) {
             return [self::entry($path, VaultScanEntry::KIND_FILE, null, null, $content)];
@@ -42,7 +46,7 @@ final class VaultFileInspector
         return $entries;
     }
 
-    private static function isWholeFileVault(string $content): bool
+    private static function isWholeFileVault(#[\SensitiveParameter] string $content): bool
     {
         $unmarked = str_starts_with($content, self::BYTE_ORDER_MARK)
             ? substr($content, strlen(self::BYTE_ORDER_MARK))
@@ -61,8 +65,13 @@ final class VaultFileInspector
      * Parses the vault and keeps what the scan stores; the encrypted content
      * is released with the envelope.
      */
-    private static function entry(string $path, string $kind, ?int $line, ?string $key, string $text): VaultScanEntry
-    {
+    private static function entry(
+        string $path,
+        string $kind,
+        ?int $line,
+        ?string $key,
+        #[\SensitiveParameter] string $text
+    ): VaultScanEntry {
         try {
             $envelope = VaultEnvelope::parse($text);
         } catch (\UnexpectedValueException $e) {

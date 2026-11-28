@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\controllers\api\v1;
 
+use app\components\JobCommit;
 use app\components\JobInventory;
 use app\components\JobTemplateWarnings;
 use app\components\SubmittedId;
@@ -50,6 +51,15 @@ use yii\web\NotFoundHttpException;
  * null (RecoveredFailures). The list takes recovered=1|0 for the failures
  * that were or were not recovered, and finished_since for the jobs that
  * finished at a Unix time or later (JobSearchForm).
+ *
+ * Every job has scm_revision: the commit the job ran, as its runner reported
+ * it with the job's completion (JobRevision); null for a job whose runner
+ * reported none (a runner of an older release, a manual project, a job that
+ * has not run). The detail adds what the job page says about it (JobCommit):
+ * the playbook and the project_id the job was launched with, as its launch
+ * recorded them (the project only when the caller may view it), and
+ * server_commit, the commit of that project's server copy, read only for a
+ * git project and a job whose commit is known, to compare with scm_revision.
  */
 class JobsController extends BaseApiController
 {
@@ -499,6 +509,7 @@ class JobsController extends BaseApiController
             'check_mode' => (bool)$job->check_mode,
             'exit_code' => $job->exit_code,
             'recovered_by_job_id' => $recoveredBy[(int)$job->id] ?? null,
+            'scm_revision' => $job->scm_revision,
             'execution_command' => $job->execution_command,
             'artifact_count' => $artifactCount ?? (int)$job->getArtifacts()->count(),
             'queued_at' => $job->queued_at,
@@ -510,6 +521,7 @@ class JobsController extends BaseApiController
             /** @var \app\services\JobCredentialResolver $resolver */
             $resolver = \Yii::$app->get('jobCredentialResolver');
             $data['credentials'] = $resolver->describe($job->decodedRunnerPayload());
+            $data += JobCommit::ofJob($job, $this->currentUserId())->apiFields();
             /** @var ApprovalRequestContexts $contexts */
             $contexts = \Yii::$app->get('approvalRequestContexts');
             $data += $contexts->forJob($job, Viewer::current())->apiFields();

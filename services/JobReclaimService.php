@@ -312,7 +312,9 @@ class JobReclaimService extends Component
     /**
      * Atomically push the job back to STATUS_QUEUED so a healthy runner can
      * pick it up again. attempt_count is incremented, runner_id and timing
-     * fields are cleared so the next run starts cleanly.
+     * fields are cleared so the next run starts cleanly; so is the commit a
+     * report of the stuck run may have stored (JobRevision), so that the
+     * next run reports its own.
      *
      * Same optimistic UPDATE as fail(): if the original runner reported
      * completion between SELECT and UPDATE the requeue becomes a no-op.
@@ -333,6 +335,7 @@ class JobReclaimService extends Component
                 'pid' => null,
                 'worker_id' => null,
                 'exit_code' => null,
+                'scm_revision' => null,
                 'attempt_count' => $newAttempt,
                 'queued_at' => $now,
                 'updated_at' => $now,

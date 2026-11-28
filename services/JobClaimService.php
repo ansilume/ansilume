@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\services;
 
 use app\components\JobInventory;
+use app\components\ProjectCheckout;
 use app\components\RunnerCommandBuilder;
 use app\models\Inventory;
 use app\models\Job;
@@ -20,9 +21,11 @@ use yii\base\Component;
  * one runner in a group can claim a given job, even under concurrent load.
  *
  * A claimed job runs only when it may: a job whose job template or
- * inventory has an approval rule needs an approval (JobClaimGate), and the
+ * inventory has an approval rule needs an approval (JobClaimGate), the
  * inventory it was launched with must exist and name its hosts
- * (resolveInventory()). Both are checked before any credential is
+ * (resolveInventory()), and the directory of a manual project must not lie
+ * inside the checkout of another project nor hold the checkouts
+ * (resolveProjectPath()). They are checked before any credential is
  * decrypted; a job that fails them fails before execution
  * (JobClaimRefusedException). The runner's payload keys stay the same.
  *
@@ -34,6 +37,12 @@ use yii\base\Component;
  */
 class JobClaimService extends Component
 {
+    /**
+     * The project_path of a job whose project is gone, or of a manual
+     * project without a directory, as before.
+     */
+    public const NO_PROJECT_PATH = '/tmp/ansilume/projects';
+
     /** How many claimed jobs one claim request may fail before it gives up. */
     public const MAX_CLAIM_ATTEMPTS = 3;
 
@@ -52,8 +61,9 @@ class JobClaimService extends Component
 
     /**
      * Claims the next job and builds its payload. A job that must not run
-     * (JobClaimRefusedException: it needs an approval it does not have, or
-     * its inventory is gone or names no hosts) or whose credentials cannot
+     * (JobClaimRefusedException: it needs an approval it does not have, its
+     * inventory is gone or names no hosts, or the directory of its manual
+     * project is refused) or whose credentials cannot
      * be resolved is failed with an operator message, and the next one is
      * tried, so a broken job never blocks the queue. Such failures count
      * toward MAX_CLAIM_ATTEMPTS; job.finished records the refusal's
@@ -189,14 +199,16 @@ class JobClaimService extends Component
      * pinned) for any other runner or when $runner is null. The stored
      * command shows the placeholder instead.
      *
-     * The job's approval (checkClaimable()) and its inventory
-     * (resolveInventory()) are checked first, so a job that must not run
-     * fails before any credential or password answer is decrypted.
+     * The job's approval (checkClaimable()), its inventory
+     * (resolveInventory()) and its project's directory (resolveProjectPath())
+     * are checked first, so a job that must not run fails before any
+     * credential or password answer is decrypted.
      *
      * @param Runner|null $runner the claiming runner
      * @throws JobClaimRefusedException when the job needs an approval it does
-     *     not have, or its inventory is gone or names no hosts; nothing is
-     *     decrypted or stored in that case
+     *     not have, its inventory is gone or names no hosts, or the directory
+     *     of its manual project is refused; nothing is decrypted or stored in
+     *     that case
      * @throws CredentialResolutionException when a credential of the job was
      *     deleted or cannot be decrypted, or its password answers cannot be
      *     decrypted; nothing is stored in that case
@@ -205,10 +217,11 @@ class JobClaimService extends Component
     public function buildExecutionPayload(Job $job, ?Runner $runner = null): array
     {
         $raw = $job->decodedRunnerPayload();
-        // The approval and the inventory first: a job that must not run fails
-        // before any credential is decrypted.
+        // The approval, the inventory and the project's directory first: a job
+        // that must not run fails before any credential is decrypted.
         $this->checkClaimable($job, $raw);
         $inventory = $this->resolveInventory($raw);
+        $projectPath = $this->resolveProjectPath($raw);
         // Then the credentials, so a job with an unusable credential fails before anything else.
         $credentials = $this->resolveTemplateCredentials($raw);
         $secrets = JobClaimSecrets::resolve(
@@ -218,7 +231,6 @@ class JobClaimService extends Component
             $runner
         );
 
-        $projectPath = $this->resolveProjectPath($raw);
         $playbookPath = rtrim($projectPath, '/') . '/' . ltrim((string)($raw['playbook'] ?? 'site.yml'), '/');
 
         $scm = $this->resolveProjectScm($raw);
@@ -315,13 +327,34 @@ class JobClaimService extends Component
     }
 
     /**
+     * The directory the runner runs the job in (project_path), from
+     * ProjectCheckout::jobDirectory(): a git project's checkout, whatever
+     * its stored local_path says; a manual project's directory as stored.
+     * A manual project whose directory lies inside the checkout of another
+     * project, or holds the checkouts of all projects
+     * (ProjectCheckout::refusalOf()), is refused: its jobs would run the
+     * playbooks and read the group_vars of another team's checkout. A
+     * project that is gone, or a manual one without a directory, gets
+     * NO_PROJECT_PATH.
+     *
      * @param array<string, mixed> $payload
+     * @throws JobClaimRefusedException (REASON_PROJECT_DIRECTORY_REFUSED)
      */
     protected function resolveProjectPath(#[\SensitiveParameter] array $payload): string
     {
         /** @var Project|null $project */
         $project = Project::findOne($payload['project_id'] ?? 0);
-        return $project?->local_path ?? '/tmp/ansilume/projects';
+        if ($project === null) {
+            return self::NO_PROJECT_PATH;
+        }
+        /** @var ProjectCheckout $checkout */
+        $checkout = \Yii::$app->get('projectCheckout');
+        $refusal = $checkout->refusalOf($project);
+        if ($refusal !== null) {
+            throw JobClaimRefusedException::projectDirectoryRefused($project, $refusal);
+        }
+
+        return $checkout->jobDirectory($project) ?? self::NO_PROJECT_PATH;
     }
 
     /**

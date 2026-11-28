@@ -11,6 +11,12 @@ namespace app\components\vault;
  *
  * Not supported, the result is null: .git files (worktrees, submodules), the
  * reftable ref format, symbolic refs that point at other symbolic refs.
+ *
+ * The project file reader asks for the commit in a web request, as the web
+ * server's user: every file is opened once (RegularFile), and a file it
+ * cannot read gives no commit. A loose ref that is there is the commit,
+ * whatever packed-refs says: one that cannot be read gives no commit, never
+ * the older packed one.
  */
 final class GitHeadReader
 {
@@ -32,9 +38,12 @@ final class GitHeadReader
         if (!self::isSafeRef($ref)) {
             return null;
         }
-        $loose = self::read($gitDir . '/' . $ref, self::MAX_REF_BYTES);
+        $loose = $gitDir . '/' . $ref;
+        if (!is_file($loose)) {
+            return self::packedRef($gitDir, $ref);
+        }
 
-        return $loose === null ? self::packedRef($gitDir, $ref) : self::commitId($loose);
+        return self::commitId((string)self::read($loose, self::MAX_REF_BYTES));
     }
 
     /**
@@ -61,14 +70,15 @@ final class GitHeadReader
         return null;
     }
 
+    /**
+     * The trimmed content of the regular file at $path, or null when it is
+     * none, cannot be opened or holds more than $maxBytes (RegularFile).
+     */
     private static function read(string $path, int $maxBytes): ?string
     {
-        if (!is_file($path) || !is_readable($path) || filesize($path) > $maxBytes) {
-            return null;
-        }
-        $content = file_get_contents($path);
+        $content = RegularFile::content($path, $maxBytes);
 
-        return $content === false ? null : trim($content);
+        return $content === null ? null : trim($content);
     }
 
     private static function commitId(string $text): ?string

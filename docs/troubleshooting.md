@@ -173,8 +173,10 @@ A manual project's lint runs in the queue-worker, which needs the
 project's directory too: a result `Project path not found: /srv/playbooks`
 while the project's page lists its files means that the queue-worker does
 not see the directory. With the prebuilt images the app and the
-queue-worker share only `runtime/projects`: mount the directory into both
-(see [deployment.md](deployment.md#architecture)).
+queue-worker share only `runtime/projects`: mount the directory into both,
+outside the checkouts of other projects (`runtime/projects/<ID>`), or keep
+it in `runtime/projects` under a name that is no number (see
+[deployment.md](deployment.md#architecture)).
 
 ## Generate Ed25519 Key Pair or Parse Inventory: the server refused the request
 
@@ -289,6 +291,29 @@ content of a static inventory only as a YAML mapping:
 gave such a job, and
 `all: {hosts: {localhost: {ansible_connection: local}}}` runs on the runner
 itself as the seeded selftest inventory does.
+
+## Job aborted before execution: the directory of the manual project is refused
+
+**Symptom:** A job fails right after a runner claimed it, and its log says
+`Job aborted before execution: the directory of manual project #12 "web" is refused: The directory holds the checkouts of all projects. Ask an administrator to set another directory in the project settings, then launch the job template again. The job did not run: no credentials were decrypted or sent to the runner.`,
+or the same with `The directory lies inside the checkout of another project.`
+in its place.
+
+**Cause:** The job's project is a manual project whose directory lies
+inside the checkout of another project (`runtime/projects/<id>`), or is
+`runtime/projects` itself or a directory above it, such as `runtime`,
+`@runtime` or `/var/www`, which hold the checkouts of every project. Up to
+2.15.3 operators set such directories, and a job ran in them; since the
+update after 2.15.3 the claim refuses the job before any credential is
+decrypted. The audit log shows `job.started`, written when the runner
+claimed the job, and then `job.finished` with
+`claim_refusal: project_directory_refused` and `project_id`. Nothing ran
+on the target hosts. A workflow job step with such a job goes on as after a
+failed job.
+
+**Fix:** Ask an admin to give the project a directory of its own (see
+[Saving a manual project is refused: the directory belongs to other projects](#saving-a-manual-project-is-refused-the-directory-belongs-to-other-projects)),
+then launch the job template again.
 
 ## Job log: verbosity lowered
 
@@ -2643,9 +2668,11 @@ YAML files as the web server's user (`www-data` in the images): a directory
 it may not list, a file it may not read, or a directory it may list but not
 enter, whose entries it then cannot examine; the list names the directory
 it may enter but not list as `the project directory itself`. A manual
-project's directory is any directory on the server, so it can belong to
-another user, or lie below a directory the web server may not enter, such
-as `/root`. Before the update such a path made the page answer with a
+project's directory is a directory on the server that an admin chose,
+outside the checkouts of other projects (see
+[Saving a manual project is refused: the directory belongs to other projects](#saving-a-manual-project-is-refused-the-directory-belongs-to-other-projects)),
+so it can belong to another user, or lie below a directory the web server
+may not enter, such as `/root`. Before the update such a path made the page answer with a
 server error. Symlinks are shown, marked 🔗, and the page never follows
 one into a directory: a repository with a link to a directory outside the
 project, such as `etc -> /etc`, made the page list that directory, and
@@ -2664,6 +2691,90 @@ on the server (in the app container for the Docker installations), and
 permission to enter every directory above the project directory
 (`chmod a+x` on each), then reload the page. A file that should stay
 private can stay so; the page then keeps naming it.
+
+## Saving a manual project is refused: the directory belongs to other projects
+
+**Symptom:** Saving a manual project shows
+`The directory lies inside the checkout of another project.` or
+`The directory holds the checkouts of all projects.` under its **Local
+Path** field, and `PUT /api/v1/projects/{id}` answers `422` with it, a
+rename included; nothing is saved. The project page shows the message in
+place of its playbooks and repository structure, Parse Inventory of its
+file inventories, **Run Lint** and **Rescan** answer it, and its jobs fail
+when a runner claims them (see
+[Job aborted before execution: the directory of the manual project is refused](#job-aborted-before-execution-the-directory-of-the-manual-project-is-refused)).
+
+**Cause:** The directory is the checkout of another project
+(`runtime/projects/<ID>` of another project) or a directory in it, whose
+files belong to that project's teams, or it is `runtime/projects` itself or
+a directory above it, such as `runtime`, `@runtime`, `.` or `/var/www`,
+which hold the checkouts of every project. A directory in
+`runtime/projects` whose name is no number, such as
+`runtime/projects/playbooks`, is no checkout and is allowed. Up to 2.15.3 such a directory was accepted, and
+an operator could read another team's checkout through it. The rule reads
+the directory as it is named (a Yii alias resolved, a relative path under
+the installation, `.` and `..` resolved) and where it really is after
+symlinks; a directory in the checkout of another project is refused by its
+name even where the server does not have it, as a runner may.
+
+**Fix:** As an admin, open the project's edit form and set a directory of
+its own outside `runtime/projects/<ID>` of another project, mounted into
+the app and the queue-worker or kept in `runtime/projects` under a name
+that is no number, such as `runtime/projects/playbooks` (see
+[deployment.md](deployment.md#architecture)), or make it
+a git project of the repository it should read. Then click **Refresh** on
+each of its file inventories, **Rescan** and **Run Lint** on the project
+page, and **Run Lint** on each of its job templates (or save each), which
+replace what the project read before the update with what its new
+directory holds. The query under **Manual projects whose directory
+is refused** in
+[updating.md](updating.md#after-updating-from-2153-or-older-project-files-a-jobs-commit-manual-project-directories)
+lists the manual projects to check.
+
+## The Local Path of a manual project is disabled: only administrators set it
+
+**Symptom:** The **Local Path** field of a manual project is disabled, with
+the hint `Only administrators set the server directory of a manual project.`;
+the **Type** of the project form offers no **Manual (no SCM)**, except on
+the edit form of a manual project; a request that switches a project to
+manual or creates a manual project anyway gets that message as the field's
+error and saves nothing; `POST /api/v1/projects` with `scm_type` `manual`,
+and a `PUT /api/v1/projects/{id}` that makes a project manual, answer `403`
+with it.
+
+**Cause:** Setting or changing the directory of a manual project, making a
+project manual and changing the `local_path` of a git project need
+`project.local-path`, which only the admin role holds by default. Whoever
+sets a manual project's directory chooses which files on the server the
+project page, Parse Inventory, lint and the vault scan read and its jobs
+run in. Up to 2.15.3 every user with `project.create` or `project.update`
+did so.
+
+**Fix:** Ask an admin to create the manual project or to set its
+directory. An operator still renames a manual project and changes the rest
+of it: the save keeps the stored directory. Give a custom role
+`project.local-path` only for users who should choose directories on the
+server as an admin does.
+
+## Reading a project file: the repository's ansible.cfg cannot be read
+
+**Symptom:** Every file of a git project shows
+`The repository's ansible.cfg cannot be read, so Ansilume cannot tell which files hold vault passwords: no file of the project is shown until it can be read.`,
+and `GET /api/v1/projects/{id}/files/content` answers `409` with the
+outcome `cfg_unreadable`.
+
+**Cause:** The root of the project's checkout has an `ansible.cfg` that the
+server cannot read: a directory of that name, a symlink that leads out of
+the checkout or to nothing, a FIFO, a file larger than 1000000 bytes, or
+one the web server's user (`www-data` in the images) may not read; or a
+sync replaced it while the file was read. The reader takes the vault
+password files and scripts it must not show from it (`vault_password_file`
+and `vault_identity_list`): while it cannot read them, it shows no file of
+the project rather than one of them.
+
+**Fix:** Make the repository's `ansible.cfg` a regular file inside the
+repository, of at most 1000000 bytes, sync the project, and open the file
+again. While the project syncs, wait for the sync to end.
 
 ## Deleting a project is refused
 

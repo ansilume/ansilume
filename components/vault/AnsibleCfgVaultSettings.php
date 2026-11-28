@@ -28,6 +28,14 @@ final class AnsibleCfgVaultSettings
     }
 
     /**
+     * No settings: a root without ansible.cfg, or one without vault settings.
+     */
+    public static function none(): self
+    {
+        return new self(null, null, false, false, false);
+    }
+
+    /**
      * Whether the repository brings vault passwords of its own (a password
      * file or script, or vault IDs), which Ansilume cannot check.
      */

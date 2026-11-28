@@ -38,6 +38,25 @@ class InlineVaultExtractorTest extends TestCase
         }
     }
 
+    /**
+     * The last line of each block, so the project file reader can mask the
+     * lines of a value and keep the number of every line: blank lines
+     * inside and after a block belong to it.
+     */
+    public function testEachValueNamesTheLastLineOfItsBlock(): void
+    {
+        $values = InlineVaultExtractor::extract(self::fixtureContent('inline.yml'));
+
+        $this->assertSame([8, 16, 24, 31, 40, 48], array_column($values, 'last'));
+    }
+
+    public function testTheLastLineOfAFoldedBlockIsItsOwn(): void
+    {
+        $values = InlineVaultExtractor::extract("a: !vault >\n  \$ANSIBLE_VAULT;1.1;AES256\n  6162\n\n  6364\nb: 1\n");
+
+        $this->assertSame(5, $values[0]['last']);
+    }
+
     public function testTheEnvelopeIsTheBlockWithoutItsIndentation(): void
     {
         $lines = explode("\n", self::fixtureContent('inline.yml'));
@@ -184,7 +203,7 @@ class InlineVaultExtractorTest extends TestCase
 
         $values = InlineVaultExtractor::extract($yaml);
 
-        $this->assertSame([['line' => 2, 'key' => 'pw', 'envelope' => "\$ANSIBLE_VAULT;1.1;AES256\n6162\n"]], $values);
+        $this->assertSame([['line' => 2, 'key' => 'pw', 'envelope' => "\$ANSIBLE_VAULT;1.1;AES256\n6162\n", 'last' => 4]], $values);
     }
 
     public function testAnEmptyVaultValueIsStillReported(): void
@@ -192,8 +211,8 @@ class InlineVaultExtractorTest extends TestCase
         $values = InlineVaultExtractor::extract("db: !vault |\nnext: 1\nlast: !vault |");
 
         $this->assertSame([
-            ['line' => 1, 'key' => 'db', 'envelope' => "\n"],
-            ['line' => 3, 'key' => 'last', 'envelope' => "\n"],
+            ['line' => 1, 'key' => 'db', 'envelope' => "\n", 'last' => 1],
+            ['line' => 3, 'key' => 'last', 'envelope' => "\n", 'last' => 3],
         ], $values);
         $this->expectExceptionMessage('it is empty');
         VaultEnvelope::parse($values[0]['envelope']);

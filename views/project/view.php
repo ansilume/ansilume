@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /** @var yii\web\View $this */
 /** @var app\models\Project $model */
-/** @var string[] $playbooks  Detected root-level playbook files */
+/** @var string[] $playbooks  Detected playbooks (ProjectFilesystemScanner::detectPlaybooks(): in the root and below playbooks/), relative to the project directory */
 /** @var array    $tree       Directory tree nodes */
 /** @var list<string> $unreadable  ProjectFilesystemScanner::unreadable() */
 /** @var string|null $unreadableNote  ProjectFilesNote::of(), null when there is nothing to say */
@@ -12,6 +12,7 @@ declare(strict_types=1);
 /** @var bool $lintWorkerMissing a lint run is queued, and no queue worker beats (LintCardTrait::lintCard()) */
 
 use app\components\GitSyncDiagnostics;
+use app\components\ProjectFileLink;
 use app\controllers\ProjectController;
 use app\helpers\ProjectTreeHelper;
 use app\models\Project;
@@ -24,6 +25,9 @@ $this->title = $model->name;
 // sync output and its sync error show the URL without the credentials of its
 // userinfo (GitSyncDiagnostics::redactUrl). The edit form shows it in full to
 // those who may update the project.
+// The detected playbooks and the file entries of the tree link to the reader
+// (project-file/view) for users who may read project files, in git projects.
+$filesLinked = ProjectFileLink::allowed($model, \Yii::$app->user);
 ?>
 <div class="d-flex justify-content-between align-items-start mb-3">
     <div>
@@ -386,10 +390,14 @@ $showSyncPanel = $model->status === Project::STATUS_SYNCING
     <div class="col-md-6">
         <div class="card">
             <div class="card-header">Detected Playbooks</div>
-            <ul class="list-group list-group-flush">
+            <ul class="list-group list-group-flush" data-testid="project-playbooks">
                 <?php foreach ($playbooks as $pb) : ?>
                 <li class="list-group-item d-flex justify-content-between align-items-center">
-                    <code><?= Html::encode($pb) ?></code>
+                    <?php if ($filesLinked) : ?>
+                        <?= Html::a(Html::tag('code', Html::encode($pb)), ProjectFileLink::route($model, $pb)) ?>
+                    <?php else : ?>
+                        <code><?= Html::encode($pb) ?></code>
+                    <?php endif; ?>
                     <?php if (\Yii::$app->user?->can('job-template.create')) : ?>
                         <?= Html::a('Create Template', ['/job-template/create', 'project_id' => $model->id, 'playbook' => $pb], ['class' => 'btn btn-sm btn-outline-success']) ?>
                     <?php endif; ?>
@@ -406,9 +414,14 @@ $showSyncPanel = $model->status === Project::STATUS_SYNCING
             <div class="card-header">Repository Structure</div>
             <div class="card-body p-2">
                 <pre class="mb-0 small" style="line-height:1.6;" data-testid="project-tree"><?php
-                // Line by line: a large tree is not held as one string.
-                foreach (ProjectTreeHelper::lines($tree, $unreadable) as $line) {
-                    echo Html::encode($line) . "\n";
+                // Line by line: a large tree is not held as one string. A
+                // file the web server could read links to the reader.
+                foreach (ProjectTreeHelper::entries($tree, $unreadable) as $entry) {
+                    if ($filesLinked && $entry['type'] === 'file' && $entry['readable']) {
+                        echo Html::encode($entry['lead']) . Html::a(Html::encode($entry['name']), ProjectFileLink::route($model, $entry['path'])) . "\n";
+                    } else {
+                        echo Html::encode(ProjectTreeHelper::line($entry)) . "\n";
+                    }
                 }
                 ?></pre>
             </div>

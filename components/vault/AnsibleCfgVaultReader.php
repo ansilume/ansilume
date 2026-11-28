@@ -16,7 +16,8 @@ namespace app\components\vault;
  */
 final class AnsibleCfgVaultReader
 {
-    private const FILE = 'ansible.cfg';
+    /** The file's name in the root of the checkout. */
+    public const FILE = 'ansible.cfg';
 
     private const MAX_BYTES = 1000000;
 
@@ -28,7 +29,26 @@ final class AnsibleCfgVaultReader
      */
     public static function read(string $root): AnsibleCfgVaultSettings
     {
-        $values = self::defaults((string)self::load($root));
+        return self::readIfReadable($root) ?? AnsibleCfgVaultSettings::none();
+    }
+
+    /**
+     * The settings of the file, or null when there is none it can read:
+     * missing, unreadable, larger than MAX_BYTES, no regular file, or a
+     * symlink out of the checkout. The project file reader reads it in
+     * every request, while a sync may change the checkout: it is opened once
+     * (RegularFile), never checked with is_readable() and read again; and
+     * the reader, which must not show a password file the file names, tells
+     * a file it could not read from none by asking whether the root has an
+     * entry of that name.
+     */
+    public static function readIfReadable(string $root): ?AnsibleCfgVaultSettings
+    {
+        $text = self::load($root);
+        if ($text === null) {
+            return null;
+        }
+        $values = self::defaults($text);
 
         return new AnsibleCfgVaultSettings(
             self::nonEmpty($values['vault_password_file'] ?? ''),
@@ -42,13 +62,8 @@ final class AnsibleCfgVaultReader
     private static function load(string $root): ?string
     {
         $path = $root . '/' . self::FILE;
-        $inside = RepoPath::realRelative($root, $path) !== null;
-        if (!$inside || !is_file($path) || !is_readable($path) || filesize($path) > self::MAX_BYTES) {
-            return null;
-        }
-        $text = file_get_contents($path);
 
-        return $text === false ? null : $text;
+        return RepoPath::realRelative($root, $path) === null ? null : RegularFile::content($path, self::MAX_BYTES);
     }
 
     /**

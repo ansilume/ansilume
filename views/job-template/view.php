@@ -13,6 +13,7 @@ declare(strict_types=1);
 /** @var app\models\ApprovalRule|null $inventoryRule the rule of the template's inventory (JobTemplateGate), shown when it has one */
 /** @var bool $lintWorkerMissing a lint run is queued, and no queue worker beats (LintCardTrait::lintCard()) */
 
+use app\components\ProjectFileLink;
 use app\helpers\TimeHelper;
 use app\services\JobTemplateRuleAssignment;
 use yii\helpers\Html;
@@ -67,7 +68,14 @@ $this->title = $model->name;
                     <dt class="col-5">Project</dt>
                     <dd class="col-7"><?= $model->project ? Html::a(Html::encode($model->project->name), ['/project/view', 'id' => $model->project_id]) : '—' ?></dd>
                     <dt class="col-5">Playbook</dt>
-                    <dd class="col-7"><code><?= Html::encode($model->playbook) ?></code></dd>
+                    <dd class="col-7">
+                        <?php // The playbook links to the reader for users who may read project files, in git projects.?>
+                        <?php if ($model->project !== null && ProjectFileLink::allowed($model->project, \Yii::$app->user)) : ?>
+                            <?= Html::a(Html::tag('code', Html::encode($model->playbook)), ProjectFileLink::route($model->project, (string)$model->playbook), ['id' => 'job-template-playbook']) ?>
+                        <?php else : ?>
+                            <?= Html::tag('code', Html::encode($model->playbook), ['id' => 'job-template-playbook']) ?>
+                        <?php endif; ?>
+                    </dd>
                     <dt class="col-5">Inventory</dt>
                     <dd class="col-7"><?= $model->inventory ? Html::a(Html::encode($model->inventory->name), ['/inventory/view', 'id' => $model->inventory_id]) : '—' ?></dd>
                     <dt class="col-5">Credentials</dt>

@@ -65,9 +65,10 @@ class OpenApiProjectCredentialContractTest extends WebControllerTestCase
         $original = $components['projectService'] ?? null;
         \Yii::$app->set('projectService', $syncs);
         try {
-            $operator = $this->createUserWithRole('spec-credential-operator', 'operator');
-            $token = $this->createCredential((int)$operator->id, Credential::TYPE_TOKEN);
-            $this->authenticate($operator);
+            // Creating a manual project needs project.local-path (admins, LocalPathPolicy).
+            $admin = $this->createUserWithRole('spec-credential-admin', 'admin');
+            $token = $this->createCredential((int)$admin->id, Credential::TYPE_TOKEN);
+            $this->authenticate($admin);
 
             $manual = 'spec-credential-manual-' . uniqid('', true);
             $this->setBody(['name' => $manual, 'scm_type' => Project::SCM_TYPE_MANUAL, 'scm_url' => self::SSH_URL, 'scm_credential_id' => $token->id]);
@@ -92,8 +93,8 @@ class OpenApiProjectCredentialContractTest extends WebControllerTestCase
      */
     public function testACredentialThatDoesNotExistIsRefusedForEveryProject(): void
     {
-        $operator = $this->createUserWithRole('spec-credential-missing', 'operator');
-        $this->authenticate($operator);
+        // Creating a manual project needs project.local-path (admins, LocalPathPolicy).
+        $this->authenticate($this->createUserWithRole('spec-credential-missing', 'admin'));
         $name = 'spec-credential-missing-' . uniqid('', true);
         $this->setBody(['name' => $name, 'scm_type' => Project::SCM_TYPE_MANUAL, 'scm_credential_id' => (int)Credential::find()->max('id') + 1000]);
 

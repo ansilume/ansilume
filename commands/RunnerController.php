@@ -14,6 +14,7 @@ use app\components\RunnerProjectSync;
 use app\components\RunnerSecretVars;
 use app\components\RunnerTokenResolver;
 use app\components\RunnerVaultMode;
+use app\components\vault\GitHeadReader;
 use yii\console\Controller;
 use yii\console\ExitCode;
 
@@ -203,6 +204,9 @@ class RunnerController extends Controller
             $this->failJob($jobId, $syncError);
             return;
         }
+        // The commit the job runs, which every completion from here on
+        // reports to the server.
+        $scmRevision = $this->scmRevision($payload);
 
         // Prepared before any temp file exists, so a failure leaves nothing
         // to clean up and Ansible never runs with the repository's vault
@@ -210,7 +214,7 @@ class RunnerController extends Controller
         try {
             $vaultMode = $this->vaultMode($payload);
         } catch (\RuntimeException $e) {
-            $this->failJob($jobId, $e->getMessage());
+            $this->failJob($jobId, $e->getMessage(), $scmRevision);
             return;
         }
 
@@ -219,7 +223,7 @@ class RunnerController extends Controller
         // happens, also when the credential injection throws.
         $jobFiles = $this->secretVars();
         try {
-            $this->runInJobDirectory($jobId, $payload, $vaultMode, $jobFiles);
+            $this->runInJobDirectory($jobId, $payload, $vaultMode, $jobFiles, $scmRevision);
         } finally {
             $vaultMode->cleanup();
             $jobFiles->cleanup();
@@ -233,6 +237,8 @@ class RunnerController extends Controller
      * inventory's directory, whoever owns them, so any local user could add
      * variables, connection variables included, to the job. When the
      * directory cannot be created, the job fails without running.
+     * $scmRevision: the commit the job runs (scmRevision()), which the
+     * completion reports.
      *
      * @param array<string, mixed> $payload
      */
@@ -240,11 +246,12 @@ class RunnerController extends Controller
         int $jobId,
         #[\SensitiveParameter] array $payload,
         RunnerVaultMode $vaultMode,
-        RunnerSecretVars $jobFiles
+        RunnerSecretVars $jobFiles,
+        ?string $scmRevision
     ): void {
         $directory = $jobFiles->jobDirectory();
         if ($directory === null) {
-            $this->failJob($jobId, self::JOB_FILES_FAILED);
+            $this->failJob($jobId, self::JOB_FILES_FAILED, $scmRevision);
             return;
         }
         $callbackFile = $directory . '/' . self::TASKS_FILE;
@@ -274,7 +281,7 @@ class RunnerController extends Controller
             // the runner host can undo the vault isolation.
             ['command' => $cmd, 'env' => $env] = $vaultMode->apply($cmd, $env);
 
-            $this->runCommand($jobId, $cmd, $env, $payload, $callbackFile, $inventoryFile, $jobFiles);
+            $this->runCommand($jobId, $cmd, $env, $payload, $callbackFile, $inventoryFile, $jobFiles, $scmRevision);
         } finally {
             CredentialInjector::cleanup($injection->tempFiles);
         }
@@ -285,7 +292,8 @@ class RunnerController extends Controller
      * first (task records, static inventory, survey answers), inside
      * executeJob()'s try, so its finally removes them with the job's
      * directory; when one cannot be written the job fails instead of running
-     * without it. Output and task records are masked with the answers.
+     * without it. Output and task records are masked with the answers. The
+     * completion reports $scmRevision, the commit the job ran (none: null).
      *
      * @param list<string> $cmd
      * @param array<string, string> $env
@@ -298,13 +306,14 @@ class RunnerController extends Controller
         #[\SensitiveParameter] array $payload,
         string $callbackFile,
         ?string $inventoryFile,
-        RunnerSecretVars $jobFiles
+        RunnerSecretVars $jobFiles,
+        ?string $scmRevision
     ): void {
         try {
             $this->writeJobFiles($callbackFile, $inventoryFile, $payload);
             $cmd = array_merge($cmd, $jobFiles->prepare($payload));
         } catch (\RuntimeException $e) {
-            $this->failJob($jobId, $e->getMessage());
+            $this->failJob($jobId, $e->getMessage(), $scmRevision);
             return;
         }
         $masker = new OutputMasker(RunnerSecretVars::answers($payload));
@@ -321,7 +330,7 @@ class RunnerController extends Controller
             // a deadline-exceeded kill. Without this the job would land
             // on STATUS_FAILED and the "timed_out" filter wouldn't find it.
             'timed_out' => $timedOut,
-        ]);
+        ] + self::revisionField($scmRevision));
 
         $this->stdout(
             sprintf("Job #%d finished with exit code %d%s.\n", $jobId, $exitCode, $timedOut ? ' (timed out)' : ''),
@@ -428,6 +437,34 @@ class RunnerController extends Controller
     }
 
     /**
+     * The commit the checkout of a git project is at after syncProject()
+     * synced it (GitHeadReader): what the job runs, which its completion
+     * reports as scm_revision. null for a payload the runner syncs nothing
+     * for (RunnerProjectSync::syncs(): a manual project, whose directory may
+     * hold a checkout all the same), and when the checkout has no commit
+     * that can be read.
+     *
+     * @param array<string, mixed> $payload the claim payload, with the job's credentials and survey answers
+     */
+    private function scmRevision(#[\SensitiveParameter] array $payload): ?string
+    {
+        return RunnerProjectSync::syncs($payload) ? GitHeadReader::sha((string)$payload['project_path']) : null;
+    }
+
+    /**
+     * The field of a completion that names the commit the job ran
+     * (scm_revision); none when there is none to name, so that the body is
+     * as a runner of an older release sends it. A server of an older
+     * release ignores the field.
+     *
+     * @return array{scm_revision?: string}
+     */
+    private static function revisionField(?string $scmRevision): array
+    {
+        return $scmRevision === null ? [] : ['scm_revision' => $scmRevision];
+    }
+
+    /**
      * The private directory of one job, with its survey answers file, in
      * tempDirectory().
      */
@@ -505,8 +542,10 @@ class RunnerController extends Controller
 
     /**
      * Send an error log chunk and mark the job as failed via the runner API.
+     * $scmRevision: the commit the checkout is at when the job fails after
+     * its sync; null before the sync and for a failed one.
      */
-    private function failJob(int $jobId, string $errorMessage): void
+    private function failJob(int $jobId, string $errorMessage, ?string $scmRevision = null): void
     {
         $this->stderr("Job #{$jobId} failed: {$errorMessage}\n");
         $this->http()->post("/api/runner/v1/jobs/{$jobId}/logs", [
@@ -517,6 +556,6 @@ class RunnerController extends Controller
         $this->http()->post("/api/runner/v1/jobs/{$jobId}/complete", [
             'exit_code' => 1,
             'has_changes' => false,
-        ]);
+        ] + self::revisionField($scmRevision));
     }
 }

@@ -1,0 +1,91 @@
+/*
+ * The project file reader (views/project-file/view.php): a file's text in a
+ * column next to its line numbers, on the dark layout
+ * (views/layouts/main.php, data-bs-theme="dark").
+ *
+ * web/js/project-file-view.js highlights the text with CodeMirror's runMode,
+ * which writes each token as a span whose classes name it (cm-keyword,
+ * cm-string, ...). No CodeMirror theme is loaded: the colours below are
+ * those of the token classes on this page only. Every text colour here has
+ * a contrast of at least 4.5:1 against every background here
+ * (tests/unit/views/ProjectFileColoursTest.php).
+ */
+
+.project-file-content {
+    display: flex;
+    align-items: flex-start;
+    overflow-x: auto;
+    background: #1e1e1e;
+    color: #d4d4d4;
+    border: 1px solid var(--bs-border-color, #495057);
+    border-radius: 0.375rem;
+    font-family: var(--bs-font-monospace, monospace);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+.project-file-content pre {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    overflow: visible;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    tab-size: 4;
+    white-space: pre;
+}
+
+/* The line numbers stay in view while the text scrolls sideways, and are
+ * left out when the text is selected and copied. */
+.project-file-lines {
+    position: sticky;
+    left: 0;
+    flex: 0 0 auto;
+    background: #252526;
+    color: #969696;
+    text-align: right;
+    user-select: none;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.project-file-text {
+    flex: 1 0 auto;
+    color: #d4d4d4;
+}
+
+.project-file-text code {
+    color: inherit;
+    font-size: inherit;
+    white-space: pre;
+}
+
+/* Tokens (CodeMirror 5 style names), in the colours of a dark editor. */
+.project-file-text .cm-keyword,
+.project-file-text .cm-tag,
+.project-file-text .cm-atom,
+.project-file-text .cm-header { color: #569cd6; }
+.project-file-text .cm-string,
+.project-file-text .cm-string-2,
+.project-file-text .cm-url { color: #ce9178; }
+.project-file-text .cm-number { color: #b5cea8; }
+.project-file-text .cm-comment,
+.project-file-text .cm-quote { color: #6a9955; }
+.project-file-text .cm-def,
+.project-file-text .cm-builtin { color: #dcdcaa; }
+.project-file-text .cm-variable,
+.project-file-text .cm-variable-2,
+.project-file-text .cm-property,
+.project-file-text .cm-attribute { color: #9cdcfe; }
+.project-file-text .cm-variable-3,
+.project-file-text .cm-type { color: #4ec9b0; }
+.project-file-text .cm-meta { color: #c586c0; }
+.project-file-text .cm-qualifier { color: #d7ba7d; }
+.project-file-text .cm-link { color: #4fc1ff; text-decoration: underline; }
+.project-file-text .cm-hr { color: #969696; }
+.project-file-text .cm-operator,
+.project-file-text .cm-bracket { color: #d4d4d4; }
+.project-file-text .cm-error { color: #f48771; }
+.project-file-text .cm-header,
+.project-file-text .cm-strong { font-weight: bold; }
+.project-file-text .cm-em { font-style: italic; }
+.project-file-text .cm-strikethrough { text-decoration: line-through; }

@@ -7,9 +7,11 @@ namespace app\tests\integration\services;
 use app\models\AuditLog;
 use app\models\Job;
 use app\models\JobLog;
+use app\models\Project;
 use app\models\Runner;
 use app\models\RunnerGroup;
 use app\services\JobReclaimService;
+use app\services\JobRevision;
 use app\tests\integration\DbTestCase;
 
 /**
@@ -349,6 +351,39 @@ class JobReclaimServiceTest extends DbTestCase
         $this->assertNull($job->finished_at);
         $this->assertNull($job->last_progress_at);
         $this->assertNull($job->exit_code);
+    }
+
+    /**
+     * The commit is that of the run that completes the job: a run whose
+     * report stored its commit but never ended the job (the completion
+     * failed after JobRevision::record()) is requeued without it, so the
+     * next run's report is stored instead of being ignored as a second one.
+     */
+    public function testRequeueClearsTheCommitOfTheStuckRun(): void
+    {
+        $this->service->mode = JobReclaimService::MODE_REQUEUE;
+        [, $runner, $job] = $this->makeRunningJob();
+        $job->max_attempts = 3;
+        // A job of a git project, as its launch recorded it: only such a job has a commit.
+        $project = Project::findOne($job->jobTemplate->project_id ?? 0);
+        $this->assertNotNull($project);
+        $project->scm_type = Project::SCM_TYPE_GIT;
+        $project->save(false);
+        $job->runner_payload = (string)json_encode(['project_id' => (int)$project->id, 'playbook' => 'site.yml']);
+        $job->save(false);
+        JobRevision::record($job, 'c59644280db0b2ea2792d572f8ba1843ff8c625f');
+        $this->assertSame('c59644280db0b2ea2792d572f8ba1843ff8c625f', $job->scm_revision, 'the stuck run stored its commit');
+        $this->markJobStale($job, 700);
+        $this->markRunnerOffline($runner);
+
+        $this->assertSame(1, $this->service->reclaimStaleJobs());
+
+        $job->refresh();
+        $this->assertSame(Job::STATUS_QUEUED, $job->status);
+        $this->assertNull($job->scm_revision);
+        JobRevision::record($job, '1b2e3f4a5c6d7e8f90a1b2c3d4e5f60718293a4b');
+        $job->refresh();
+        $this->assertSame('1b2e3f4a5c6d7e8f90a1b2c3d4e5f60718293a4b', $job->scm_revision, 'the next run\'s commit is stored');
     }
 
     public function testRequeueModeFailsOnceMaxAttemptsReached(): void

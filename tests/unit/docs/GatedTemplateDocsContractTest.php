@@ -261,9 +261,10 @@ class GatedTemplateDocsContractTest extends TestCase
             $this->flat('CLAUDE.md', '### Completed'),
             'The roadmap of CLAUDE.md'
         );
-        // Without its number: other items come before it (PHP 8.5, 2026-10-22).
+        // Without its number: other items come before it (PHP 8.5, 2026-10-22). The local path is admin-only since the
+        // release after 2.15.3 (LocalPathPolicy).
         $this->assertMatchesRegularExpression(
-            '/\d+\. \*\*Project and credential locks\*\* — project settings \(repository URL, branch, SCM credential, local path, vault source\) and the credentials of gated work changed only by admins, and credentials scoped to teams/',
+            '/\d+\. \*\*Project and credential locks\*\* — project settings \(repository URL, branch, SCM credential, vault source; the local path is admin-only since `LocalPathPolicy`\) and the credentials of gated work changed only by admins, and credentials scoped to teams/',
             $this->flat('CLAUDE.md', '### Next'),
             'The roadmap of CLAUDE.md'
         );

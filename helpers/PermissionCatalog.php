@@ -46,6 +46,8 @@ final class PermissionCatalog
                     ['name' => 'project.create', 'label' => 'Create projects'],
                     ['name' => 'project.update', 'label' => 'Update projects'],
                     ['name' => 'project.delete', 'label' => 'Delete projects'],
+                    ['name' => 'project.read-files', 'label' => 'Read project files'],
+                    ['name' => 'project.local-path', 'label' => 'Set the server directory of manual projects'],
                 ],
             ],
             [

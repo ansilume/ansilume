@@ -20,7 +20,12 @@ namespace app\components\vault;
  * for a vault value.
  *
  * Not found: quoted or plain values (`key: !vault "..."`), flow collections
- * and JSON `__ansible_vault` objects.
+ * and JSON `__ansible_vault` objects; the project file reader masks their
+ * ciphertext all the same (VaultEnvelopeMasker).
+ *
+ * The text is that of any file of a checkout, which the project file reader
+ * shows too, plaintext secrets committed to the repository among it: every
+ * parameter that carries it or its lines is marked #[\SensitiveParameter].
  */
 final class InlineVaultExtractor
 {
@@ -43,11 +48,14 @@ final class InlineVaultExtractor
     private const VAULT_TAG = '/(?:^|[ \t])!vault(?:-encrypted)?(?=[ \t]|$)/';
 
     /**
-     * @return list<array{line: int, key: string|null, envelope: string}>
+     * @return list<array{line: int, key: string|null, envelope: string, last: int}>
      *         line: 1-based line of the tag; key: the mapping key on that
-     *         line, null for a list item; envelope: the block's text
+     *         line, null for a list item; envelope: the block's text; last:
+     *         1-based line of the block's last line, blank lines in and
+     *         after it included (the tag's line for an empty block), so the
+     *         project file reader can mask the block's lines
      */
-    public static function extract(string $yaml): array
+    public static function extract(#[\SensitiveParameter] string $yaml): array
     {
         $lines = explode("\n", str_replace(["\r\n", "\r"], "\n", $yaml));
         $count = count($lines);
@@ -66,6 +74,7 @@ final class InlineVaultExtractor
                     'line' => $index + 1,
                     'key' => $header['key'],
                     'envelope' => $header['folded'] ? self::fold($block) : self::literal($block),
+                    'last' => $next,
                 ];
             }
             $index = $next;
@@ -77,7 +86,7 @@ final class InlineVaultExtractor
     /**
      * @return array{vault: bool, folded: bool, key: string|null, owner: int}|null
      */
-    private static function blockHeader(string $line): ?array
+    private static function blockHeader(#[\SensitiveParameter] string $line): ?array
     {
         if (preg_match(self::BLOCK_HEADER, $line, $match, PREG_UNMATCHED_AS_NULL) !== 1) {
             return null;
@@ -124,7 +133,7 @@ final class InlineVaultExtractor
      * @return array{0: list<string>, 1: int} the block's lines without the
      *         content indentation, and the index of the first line after it
      */
-    private static function collectBlock(array $lines, int $start, int $owner): array
+    private static function collectBlock(#[\SensitiveParameter] array $lines, int $start, int $owner): array
     {
         $count = count($lines);
         $indent = null;
@@ -142,13 +151,15 @@ final class InlineVaultExtractor
         }
         $cut = $indent ?? PHP_INT_MAX;
 
-        return [array_map(static fn (string $line): string => substr($line, $cut), $block), $index];
+        $unindented = array_map(static fn (#[\SensitiveParameter] string $line): string => substr($line, $cut), $block);
+
+        return [$unindented, $index];
     }
 
     /**
      * @param list<string> $lines
      */
-    private static function literal(array $lines): string
+    private static function literal(#[\SensitiveParameter] array $lines): string
     {
         return rtrim(implode("\n", $lines), "\n") . "\n";
     }
@@ -159,7 +170,7 @@ final class InlineVaultExtractor
      *
      * @param list<string> $lines
      */
-    private static function fold(array $lines): string
+    private static function fold(#[\SensitiveParameter] array $lines): string
     {
         $text = null;
         $breaks = 0;

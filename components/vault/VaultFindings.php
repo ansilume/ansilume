@@ -66,6 +66,29 @@ final class VaultFindings
     }
 
     /**
+     * The files the project file reader does not show: every password file
+     * and script of the root ansible.cfg (vault_password_file and the
+     * sources of vault_identity_list) that resolves to a regular file inside
+     * the checkout, and every well-known password file name present in the
+     * root, a script too. Each by where it really is, relative to the real
+     * root, once.
+     *
+     * @return list<string>
+     */
+    public static function passwordSourcePaths(string $root, AnsibleCfgVaultSettings $cfg): array
+    {
+        $paths = [];
+        foreach (array_merge(self::configuredSources($cfg), self::PASSWORD_FILE_NAMES) as $source) {
+            $path = self::sourcePath($root, $source);
+            if ($path !== null) {
+                $paths[] = $path;
+            }
+        }
+
+        return array_values(array_unique($paths));
+    }
+
+    /**
      * @return list<array{code: string, path: string, message: string}>
      */
     private static function passwordSourceFindings(string $root, AnsibleCfgVaultSettings $cfg): array
@@ -129,12 +152,8 @@ final class VaultFindings
      */
     private static function sourceFinding(string $root, string $source): ?array
     {
-        // Relative sources resolve against the directory of ansible.cfg, the
-        // checkout root; Ansible replaces {{CWD}} with the runner's working
-        // directory, which is the checkout root as well.
-        $path = str_replace('{{CWD}}', '.', $source);
-        $relative = RepoPath::realRelative($root, str_starts_with($path, '/') ? $path : $root . '/' . $path);
-        if ($relative === null || !is_file($root . '/' . $relative)) {
+        $relative = self::sourcePath($root, $source);
+        if ($relative === null) {
             return null;
         }
         // Ansible runs a password file with any execute bit set.
@@ -142,6 +161,22 @@ final class VaultFindings
         $code = $executable ? self::PASSWORD_SCRIPT : self::PASSWORD_FILE_COMMITTED;
 
         return ['code' => $code, 'path' => $relative, 'message' => self::MESSAGES[$code]];
+    }
+
+    /**
+     * Where a password source of ansible.cfg really is: relative to the real
+     * root, when it resolves to a regular file inside the checkout; null
+     * otherwise.
+     */
+    private static function sourcePath(string $root, string $source): ?string
+    {
+        // Relative sources resolve against the directory of ansible.cfg, the
+        // checkout root; Ansible replaces {{CWD}} with the runner's working
+        // directory, which is the checkout root as well.
+        $path = str_replace('{{CWD}}', '.', $source);
+        $relative = RepoPath::realRelative($root, str_starts_with($path, '/') ? $path : $root . '/' . $path);
+
+        return $relative !== null && is_file($root . '/' . $relative) ? $relative : null;
     }
 
     /**

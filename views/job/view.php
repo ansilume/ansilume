@@ -12,7 +12,11 @@ declare(strict_types=1);
 /** @var app\components\JobInventory $jobInventory the inventory the job was launched with, as its runner payload records it */
 /** @var app\services\runstate\JobContext $context the workflow run and step the job was created for, and its approval request, as the viewer may see them */
 /** @var int|null $recoveredBy the later run of the same job template that recovered this failure (RecoveredFailures); null otherwise */
+/** @var app\components\JobCommit $commit the playbook the job was launched with, the commit it ran and the server's copy of its project */
 
+use app\components\JobCommit;
+use app\components\ProjectFileDisplay;
+use app\components\ProjectFileLink;
 use app\models\Job;
 use app\models\JobHostSummary;
 use app\models\JobLog;
@@ -118,6 +122,28 @@ $placeholderOrigin = $context->placeholder ? $origin : null;
                     <dd class="col-7" id="detail-inventory"><?= $this->render('_inventory', ['inventory' => $jobInventory]) ?></dd>
                     <dt class="col-5">Credentials</dt>
                     <dd class="col-7"><?= $this->render('/credential/_credential-list', ['credentials' => $jobCredentials, 'listId' => 'job-credentials']) ?></dd>
+                    <?php if ($commit->playbook !== null) : ?>
+                        <dt class="col-5">Playbook</dt>
+                        <dd class="col-7" id="detail-playbook">
+                            <?= Html::tag('code', Html::encode($commit->playbook)) ?>
+                            <?php // The reader shows the server's copy of a git project, to users who may read project files.?>
+                            <?php if ($commit->project !== null && ProjectFileLink::allowed($commit->project, \Yii::$app->user)) : ?>
+                                <?= Html::a(Html::encode(JobCommit::VIEW_PLAYBOOK), ProjectFileLink::route($commit->project, $commit->playbook), ['id' => 'job-playbook-link', 'class' => 'ms-1']) ?>
+                            <?php endif; ?>
+                        </dd>
+                    <?php endif; ?>
+                    <?php if ($commit->revision !== null) : ?>
+                        <dt class="col-5">Commit</dt>
+                        <dd class="col-7" id="detail-commit">
+                            <?= Html::tag('code', Html::encode(ProjectFileDisplay::shortCommit($commit->revision)), ['id' => 'job-commit', 'title' => $commit->revision]) ?>
+                            <?php $sameAsServer = $commit->sameAsServer(); ?>
+                            <?php if ($sameAsServer === true) : ?>
+                                <div class="text-muted" id="job-commit-server"><?= Html::encode(JobCommit::SERVER_SAME) ?></div>
+                            <?php elseif ($sameAsServer === false) : ?>
+                                <div class="text-muted" id="job-commit-server"><?= sprintf(Html::encode(JobCommit::SERVER_DIFFERS), Html::tag('code', Html::encode(ProjectFileDisplay::shortCommit((string)$commit->serverCommit)), ['title' => $commit->serverCommit])) ?></div>
+                            <?php endif; ?>
+                        </dd>
+                    <?php endif; ?>
                     <dt class="col-5">Status</dt>
                     <dd class="col-7" id="detail-status"><?= Html::encode(Job::statusLabel($job->status)) ?></dd>
                     <?= $this->render('_workflow-context', ['context' => $context]) ?>

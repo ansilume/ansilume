@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace app\controllers;
 
 use app\components\GitSyncDiagnostics;
-use app\components\ProjectFilesNote;
+use app\components\ProjectCheckout;
+use app\components\ProjectFilesListing;
 use app\components\WorkerHeartbeat;
 use app\controllers\traits\LintCardTrait;
 use app\helpers\AppVersion;
@@ -14,6 +15,7 @@ use app\models\Credential;
 use app\models\Project;
 use app\models\ProjectSyncLog;
 use app\models\User;
+use app\services\LocalPathPolicy;
 use app\services\ProjectAccessChecker;
 use app\services\ProjectDeletionService;
 use app\services\ProjectService;
@@ -44,6 +46,16 @@ class ProjectController extends BaseController
 
     /** The command that starts the queue worker, after NO_QUEUE_WORKER. */
     public const START_QUEUE_WORKER = 'docker compose up -d queue-worker';
+
+    /**
+     * The hint of the form's Local Path field for users who set it
+     * (LocalPathPolicy::PERMISSION): the rule of a manual project's
+     * directory (ProjectCheckout::refusal()) and where it must exist.
+     * Users who may not set it get LocalPathPolicy::REFUSED instead.
+     */
+    public const LOCAL_PATH_HINT = 'Absolute path on the host where playbooks and roles are located, outside the checkouts'
+        . ' of other projects (runtime/projects/<ID>) and mounted into the app and the queue-worker, which must have read'
+        . ' access to it.';
 
     /**
      * @return array<int, array<string, mixed>>
@@ -92,27 +104,20 @@ class ProjectController extends BaseController
         if (!$checker->canView((int)\Yii::$app->user->id, $model->id)) {
             throw new \yii\web\ForbiddenHttpException('You do not have access to this project.');
         }
-        $playbooks = [];
-        $tree = [];
-        $unreadable = [];
-        $localPath = $this->resolveEffectivePath($model);
-        if ($localPath !== null) {
-            $scanner = new \app\services\ProjectFilesystemScanner();
-            $playbooks = $scanner->detectPlaybooks($localPath);
-            $tree = $scanner->buildTree($localPath, $localPath);
-            // A sync replaces files while the page reads them: no marks then.
-            $unreadable = $model->status === Project::STATUS_SYNCING ? [] : $scanner->unreadable($localPath);
-        }
+        // What GET /api/v1/projects/{id}/files lists too.
+        /** @var ProjectCheckout $checkout */
+        $checkout = \Yii::$app->get('projectCheckout');
+        $files = ProjectFilesListing::of($model, $checkout);
         /** @var \app\services\VaultOverviewService $vaultOverview */
         $vaultOverview = \Yii::$app->get('vaultOverviewService');
         $identity = \Yii::$app->user->identity;
         $superadmin = $identity instanceof User && (bool)$identity->is_superadmin;
         return $this->render('view', [
             'model' => $model,
-            'playbooks' => $playbooks,
-            'tree' => $tree,
-            'unreadableNote' => ProjectFilesNote::of($model, $localPath, $unreadable, $playbooks !== [] || $tree !== []),
-            'unreadable' => $unreadable,
+            'playbooks' => $files->playbooks,
+            'tree' => $files->tree,
+            'unreadableNote' => $files->note,
+            'unreadable' => $files->unreadable,
             'vault' => $vaultOverview->forProject($model, static fn (string $permission): bool => $superadmin || \Yii::$app->user->can($permission)),
         ] + $this->lintCard($model));
     }
@@ -126,50 +131,6 @@ class ProjectController extends BaseController
         return $model;
     }
 
-    /**
-     * Resolve the effective local filesystem path for a project.
-     *
-     * For git projects, always derive the path from ProjectService (authoritative)
-     * rather than relying on the stored local_path field, which may be null on
-     * a project that has not been synced yet or stale on a moved installation.
-     *
-     * For manual projects, fall back to the stored local_path.
-     */
-    private function resolveEffectivePath(Project $model): ?string
-    {
-        if ($model->scm_type === Project::SCM_TYPE_GIT) {
-            /** @var ProjectService $svc */
-            $svc = \Yii::$app->get('projectService');
-            $path = $svc->localPath($model);
-            return is_dir($path) ? $path : null;
-        }
-
-        return $this->resolveLocalPath($model->local_path);
-    }
-
-    /**
-     * Resolve a stored local_path to a real absolute filesystem path.
-     * Handles Yii aliases (@runtime/…) and relative paths from old records.
-     */
-    private function resolveLocalPath(?string $stored): ?string
-    {
-        if (!$stored) {
-            return null;
-        }
-        // Try Yii alias resolution first
-        $resolved = \Yii::getAlias($stored, false);
-        if ($resolved !== false && is_dir($resolved)) {
-            return $resolved;
-        }
-        // Fallback: relative path rooted at the app base path (legacy behaviour
-        // where git created the directory literally, e.g. /var/www/@runtime/…)
-        $fallback = \Yii::$app->basePath . '/' . $stored;
-        if (is_dir($fallback)) {
-            return $fallback;
-        }
-        return null;
-    }
-
     public function actionCreate(): Response|string
     {
         $model = new Project();
@@ -179,7 +140,7 @@ class ProjectController extends BaseController
 
         if ($model->load((array)\Yii::$app->request->post())) {
             $model->created_by = (int)\Yii::$app->user->id;
-            if ($model->save()) {
+            if ($this->saveUnlessRefused($model)) {
                 \Yii::$app->get('auditService')->log(AuditLog::ACTION_PROJECT_CREATED, 'project', $model->id, null, ['name' => $model->name]);
                 /** @var \app\services\VaultScanService $vaultScan */
                 $vaultScan = \Yii::$app->get('vaultScanService');
@@ -195,7 +156,7 @@ class ProjectController extends BaseController
                 return $this->redirect(['view', 'id' => $model->id]);
             }
         }
-        return $this->render('form', ['model' => $model, 'scmCredentials' => $this->scmCredentials()]);
+        return $this->renderForm($model);
     }
 
     public function actionUpdate(int $id): Response|string
@@ -203,7 +164,7 @@ class ProjectController extends BaseController
         $model = $this->findModel($id);
         $this->requireAccess($model, true);
         $previousSource = (string)$model->vault_password_source;
-        if ($model->load((array)\Yii::$app->request->post()) && $model->save()) {
+        if ($model->load((array)\Yii::$app->request->post()) && $this->saveUnlessRefused($model)) {
             \Yii::$app->get('auditService')->log(AuditLog::ACTION_PROJECT_UPDATED, 'project', $model->id, null, ['name' => $model->name]);
             /** @var \app\services\VaultScanService $vaultScan */
             $vaultScan = \Yii::$app->get('vaultScanService');
@@ -218,7 +179,7 @@ class ProjectController extends BaseController
             }
             return $this->redirect(['view', 'id' => $model->id]);
         }
-        return $this->render('form', ['model' => $model, 'scmCredentials' => $this->scmCredentials()]);
+        return $this->renderForm($model);
     }
 
     public function actionDelete(int $id): Response
@@ -473,6 +434,52 @@ class ProjectController extends BaseController
             ? $worker['app_version']
             : null;
         return $version === null || $version !== $current;
+    }
+
+    /**
+     * Saves $model unless LocalPathPolicy refuses the save: a user without
+     * project.local-path who makes the project manual or changes its
+     * directory, whatever its type. The refusal is the error of the
+     * directory field; nothing else is checked then.
+     */
+    private function saveUnlessRefused(Project $model): bool
+    {
+        $refusal = (new LocalPathPolicy())->refusal($model, $this->maySetDirectory());
+        if ($refusal !== null) {
+            $model->addError('local_path', $refusal);
+
+            return false;
+        }
+
+        return $model->save();
+    }
+
+    /**
+     * Whether the signed-in user sets the server directory of manual
+     * projects (LocalPathPolicy::PERMISSION); superadmins hold every
+     * permission.
+     */
+    private function maySetDirectory(): bool
+    {
+        $identity = \Yii::$app->user->identity;
+        if ($identity instanceof User && (bool)$identity->is_superadmin) {
+            return true;
+        }
+
+        return \Yii::$app->user->can(LocalPathPolicy::PERMISSION);
+    }
+
+    /**
+     * The New Project and Edit forms: the directory field is disabled for
+     * users who may not set it (maySetDirectory).
+     */
+    private function renderForm(Project $model): string
+    {
+        return $this->render('form', [
+            'model' => $model,
+            'scmCredentials' => $this->scmCredentials(),
+            'maySetDirectory' => $this->maySetDirectory(),
+        ]);
     }
 
     /**

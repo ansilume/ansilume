@@ -58,6 +58,11 @@ use yii\base\InvalidArgumentException;
  * runner's result, AnsibleInventoryRunner's output buffers and the error
  * made of them, and VaultValueMasker, which walks every value.
  *
+ * Regression (project file reader review): ProjectFileText marked the text
+ * of a project file, but handed it on to InlineVaultExtractor and
+ * VaultFileInspector through unmarked parameters, so an error inside them
+ * would have logged the file's committed secrets with the trace.
+ *
  * The outbound HTTP client (OutboundHttpClient), which every HTTP
  * notification channel and the outbound webhooks send through, marks the
  * URL, the request's headers and body, and the answer it reads. The
@@ -80,6 +85,7 @@ class SensitiveParametersTest extends TestCase
         'app\commands\RunnerController::runCommand($env)',
         'app\commands\RunnerController::runCommand($payload)',
         'app\commands\RunnerController::runInJobDirectory($payload)',
+        'app\commands\RunnerController::scmRevision($payload)',
         'app\commands\RunnerController::syncProject($payload)',
         'app\commands\RunnerController::vaultMode($payload)',
         'app\commands\RunnerController::writeJobFiles($payload)',
@@ -140,6 +146,14 @@ class SensitiveParametersTest extends TestCase
         'app\components\PlaybookEnvironment::startupNotices($parentEnv)',
         'app\components\ProcessStarter::open($command)',
         'app\components\ProcessStarter::open($env)',
+        'app\components\ProjectFile::__construct($content)',
+        'app\components\ProjectFile::shown($content)',
+        'app\components\ProjectFileDisplay::lines($content)',
+        'app\components\ProjectFileText::isWholeFileVault($text)',
+        'app\components\ProjectFileText::masked($text)',
+        'app\components\ProjectFileText::maskedBlock($lines)',
+        'app\components\ProjectFileText::maskedBlocks($text)',
+        'app\components\ProjectFileText::of($raw)',
         'app\components\PythonFloatText::finite($value)',
         'app\components\PythonFloatText::fixed($digits)',
         'app\components\PythonFloatText::json($value)',
@@ -190,6 +204,7 @@ class SensitiveParametersTest extends TestCase
         'app\components\RunnerProjectSync::runGitCommands($commands)',
         'app\components\RunnerProjectSync::runGitCommands($env)',
         'app\components\RunnerProjectSync::sync($payload)',
+        'app\components\RunnerProjectSync::syncs($payload)',
         'app\components\RunnerSecretVars::answers($payload)',
         'app\components\RunnerSecretVars::prepare($payload)',
         'app\components\RunnerSecretVars::writePrivateFile($content)',
@@ -257,13 +272,31 @@ class SensitiveParametersTest extends TestCase
         'app\components\VaultCheckRun::check($password)',
         'app\components\VaultCheckRun::opens($password)',
         'app\components\VaultCheckRun::unopened($password)',
+        'app\components\VaultEnvelopeMasker::closingQuote($line)',
+        'app\components\VaultEnvelopeMasker::emptied($line)',
+        'app\components\VaultEnvelopeMasker::hexLine($line)',
+        'app\components\VaultEnvelopeMasker::indentation($line)',
+        'app\components\VaultEnvelopeMasker::line($line)',
+        'app\components\VaultEnvelopeMasker::masked($text)',
+        'app\components\VaultEnvelopeMasker::quoteBefore($line)',
+        'app\components\VaultEnvelopeMasker::quotedLine($line)',
+        'app\components\VaultEnvelopeMasker::scan($line)',
+        'app\components\VaultEnvelopeMasker::valueStart($line)',
         'app\components\VaultIsolation::mentionsDecryptionFailure($output)',
         'app\components\VaultValueMasker::isVaultObject($value)',
         'app\components\VaultValueMasker::mask($value)',
         'app\components\WebLaunchOverrides::fromRequest($overrides)',
         'app\components\WebLaunchOverrides::fromRequest($survey)',
+        'app\components\vault\InlineVaultExtractor::blockHeader($line)',
+        'app\components\vault\InlineVaultExtractor::collectBlock($lines)',
+        'app\components\vault\InlineVaultExtractor::extract($yaml)',
+        'app\components\vault\InlineVaultExtractor::fold($lines)',
+        'app\components\vault\InlineVaultExtractor::literal($lines)',
         'app\components\vault\VaultEnvelope::normalizePassword($password)',
         'app\components\vault\VaultEnvelope::opens($password)',
+        'app\components\vault\VaultFileInspector::entry($text)',
+        'app\components\vault\VaultFileInspector::inspect($content)',
+        'app\components\vault\VaultFileInspector::isWholeFileVault($content)',
         'app\controllers\SiteController::actionResetPassword($token)',
         'app\controllers\TriggerController::notifyUnknownToken($token)',
         'app\controllers\api\runner\BaseRunnerApiController::ok($data)',
@@ -451,6 +484,8 @@ class SensitiveParametersTest extends TestCase
     private const MARKED_CLOSURES = [
         'app\components\SurveySecretBackfill' => ['row', 'row', 'row'],
         'app\components\VaultValueMasker' => ['item'],
+        // InlineVaultExtractor::collectBlock() takes the indentation off each line of a block.
+        'app\components\vault\InlineVaultExtractor' => ['line'],
         // The items of a config value that NotificationIdentity::meaning() compares.
         'app\services\notification\NotificationIdentity' => ['item'],
     ];
@@ -559,6 +594,15 @@ class SensitiveParametersTest extends TestCase
         // Lint: the environment of ansible-lint, with the proxy URLs (credentials in their userinfo) and ANSIBLE_* settings of the host.
         'app\services\LintService' => ['env'],
         'app\components\VaultValueMasker' => ['value'],
+        // A project file's text for the reader, plaintext secrets committed to the repository among it.
+        'app\components\ProjectFile' => ['content'],
+        // The reader page splits the text into its lines.
+        'app\components\ProjectFileDisplay' => ['content'],
+        'app\components\ProjectFileText' => ['raw', 'text', 'lines'],
+        'app\components\VaultEnvelopeMasker' => ['text', 'line'],
+        // The text of every project file the reader shows passes through the vault finders, which read it line by line.
+        'app\components\vault\InlineVaultExtractor' => ['yaml', 'line', 'lines'],
+        'app\components\vault\VaultFileInspector' => ['content', 'text'],
         'app\components\VaultIsolation' => ['output'],
         // Trigger tokens, and the other secrets whose cipher the release shares.
         'app\controllers\TriggerController' => ['token'],

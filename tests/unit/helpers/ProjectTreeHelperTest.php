@@ -42,6 +42,67 @@ class ProjectTreeHelperTest extends TestCase
     {
         $this->assertSame([], iterator_to_array(ProjectTreeHelper::lines([], ['.']), false));
         $this->assertSame([], iterator_to_array(ProjectTreeHelper::lines(['not a node'], []), false));
+        $this->assertSame([], iterator_to_array(ProjectTreeHelper::entries([], ['.']), false));
+        $this->assertSame([], iterator_to_array(ProjectTreeHelper::entries(['not a node'], []), false));
+    }
+
+    /**
+     * The project page links the file entries of the tree to the reader, so
+     * each entry names what its line draws before the name, the name, the
+     * path relative to the checkout, the type and whether the web server
+     * could read it, in the order of lines().
+     */
+    public function testTheEntriesNameEachLineWithItsPathAndType(): void
+    {
+        $tree = [
+            self::node('playbooks', 'playbooks', 'dir', [
+                self::node('locked', 'playbooks/locked', 'dir'),
+                self::node('deploy.yml', 'playbooks/deploy.yml', 'file'),
+            ]),
+            self::node('etc', 'etc', 'link'),
+            self::node('secret.yml', 'secret.yml', 'file'),
+        ];
+
+        $this->assertSame([
+            ['lead' => '├── 📁 ', 'name' => 'playbooks', 'path' => 'playbooks', 'type' => 'dir', 'readable' => true],
+            ['lead' => '│   ├── 📁 ', 'name' => 'locked', 'path' => 'playbooks/locked', 'type' => 'dir', 'readable' => false],
+            ['lead' => '│   └── ', 'name' => 'deploy.yml', 'path' => 'playbooks/deploy.yml', 'type' => 'file', 'readable' => true],
+            ['lead' => '├── 🔗 ', 'name' => 'etc', 'path' => 'etc', 'type' => 'link', 'readable' => true],
+            ['lead' => '└── ', 'name' => 'secret.yml', 'path' => 'secret.yml', 'type' => 'file', 'readable' => false],
+        ], iterator_to_array(ProjectTreeHelper::entries($tree, ['playbooks/locked', 'secret.yml']), false));
+    }
+
+    /**
+     * line() draws an entry of entries() as lines() draws it, so a page that
+     * links some entries shows every other one as before.
+     */
+    public function testEachEntryDrawsTheLineOfLines(): void
+    {
+        $tree = [
+            self::node('a', 'a', 'dir', [self::node('b.yml', 'a/b.yml', 'file'), self::node('c', 'a/c', 'link')]),
+            self::node('d.txt', 'd.txt', 'file'),
+        ];
+        $unreadable = ['a/b.yml'];
+
+        $drawn = [];
+        foreach (ProjectTreeHelper::entries($tree, $unreadable) as $entry) {
+            $drawn[] = ProjectTreeHelper::line($entry);
+        }
+
+        $this->assertSame(['├── 📁 a', '│   ├── b.yml' . ProjectTreeHelper::NOT_READABLE, '│   └── 🔗 c', '└── d.txt'], $drawn);
+        $this->assertSame(iterator_to_array(ProjectTreeHelper::lines($tree, $unreadable), false), $drawn);
+    }
+
+    /**
+     * A node without a type or name, as buildTree() never gives one, is an
+     * entry without either: no icon and no link.
+     */
+    public function testANodeWithoutTypeOrNameIsAnEntryWithoutEither(): void
+    {
+        $this->assertSame(
+            [['lead' => '└── ', 'name' => '', 'path' => '', 'type' => '', 'readable' => true]],
+            iterator_to_array(ProjectTreeHelper::entries([[]], []), false)
+        );
     }
 
     /**

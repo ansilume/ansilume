@@ -24,6 +24,7 @@ use yii\db\ActiveRecord;
  * @property int|null    $last_progress_at  Bumped by runner log/status posts; used for stale-job reclaim.
  * @property int|null    $timeout_minutes
  * @property int|null    $exit_code
+ * @property string|null $scm_revision     The commit the job ran, as its runner reported it (JobRevision); null: none reported.
  * @property int         $attempt_count    Incremented each time JobReclaimService re-queues a stuck job.
  * @property int         $max_attempts     Hard limit on attempt_count; reclaim falls back to FAILED at this ceiling.
  * @property int|null    $pid

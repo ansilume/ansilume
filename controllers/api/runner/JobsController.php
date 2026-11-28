@@ -10,6 +10,7 @@ use app\models\Runner;
 use app\models\RunnerGroup;
 use app\services\JobClaimService;
 use app\services\JobCompletionService;
+use app\services\JobRevision;
 use app\services\RunnerReportNumbers;
 use yii\web\NotFoundHttpException;
 use yii\web\ServerErrorHttpException;
@@ -112,7 +113,7 @@ class JobsController extends BaseRunnerApiController
 
     /**
      * POST /api/runner/v1/jobs/<id>/complete
-     * Body: { exit_code: N, has_changes: bool, timed_out?: bool }
+     * Body: { exit_code: N, has_changes: bool, timed_out?: bool, scm_revision?: string }
      *
      * When `timed_out` is true the job is marked STATUS_TIMED_OUT via
      * completeTimedOut(). The runner sets it after killing a process
@@ -123,6 +124,13 @@ class JobsController extends BaseRunnerApiController
      * Otherwise the exit code (none: 0) must be a whole number the job
      * record takes; any other value is answered with 422
      * (RunnerReportNumbers::EXIT_CODE_REFUSED), and the job keeps running.
+     *
+     * `scm_revision` is the commit the runner's checkout of a git project
+     * was at when the job ran; it is stored before the job completes
+     * (JobRevision::record()). A runner of an older release, a manual
+     * project and a failed sync send none; a value of another shape, and a
+     * commit for a job whose launch names no git project, is ignored: it
+     * never fails the completion.
      *
      * @return array<string, mixed>
      */
@@ -137,6 +145,7 @@ class JobsController extends BaseRunnerApiController
         if ($exitCode === null) {
             return $this->err(RunnerReportNumbers::EXIT_CODE_REFUSED, 422);
         }
+        JobRevision::record($job, $body[JobRevision::FIELD] ?? null);
 
         /** @var JobCompletionService $svc */
         $svc = \Yii::$app->get('jobCompletionService');

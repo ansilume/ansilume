@@ -24,6 +24,18 @@ return [
         'class' => 'app\services\ProjectService',
         'workspacePath' => '@runtime/projects',
     ],
+    // Where the files of a project are, for every reader of them (the project
+    // page, Parse Inventory, lint, the vault scan): never a directory inside the
+    // checkout of another project. Reads the workspace of projectService.
+    'projectCheckout' => [
+        'class' => 'app\components\ProjectCheckout',
+    ],
+    // One file of a git project's checkout for the reader page and the API,
+    // masked and redacted, or why it is not shown; audited. Reads through
+    // projectCheckout.
+    'projectFileReader' => [
+        'class' => 'app\services\ProjectFileReader',
+    ],
     'credentialService' => [
         'class' => 'app\services\CredentialService',
     ],

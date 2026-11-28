@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\services;
 
 use app\components\ErrorText;
+use app\components\ProjectCheckout;
 use app\components\vault\AnsibleCfgVaultReader;
 use app\components\vault\GitHeadReader;
 use app\components\vault\VaultContentScanner;
@@ -45,7 +46,7 @@ class VaultScanService extends Component
     {
         $root = $this->checkoutPath($project);
         if ($root === null || !is_dir($root)) {
-            $this->storeFailure($project, self::missingCheckout($project));
+            $this->storeFailure($project, $this->missingCheckout($project));
             return false;
         }
         try {
@@ -114,23 +115,14 @@ class VaultScanService extends Component
     }
 
     /**
-     * The checkout the server reads: the workspace clone of a git project,
-     * the local path of a manual one.
+     * The checkout the server reads (ProjectCheckout::root()): the workspace
+     * clone of a git project, the directory of a manual one, never one
+     * inside the checkout of another project or one that holds the
+     * checkouts; null when there is none.
      */
     public function checkoutPath(Project $project): ?string
     {
-        if ($project->scm_type === Project::SCM_TYPE_MANUAL) {
-            $stored = (string)$project->local_path;
-            if ($stored === '') {
-                return null;
-            }
-            // Like the project page: a local path may be a Yii alias such as @runtime/...
-            $resolved = \Yii::getAlias($stored, false);
-
-            return is_string($resolved) ? $resolved : $stored;
-        }
-
-        return $this->projectService()->localPath($project);
+        return $this->checkout()->root($project);
     }
 
     protected function scanner(): VaultContentScanner
@@ -152,7 +144,7 @@ class VaultScanService extends Component
         $this->store($project, $scan, $summary, GitHeadReader::sha($root));
     }
 
-    private static function missingCheckout(Project $project): string
+    private function missingCheckout(Project $project): string
     {
         if ($project->scm_type !== Project::SCM_TYPE_MANUAL) {
             return 'There is no checkout to scan yet. Sync the project first.';
@@ -160,8 +152,8 @@ class VaultScanService extends Component
         if ((string)$project->local_path === '') {
             return 'This manual project has no local path, so there is nothing to scan. Set its local path in the project settings.';
         }
-
-        return 'The local path is not a directory the server can read: ' . (string)$project->local_path;
+        return $this->checkout()->refusalOf($project)
+            ?? 'The local path is not a directory the server can read: ' . (string)$project->local_path;
     }
 
     /**
@@ -241,11 +233,11 @@ class VaultScanService extends Component
         return $service;
     }
 
-    private function projectService(): ProjectService
+    private function checkout(): ProjectCheckout
     {
-        /** @var ProjectService $service */
-        $service = \Yii::$app->get('projectService');
+        /** @var ProjectCheckout $checkout */
+        $checkout = \Yii::$app->get('projectCheckout');
 
-        return $service;
+        return $checkout;
     }
 }

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace app\tests\unit\services;
 
+use app\components\ProjectCheckout;
 use app\components\SurveyDefinition;
 use app\models\ApprovalRequest;
 use app\models\Inventory;
+use app\models\Project;
 use app\services\JobClaimRefusedException;
 use PHPUnit\Framework\TestCase;
 
@@ -154,6 +156,33 @@ class JobClaimRefusedExceptionTest extends TestCase
             $refusal->getMessage()
         );
         $this->assertSame(['claim_refusal' => 'inventory_no_source', 'inventory_id' => 6], $refusal->auditContext());
+    }
+
+    /**
+     * A manual project whose directory lies inside the checkout of another
+     * project, or holds the checkouts, is named by its ID and quoted name,
+     * with the reason of ProjectCheckout.
+     */
+    public function testTheDirectoryOfAManualProjectIsRefused(): void
+    {
+        $project = new Project();
+        $project->id = 8;
+        $project->name = "web \"eu\"\nnext";
+
+        $refusal = JobClaimRefusedException::projectDirectoryRefused($project, ProjectCheckout::OTHER_CHECKOUT);
+
+        $this->assertSame(JobClaimRefusedException::REASON_PROJECT_DIRECTORY_REFUSED, $refusal->reason);
+        $this->assertSame(
+            'Job aborted before execution: the directory of manual project #8 "web \"eu\"\nnext" is refused: The '
+            . 'directory lies inside the checkout of another project. Ask an administrator to set another directory in '
+            . 'the project settings, then launch the job template again.' . self::NOT_RUN,
+            $refusal->getMessage()
+        );
+        $this->assertSame(['claim_refusal' => 'project_directory_refused', 'project_id' => 8], $refusal->auditContext());
+        $this->assertStringContainsString(
+            'is refused: ' . ProjectCheckout::HOLDS_CHECKOUTS . ' Ask',
+            JobClaimRefusedException::projectDirectoryRefused($project, ProjectCheckout::HOLDS_CHECKOUTS)->getMessage()
+        );
     }
 
     /**

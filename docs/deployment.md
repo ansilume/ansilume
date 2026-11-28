@@ -97,7 +97,14 @@ and **Run Lint** queue a lint run, which the queue-worker makes, never the
 app. A manual project's directory must therefore exist in the queue-worker
 too, not only in the app, whose project page lists its files. With the
 prebuilt images the two share only `runtime/projects`: mount a manual
-project's directory into both. The bundled selftest is in both images.
+project's directory into both, or keep it in `runtime/projects` under a
+name that is no number, such as `runtime/projects/playbooks`. The checkouts
+of the git projects are `runtime/projects/<ID>`: a manual project's
+directory may not lie inside `runtime/projects/<ID>` of another project,
+nor be `runtime/projects` or a directory above it, which hold the checkouts
+of all projects (see
+[updating.md](updating.md#after-updating-from-2153-or-older-project-files-a-jobs-commit-manual-project-directories)).
+The bundled selftest is in both images.
 
 ## Using an external database
 

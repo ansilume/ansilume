@@ -40,16 +40,17 @@ class ProjectsControllerNumbersTest extends WebControllerTestCase
 
     private const CREATED_NAME = 'numbers-created-project';
 
-    private User $operator;
+    private User $admin;
 
     private int $credentialId;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->operator = $this->createUserWithRole('numbers-project', 'operator');
-        $this->credentialId = (int)$this->createCredential((int)$this->operator->id)->id;
-        ['raw' => $raw] = ApiToken::generate((int)$this->operator->id, 'numbers-test');
+        // The creates make manual projects, which needs project.local-path (admins, LocalPathPolicy).
+        $this->admin = $this->createUserWithRole('numbers-project', 'admin');
+        $this->credentialId = (int)$this->createCredential((int)$this->admin->id)->id;
+        ['raw' => $raw] = ApiToken::generate((int)$this->admin->id, 'numbers-test');
         \Yii::$app->request->headers->set('Authorization', 'Bearer ' . $raw);
     }
 
@@ -119,7 +120,7 @@ class ProjectsControllerNumbersTest extends WebControllerTestCase
     public function testAnUpdateWithAValueThatIsNoCredentialIdIsRefused(string $value): void
     {
         $project = $this->projectWithTheCredential();
-        $other = (int)$this->createCredential((int)$this->operator->id)->id;
+        $other = (int)$this->createCredential((int)$this->admin->id)->id;
         $this->sendJsonText('{"scm_credential_id": ' . sprintf($value, $other) . '}', 'PUT');
 
         [$result, $problems] = $this->logged(fn (): mixed => $this->api()->runAction('update', ['id' => $project->id]));
@@ -182,7 +183,7 @@ class ProjectsControllerNumbersTest extends WebControllerTestCase
     public function testAnUpdateChangesTheCredentialAsBefore(): void
     {
         $project = $this->projectWithTheCredential();
-        $other = (int)$this->createCredential((int)$this->operator->id)->id;
+        $other = (int)$this->createCredential((int)$this->admin->id)->id;
         $this->sendJsonText('{"scm_credential_id": ' . $other . '}', 'PUT');
 
         $result = $this->api()->runAction('update', ['id' => $project->id]);
@@ -203,7 +204,7 @@ class ProjectsControllerNumbersTest extends WebControllerTestCase
      */
     private function projectWithTheCredential(): Project
     {
-        $project = $this->createProject((int)$this->operator->id);
+        $project = $this->createProject((int)$this->admin->id);
         $project->scm_credential_id = $this->credentialId;
         $project->save(false);
 

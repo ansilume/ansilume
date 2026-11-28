@@ -56,10 +56,14 @@ No other ports or protocols are required. The runner uses:
   out a job of a deleted job template, or of a workflow run that is no
   longer running, and it fails, before it runs, a job of a job template or
   inventory with an approval rule that was not approved, and a job whose
-  inventory is missing or names no hosts; once such failures have taken
-  10 seconds, a claim hands out no further job, and the runner asks again
-  at its next poll (see
-  [updating.md](updating.md#after-updating-from-2111-or-older-approval-rules-for-inventories))
+  inventory is missing or names no hosts, or whose manual project's
+  directory lies inside the checkout of another project or holds the
+  checkouts of all projects; once such failures have taken 10 seconds, a
+  claim hands out no further job, and the runner asks again at its next
+  poll (see
+  [updating.md](updating.md#after-updating-from-2111-or-older-approval-rules-for-inventories)
+  and
+  [updating.md](updating.md#after-updating-from-2153-or-older-project-files-a-jobs-commit-manual-project-directories))
 - **Heartbeat** every 30 seconds to report liveness
 - **Log streaming** via POST requests during job execution, in whole UTF-8
   characters; bytes that are not UTF-8 arrive as `�` (U+FFFD)
@@ -68,7 +72,13 @@ No other ports or protocols are required. The runner uses:
   runner had stopped reporting, while the playbook ran is noted in the
   job's log and otherwise ignored: the job keeps its status, and the server
   answers with it. There is no cancel channel, so a runner runs a canceled
-  job's playbook to its end.
+  job's playbook to its end. A runner reports with the completion the
+  commit its checkout of a git project was at after its sync
+  (`scm_revision`), also for a job that fails after the sync, and none for
+  a manual project or a failed sync; the job page and the API show it.
+  Runners of 2.15.3 and older report none and keep working: their jobs
+  show no commit until you update them. A server of 2.15.3 or older
+  ignores the field.
 
 If your server uses HTTPS with a self-signed certificate, ensure the runner's
 CA trust store includes it, or set `API_URL` with `http://` for testing.

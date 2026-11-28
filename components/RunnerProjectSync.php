@@ -44,14 +44,12 @@ final class RunnerProjectSync
      */
     public function sync(#[\SensitiveParameter] array $payload): ?string
     {
-        $scmType = (string)($payload['scm_type'] ?? '');
-        $scmUrl = (string)($payload['scm_url'] ?? '');
-        $scmBranch = (string)($payload['scm_branch'] ?? 'main');
-        $projectPath = (string)($payload['project_path'] ?? '');
-
-        if ($scmType !== 'git' || $scmUrl === '' || $projectPath === '') {
+        if (!self::syncs($payload)) {
             return null;
         }
+        $scmUrl = (string)$payload['scm_url'];
+        $scmBranch = (string)($payload['scm_branch'] ?? 'main');
+        $projectPath = (string)$payload['project_path'];
 
         $isClone = !is_dir($projectPath . '/.git');
         $action = $isClone ? 'Cloning' : 'Pulling';
@@ -71,6 +69,21 @@ final class RunnerProjectSync
             }
         }
         return $error;
+    }
+
+    /**
+     * Whether sync() brings a checkout to the head of its branch for
+     * $payload: a git project with a repository URL and the directory the
+     * job runs in. For any other payload, a manual project's, it syncs
+     * nothing, and the job runs in the directory as it is.
+     *
+     * @param array<string, mixed> $payload
+     */
+    public static function syncs(#[\SensitiveParameter] array $payload): bool
+    {
+        return (string)($payload['scm_type'] ?? '') === 'git'
+            && (string)($payload['scm_url'] ?? '') !== ''
+            && (string)($payload['project_path'] ?? '') !== '';
     }
 
     /**

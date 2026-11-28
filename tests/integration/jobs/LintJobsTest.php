@@ -238,7 +238,8 @@ class LintJobsTest extends DbTestCase
     {
         $this->keepComponent('projectService');
         $this->keepComponent('vaultScanService');
-        \Yii::$app->set('projectService', new class () extends \yii\base\Component {
+        // A ProjectService: ProjectCheckout reads its workspace.
+        \Yii::$app->set('projectService', new class () extends \app\services\ProjectService {
             public function sync(Project $project): void
             {
             }

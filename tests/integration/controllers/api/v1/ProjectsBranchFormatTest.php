@@ -214,7 +214,8 @@ class ProjectsBranchFormatTest extends WebControllerTestCase
      */
     public function testRegressionPostOfAManualProjectWithSuchABranchSavesIt(string $branch): void
     {
-        $this->authenticate($this->createUserWithRole('bf-api-manual-creator', 'operator'));
+        // Creating a manual project needs project.local-path (admins, LocalPathPolicy).
+        $this->authenticate($this->createUserWithRole('bf-api-manual-creator', 'admin'));
         $name = 'branch-format-api-manual-' . uniqid('', true);
         $this->setBody(['name' => $name, 'scm_type' => Project::SCM_TYPE_MANUAL, 'scm_branch' => $branch]);
 

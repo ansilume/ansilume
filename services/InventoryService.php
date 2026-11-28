@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\services;
 
 use app\components\DbErrorSummary;
+use app\components\ProjectCheckout;
 use app\components\VaultIsolation;
 use app\components\VaultValueMasker;
 use app\models\Inventory;
@@ -274,7 +275,7 @@ class InventoryService extends Component
 
         $projectPath = $this->resolveProjectPath($project);
         if ($projectPath === null || !is_dir($projectPath)) {
-            return ['groups' => [], 'hosts' => [], 'error' => 'Project workspace not found — sync the project first.'];
+            return ['groups' => [], 'hosts' => [], 'error' => $this->missingProjectPath($project)];
         }
 
         $realInventory = $this->validateInventoryPath($projectPath, (string)$inventory->source_path);
@@ -442,14 +443,33 @@ class InventoryService extends Component
         return $hosts;
     }
 
+    /**
+     * The directory whose files a file or dynamic inventory of $project
+     * reads (ProjectCheckout::root()): the checkout of a git project, the
+     * directory of a manual one, never one inside the checkout of another
+     * project or one that holds the checkouts; null when there is none.
+     */
     protected function resolveProjectPath(Project $project): ?string
     {
-        if ($project->scm_type === Project::SCM_TYPE_MANUAL) {
-            return !empty($project->local_path) ? $project->local_path : null;
-        }
+        return $this->checkout()->root($project);
+    }
 
-        /** @var ProjectService $projectService */
-        $projectService = \Yii::$app->get('projectService');
-        return $projectService->localPath($project);
+    /**
+     * Why there are no files to parse: the directory of a manual project is
+     * refused (ProjectCheckout::refusalOf(): it lies inside the checkout of
+     * another project, or holds the checkouts), or there is no checkout yet.
+     */
+    private function missingProjectPath(Project $project): string
+    {
+        return $this->checkout()->refusalOf($project)
+            ?? 'Project workspace not found — sync the project first.';
+    }
+
+    private function checkout(): ProjectCheckout
+    {
+        /** @var ProjectCheckout $checkout */
+        $checkout = \Yii::$app->get('projectCheckout');
+
+        return $checkout;
     }
 }

@@ -203,7 +203,7 @@ class GitSyncDocsContractTest extends TestCase
         $this->assertStringContainsString("document.getElementById('project-scm_type')", $whenClient, 'The browser reads the SCM type of the form.');
         $this->assertStringContainsString("type.value === '" . Project::SCM_TYPE_GIT . "'", $whenClient, 'The browser checks the branch while Git is chosen.');
         $form = $this->source('views/project/form.php');
-        $this->assertStringContainsString("Project::SCM_TYPE_MANUAL => 'Manual (no SCM)',", $form, 'The choice the docs name.');
+        $this->assertStringContainsString("\$scmTypes[Project::SCM_TYPE_MANUAL] = 'Manual (no SCM)';", $form, 'The choice the docs name.');
         $this->assertStringContainsString('<div id="git-fields" <?= $model->scm_type !== Project::SCM_TYPE_GIT ? \'style="display:none"\'', $form, 'The form hides the Branch field of a manual project.');
         $this->assertStringContainsString(
             "if (\$project->scm_type !== Project::SCM_TYPE_GIT) {\n            \$this->markSynced(\$project);\n            return;",

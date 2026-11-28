@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\tests\unit\services;
 
+use app\components\ProjectCheckout;
 use app\models\ApprovalRequest;
 use app\models\Project;
 use app\services\CredentialResolutionException;
@@ -126,11 +127,12 @@ class JobClaimServiceTest extends TestCase
     }
 
     /**
-     * The approval and the inventory are checked before the credentials are
-     * resolved, so a job that must not run fails before any credential is
-     * decrypted (JobClaimGate, JobClaimService::resolveInventory()).
+     * The approval, the inventory and the project's directory are checked
+     * before the credentials are resolved, so a job that must not run fails
+     * before any credential is decrypted (JobClaimGate,
+     * JobClaimService::resolveInventory(), resolveProjectPath()).
      */
-    public function testTheClaimChecksTheApprovalThenTheInventoryThenTheCredentials(): void
+    public function testTheClaimChecksTheApprovalThenTheInventoryThenTheDirectoryThenTheCredentials(): void
     {
         $service = $this->spyService(null);
 
@@ -138,7 +140,7 @@ class JobClaimServiceTest extends TestCase
 
         $this->assertSame(1, $payload['job_id']);
         $this->assertSame(
-            ['checkClaimable', 'resolveInventory', 'resolveTemplateCredentials', 'resolveProjectPath', 'resolveProjectScm'],
+            ['checkClaimable', 'resolveInventory', 'resolveProjectPath', 'resolveTemplateCredentials', 'resolveProjectScm'],
             $service->calls
         );
         $this->assertTrue($service->commandStored);
@@ -156,12 +158,18 @@ class JobClaimServiceTest extends TestCase
                 JobClaimRefusedException::REASON_INVENTORY_MISSING,
                 ['checkClaimable', 'resolveInventory'],
             ],
+            'the project\'s directory' => [
+                'resolveProjectPath',
+                JobClaimRefusedException::REASON_PROJECT_DIRECTORY_REFUSED,
+                ['checkClaimable', 'resolveInventory', 'resolveProjectPath'],
+            ],
         ];
     }
 
     /**
-     * A refusal of the approval or of the inventory stops the payload before
-     * any credential is resolved, and no command is stored.
+     * A refusal of the approval, of the inventory or of the project's
+     * directory stops the payload before any credential is resolved, and no
+     * command is stored.
      *
      * @dataProvider refusingStepProvider
      * @param list<string> $calls
@@ -542,8 +550,8 @@ class JobClaimServiceTest extends TestCase
 
     /**
      * A service that records which steps of the claim ran, in order, and
-     * refuses the job at $refusingStep (checkClaimable or resolveInventory;
-     * null: never).
+     * refuses the job at $refusingStep (checkClaimable, resolveInventory or
+     * resolveProjectPath; null: never).
      *
      * @return JobClaimService&object{calls: list<string>, commandStored: bool}
      */
@@ -605,9 +613,11 @@ class JobClaimServiceTest extends TestCase
             {
                 $this->calls[] = $step;
                 if ($step === $this->refusingStep) {
-                    throw $step === 'checkClaimable'
-                        ? JobClaimRefusedException::notApproved(4, ApprovalRequest::REQUIRED_BY_JOB_TEMPLATE, 2, null, null)
-                        : JobClaimRefusedException::inventoryMissing(3);
+                    throw match ($step) {
+                        'checkClaimable' => JobClaimRefusedException::notApproved(4, ApprovalRequest::REQUIRED_BY_JOB_TEMPLATE, 2, null, null),
+                        'resolveInventory' => JobClaimRefusedException::inventoryMissing(3),
+                        default => JobClaimRefusedException::projectDirectoryRefused(new Project(['id' => 1, 'name' => 'manual']), ProjectCheckout::OTHER_CHECKOUT),
+                    };
                 }
             }
         };

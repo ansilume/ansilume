@@ -95,9 +95,10 @@ class ProjectGitFieldsTest extends WebControllerTestCase
      */
     public function testRegressionTheNewProjectFormSavesAManualProjectWithACredentialChosenUnderGit(string $url, string $type): void
     {
-        $operator = $this->createUserWithRole('git-fields-creator', 'operator');
-        $credential = $this->createCredential((int)$operator->id, $type);
-        $this->loginAs($operator);
+        // Creating a manual project needs project.local-path (admins, LocalPathPolicy).
+        $admin = $this->createUserWithRole('git-fields-creator', 'admin');
+        $credential = $this->createCredential((int)$admin->id, $type);
+        $this->loginAs($admin);
         $name = 'git-fields-new-' . uniqid('', true);
         // The form sends the hidden Git fields too, as they were filled under Git.
         $this->setPost(['Project' => $this->manualForm($name, $url, (string)$credential->id)]);
@@ -204,13 +205,14 @@ class ProjectGitFieldsTest extends WebControllerTestCase
      */
     public function testRegressionTheErrorOfAHiddenGitFieldIsShownAboveTheForm(string $attribute, string $value, string $error): void
     {
-        $operator = $this->createUserWithRole('git-fields-hidden-error', 'operator');
+        // Creating a manual project needs project.local-path (admins, LocalPathPolicy).
+        $admin = $this->createUserWithRole('git-fields-hidden-error', 'admin');
         if ($value === 'deleted') {
-            $credential = $this->createCredential((int)$operator->id, Credential::TYPE_TOKEN);
+            $credential = $this->createCredential((int)$admin->id, Credential::TYPE_TOKEN);
             $value = (string)$credential->id;
             $credential->delete();
         }
-        $this->loginAs($operator);
+        $this->loginAs($admin);
         $name = 'git-fields-hidden-error-' . uniqid('', true);
         $this->setPost(['Project' => [$attribute => $value] + $this->manualForm($name, self::HTTPS_URL, '')]);
 
@@ -233,7 +235,8 @@ class ProjectGitFieldsTest extends WebControllerTestCase
     {
         $this->loginAs($this->createUserWithRole('git-fields-shown-error', 'operator'));
         $name = 'git-fields-shown-error-' . uniqid('', true);
-        $this->setPost(['Project' => ['scm_credential_id' => 'abc'] + $this->gitForm($name, self::HTTPS_URL, '')]);
+        // An operator's browser does not send the disabled directory field (LocalPathPolicy).
+        $this->setPost(['Project' => ['scm_credential_id' => 'abc'] + self::withoutDirectory($this->gitForm($name, self::HTTPS_URL, ''))]);
 
         $page = $this->runProjectAction('create', '/project/create', []);
 
@@ -251,7 +254,8 @@ class ProjectGitFieldsTest extends WebControllerTestCase
     public function testTheErrorOfAHiddenGitFieldOfAProjectOfAnUnknownTypeIsShownAboveTheForm(): void
     {
         $this->loginAs($this->createUserWithRole('git-fields-unknown-type', 'operator'));
-        $this->setPost(['Project' => ['scm_type' => 'svn', 'scm_credential_id' => 'abc'] + $this->manualForm('git-fields-svn-' . uniqid('', true), self::HTTPS_URL, '')]);
+        // An operator's browser does not send the disabled directory field (LocalPathPolicy).
+        $this->setPost(['Project' => ['scm_type' => 'svn', 'scm_credential_id' => 'abc'] + self::withoutDirectory($this->manualForm('git-fields-svn-' . uniqid('', true), self::HTTPS_URL, ''))]);
 
         $page = $this->runProjectAction('create', '/project/create', []);
 
@@ -395,6 +399,20 @@ class ProjectGitFieldsTest extends WebControllerTestCase
     private function gitForm(string $name, string $url, string $credentialId): array
     {
         return ['scm_type' => Project::SCM_TYPE_GIT] + $this->manualForm($name, $url, $credentialId);
+    }
+
+    /**
+     * $form as the browser of a user without project.local-path sends it:
+     * without the directory field, which the form disables for them.
+     *
+     * @param array<string, string> $form
+     * @return array<string, string>
+     */
+    private static function withoutDirectory(array $form): array
+    {
+        unset($form['local_path']);
+
+        return $form;
     }
 
     /** A manual project stored with the Git fields typed under Git. */

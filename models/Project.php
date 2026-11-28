@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\models;
 
+use app\components\ProjectCheckout;
 use app\components\SubmittedInteger;
 use app\components\vault\AnsibleCfgVaultSettings;
 use yii\db\ActiveRecord;
@@ -152,6 +153,10 @@ class Project extends ActiveRecord
             [['scm_url'], 'validateScmUrl', 'when' => $gitProject],
             [['scm_url'], 'string', 'max' => 512, 'whenClient' => self::GIT_CHOSEN_IN_THE_FORM],
             [['local_path'], 'string', 'max' => 512],
+            // For everyone: a manual project's directory never lies inside the checkout of
+            // another project, nor holds the checkouts (ProjectCheckout::refusal()). Who may
+            // set it at all is LocalPathPolicy's to decide, before the save.
+            [['local_path'], 'validateLocalPath', 'when' => static fn (self $m): bool => $m->scm_type === self::SCM_TYPE_MANUAL],
             [['scm_branch'], 'string', 'max' => 128, 'whenClient' => self::GIT_CHOSEN_IN_THE_FORM],
             // Skipped when empty, as before, and after an error of the rule above.
             [
@@ -317,6 +322,27 @@ class Project extends ActiveRecord
         }
 
         return $errors;
+    }
+
+    /**
+     * Refuses a directory that lies inside the checkout of another project
+     * (ProjectCheckout::OTHER_CHECKOUT) or holds the checkouts of all
+     * projects (ProjectCheckout::HOLDS_CHECKOUTS), as it is named and where
+     * it really is, after symlinks (ProjectCheckout::refusal()). The rule
+     * runs it for manual projects only, on every save, so a manual project
+     * stored with such a directory is saved again only with another one;
+     * the readers and the claim check again (ProjectCheckout::root(),
+     * refusalOf()).
+     */
+    public function validateLocalPath(): void
+    {
+        /** @var ProjectCheckout $checkout */
+        $checkout = \Yii::$app->get('projectCheckout');
+        $projectId = $this->id === null ? null : (int)$this->id;
+        $refusal = $checkout->refusal($projectId, (string)$this->local_path);
+        if ($refusal !== null) {
+            $this->addError('local_path', $refusal);
+        }
     }
 
     public function validateScmUrl(): void

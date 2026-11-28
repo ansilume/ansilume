@@ -40,6 +40,12 @@ class AuditLog extends ActiveRecord
     public const ACTION_PROJECT_LINTED = 'project.linted';
     public const ACTION_PROJECT_VAULT_SCANNED = 'project.vault-scanned';
     public const ACTION_PROJECT_VAULT_SOURCE_CHANGED = 'project.vault-source-changed';
+    /**
+     * A read of a project file through the reader page or the API
+     * (ProjectFileReader::readAndAudit()), refusals included: the path, the
+     * commit, the size, the outcome and the channel, never the content.
+     */
+    public const ACTION_PROJECT_FILE_READ = 'project.file-read';
 
     // -- Inventory actions -----------------------------------------------------
     public const ACTION_INVENTORY_CREATED = 'inventory.created';

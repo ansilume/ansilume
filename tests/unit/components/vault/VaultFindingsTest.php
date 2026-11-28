@@ -221,6 +221,75 @@ class VaultFindingsTest extends TestCase
     }
 
     /**
+     * The files the project file reader refuses to show: every password
+     * file and script of ansible.cfg that resolves to a file inside the
+     * checkout, by where it really is, and every well-known password file
+     * name in the root, a script too.
+     */
+    public function testThePasswordSourcePathsAreEveryConfiguredAndWellKnownSource(): void
+    {
+        $root = $this->newTree();
+        $outside = $this->newTree();
+        $this->put($outside, 'pass.txt', "pw\n");
+        $this->put($root, 'secrets/vault-pass', "pw\n");
+        $this->put($root, 'vault-dev.txt', "dev\n");
+        $this->put($root, 'scripts/prod.sh', "#!/bin/sh\necho prod\n", 0755);
+        $this->put($root, '.vault_pass', "#!/bin/sh\necho pw\n", 0755);
+        $this->put($root, 'vault_pass.txt', "pw\n");
+        $this->put($root, 'sub/vault_password.txt', "pw\n");
+        $this->put($root, 'prompt', "not a prompt\n");
+        mkdir($root . '/a-directory');
+        symlink('secrets/vault-pass', $root . '/link-in.txt');
+        symlink($outside . '/pass.txt', $root . '/link-out.txt');
+
+        $paths = VaultFindings::passwordSourcePaths($root, self::settings('link-in.txt', implode(',', [
+            'dev@vault-dev.txt',
+            'prod@{{CWD}}/scripts/prod.sh',
+            'again@secrets/vault-pass',
+            'ask@prompt',
+            'out@link-out.txt',
+            'far@' . $outside . '/pass.txt',
+            'gone@missing.txt',
+            'dir@a-directory',
+        ])));
+
+        $this->assertSame(['secrets/vault-pass', 'vault-dev.txt', 'scripts/prod.sh', '.vault_pass', 'vault_pass.txt'], $paths);
+    }
+
+    /**
+     * Regression: a NUL byte in a password source of the repository's
+     * ansible.cfg, which AnsibleCfgVaultReader keeps, made realpath() throw
+     * a ValueError, so the project file reader answered 500 for every file
+     * of the project and the vault scan failed. Such a source names no file;
+     * the others still count.
+     */
+    public function testASourceWithANulByteNamesNoFile(): void
+    {
+        $root = $this->newTree();
+        $this->put($root, 'ansible.cfg', "[defaults]\nvault_password_file = a\0b.txt\n"
+            . "vault_identity_list = dev@c\0d.txt, prod@secrets/prod.txt, cwd@{{CWD}}/e\0f.txt\n");
+        $this->put($root, 'a', "pw\n");
+        $this->put($root, 'secrets/prod.txt', "pw\n");
+        $this->put($root, 'vault_pass.txt', "pw\n");
+        $cfg = AnsibleCfgVaultReader::read($root);
+        $this->assertSame("a\0b.txt", $cfg->passwordFile, 'the reader keeps the NUL byte');
+
+        $this->assertSame(['secrets/prod.txt', 'vault_pass.txt'], VaultFindings::passwordSourcePaths($root, $cfg));
+        $this->assertSame([
+            ['code' => VaultFindings::PASSWORD_FILE_COMMITTED, 'path' => 'secrets/prod.txt', 'message' => self::COMMITTED],
+            ['code' => VaultFindings::PASSWORD_FILE_COMMITTED, 'path' => 'vault_pass.txt', 'message' => self::COMMITTED],
+        ], self::passwordFindings($root, $cfg));
+    }
+
+    public function testACheckoutWithoutPasswordSourcesHasNone(): void
+    {
+        $root = $this->newTree();
+        $this->put($root, 'site.yml', "- hosts: all\n");
+
+        $this->assertSame([], VaultFindings::passwordSourcePaths($root, self::settings()));
+    }
+
+    /**
      * @return array<string, array{0: AnsibleCfgVaultSettings, 1: list<string>}>
      */
     public static function settingProvider(): array

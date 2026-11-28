@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\tests\integration\controllers;
 
 use app\commands\WorkerController;
+use app\components\ProjectCheckout;
 use app\components\ProjectFilesNote;
 use app\controllers\ProjectController;
 use app\models\AuditLog;
@@ -1176,15 +1177,38 @@ class ProjectControllerActionTest extends WebControllerTestCase
         $this->loginAs($user);
         $project = $this->createProject($user->id);
         $project->scm_type = Project::SCM_TYPE_MANUAL;
+        $project->local_path = '@app/ansible';
+        $project->save(false);
+
+        $ctrl = $this->makeController();
+        $ctrl->actionView((int)$project->id);
+
+        // @app/ansible resolves via Yii::getAlias and the directory exists.
+        $this->assertContains('selftest', array_column($ctrl->capturedParams['tree'], 'name'));
+        $this->assertNull($ctrl->capturedParams['unreadableNote']);
+    }
+
+    /**
+     * regression (finding 1 of the review of the manual-directory rule): a
+     * manual project whose directory was @runtime, which holds the
+     * workspace of every project's checkout (runtime/projects), listed them
+     * all in its tree. Its page now shows no files and says why.
+     */
+    public function testRegressionViewManualProjectWithTheRuntimeDirectoryShowsNoFiles(): void
+    {
+        $user = $this->createSuperadmin();
+        $this->loginAs($user);
+        $project = $this->createProject($user->id);
+        $project->scm_type = Project::SCM_TYPE_MANUAL;
         $project->local_path = '@runtime';
         $project->save(false);
 
         $ctrl = $this->makeController();
         $ctrl->actionView((int)$project->id);
 
-        // @runtime resolves via Yii::getAlias and the directory exists.
-        $this->assertIsArray($ctrl->capturedParams['playbooks']);
-        $this->assertIsArray($ctrl->capturedParams['tree']);
+        $this->assertSame([], $ctrl->capturedParams['playbooks']);
+        $this->assertSame([], $ctrl->capturedParams['tree']);
+        $this->assertSame(ProjectCheckout::HOLDS_CHECKOUTS, $ctrl->capturedParams['unreadableNote']);
     }
 
     // ── Vault: overview on the project page ─────────────────────────────────

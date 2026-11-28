@@ -112,8 +112,8 @@ class OpenApiProjectsContractTest extends WebControllerTestCase
         $original = $components['projectService'] ?? null;
         \Yii::$app->set('projectService', $syncs);
         try {
-            $operator = $this->createUserWithRole('spec-manual-operator', 'operator');
-            $this->authenticate($operator);
+            // Creating a manual project needs project.local-path (admins, LocalPathPolicy).
+            $this->authenticate($this->createUserWithRole('spec-manual-admin', 'admin'));
             $name = 'spec-manual-' . uniqid('', true);
             $this->setBody(['name' => $name, 'scm_type' => Project::SCM_TYPE_MANUAL, 'scm_branch' => '-x']);
             $created = $this->callApi('create');

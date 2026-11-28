@@ -7,11 +7,14 @@ namespace app\services;
 use app\components\SurveyDefinition;
 use app\models\ApprovalRequest;
 use app\models\Inventory;
+use app\models\Project;
 
 /**
  * Why a claimed job must not run: it needs an approval it never got
- * (JobClaimGate), or the inventory it was launched with is gone or names no
- * hosts (JobClaimService::resolveInventory()). JobClaimService::claimNextPayload()
+ * (JobClaimGate), the inventory it was launched with is gone or names no
+ * hosts (JobClaimService::resolveInventory()), or the directory of its
+ * manual project is refused (JobClaimService::resolveProjectPath()).
+ * JobClaimService::claimNextPayload()
  * fails the job before execution with the message as its job log line
  * (JobCompletionService::failBeforeExecution()), job.finished records
  * auditContext(), and the runner gets the next job.
@@ -38,6 +41,13 @@ final class JobClaimRefusedException extends \RuntimeException
 
     /** The job's file inventory names no source path. */
     public const REASON_INVENTORY_NO_SOURCE = 'inventory_no_source';
+
+    /**
+     * The directory of the job's manual project lies inside the checkout of
+     * another project, or holds the checkouts of all projects
+     * (ProjectCheckout::refusalOf()).
+     */
+    public const REASON_PROJECT_DIRECTORY_REFUSED = 'project_directory_refused';
 
     /**
      * The job log line of a job that needs an approval it never got.
@@ -78,6 +88,15 @@ final class JobClaimRefusedException extends \RuntimeException
     public const INVENTORY_NO_SOURCE = 'Job aborted before execution: file inventory #%1$d %2$s names no source path, '
         . 'so its hosts are unknown. Set its source path, then launch the job template again. The job did not run: '
         . 'no credentials were decrypted or sent to the runner.';
+
+    /**
+     * The job log line of a job whose manual project's directory is refused.
+     * sprintf(): the project's ID, its name as SurveyDefinition::quote()
+     * gives it, why (ProjectCheckout::OTHER_CHECKOUT or HOLDS_CHECKOUTS).
+     */
+    public const PROJECT_DIRECTORY_REFUSED = 'Job aborted before execution: the directory of manual project #%1$d %2$s '
+        . 'is refused: %3$s Ask an administrator to set another directory in the project settings, then launch the job '
+        . 'template again. The job did not run: no credentials were decrypted or sent to the runner.';
 
     /**
      * @param string $reason one of the REASON_* codes
@@ -157,12 +176,28 @@ final class JobClaimRefusedException extends \RuntimeException
     }
 
     /**
+     * The directory of the job's manual project $project is refused: $why,
+     * ProjectCheckout::OTHER_CHECKOUT or HOLDS_CHECKOUTS.
+     */
+    public static function projectDirectoryRefused(Project $project, string $why): self
+    {
+        $projectId = (int)$project->id;
+
+        return new self(
+            sprintf(self::PROJECT_DIRECTORY_REFUSED, $projectId, SurveyDefinition::quote((string)$project->name), $why),
+            self::REASON_PROJECT_DIRECTORY_REFUSED,
+            ['project_id' => $projectId]
+        );
+    }
+
+    /**
      * What job.finished records for the refusal: claim_refusal (the reason)
      * first; for REASON_NOT_APPROVED approval_rule_id and required_by,
      * job_template_id when the job has a template, inventory_id when an
      * inventory's rule requires the approval, approval_request_id and
      * approval_request_status when the job has a request; for the inventory
-     * refusals inventory_id, except when the launch record names none.
+     * refusals inventory_id, except when the launch record names none; for
+     * REASON_PROJECT_DIRECTORY_REFUSED project_id.
      *
      * @return array<string, int|string>
      */

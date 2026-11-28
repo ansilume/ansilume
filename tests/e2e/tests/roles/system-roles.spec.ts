@@ -46,6 +46,28 @@ test.describe('System Roles', () => {
     }
   });
 
+  // Migration m000096: project.read-files (Read project files) goes to
+  // operator and admin, not to viewer, the default role of every signed-in
+  // user; project.local-path (Set the server directory of manual projects)
+  // to admin only.
+  test('the system roles grant reading project files to operators and admins, and the directories of manual projects to admins only', async ({ page }) => {
+    const permissions = [
+      { name: 'project.read-files', label: 'Read project files', roles: ['admin', 'operator'] },
+      { name: 'project.local-path', label: 'Set the server directory of manual projects', roles: ['admin'] },
+    ];
+    for (const role of ['admin', 'operator', 'viewer']) {
+      await page.goto(`/role/view/${role}`);
+      const direct = await page.locator('#page-content .list-group-item code').allTextContents();
+      for (const { name, label, roles } of permissions) {
+        const granted = roles.includes(role);
+        expect(direct.includes(name), `${role}: ${name} directly`).toBe(granted);
+        if (!granted) {
+          await expect(page.locator('#page-content'), `${role}: ${name} not inherited either`).not.toContainText(label);
+        }
+      }
+    }
+  });
+
   test('attempting to POST delete for system role is blocked', async ({ page }) => {
     // Drive the delete endpoint directly via a POST form — the controller
     // must refuse and redirect back to the view page with a danger flash.

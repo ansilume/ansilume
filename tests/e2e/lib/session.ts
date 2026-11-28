@@ -61,6 +61,13 @@ export const E2E_ALLPERM_USER: E2eUser = { username: 'e2e-allperm-user', passwor
 export const E2E_APPROVAL_LAUNCHER: E2eUser = { username: 'e2e-approval-launcher', password: 'E2eApprovalLauncherPass1!' };
 
 /**
+ * commands/E2eProjectFilesSeeder.php OUTSIDER: an operator in no team, who
+ * may read project files (project.read-files), but only of the projects
+ * their teams give them and of those no team has.
+ */
+export const E2E_FILES_OUTSIDER: E2eUser = { username: 'e2e-files-outsider', password: 'E2eFilesOutsiderPass1!' };
+
+/**
  * Runs `use` with a page signed in as `user` through the login form, in a
  * browser context of its own: for the unauthenticated project, which has no
  * saved session, and for users auth.setup.ts saves no session for. The

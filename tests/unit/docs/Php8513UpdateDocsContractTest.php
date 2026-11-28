@@ -106,23 +106,20 @@ class Php8513UpdateDocsContractTest extends TestCase
     ];
 
     /**
-     * The section is the newest, the one of the update to Redis 8.10
-     * follows, and the rollback links to it under the anchor GitHub gives
-     * its heading. A failed build of the manual source update goes back to
-     * the release it updated from, 2.15.1 first.
+     * The section follows the one of the release after 2.15.3, the one of
+     * the update to Redis 8.10 follows it, and the rollback links to it
+     * under the anchor GitHub gives its heading. A failed build of the
+     * manual source update goes back to the release it updated from, 2.15.1
+     * among them.
      */
-    public function testTheSectionIsTheNewest(): void
+    public function testTheSectionFollowsTheReleaseAfter2153(): void
     {
-        $this->assertUpdateSectionBetween(null, self::UPDATE_SECTION, Redis810UpdateDocsContractTest::UPDATE_SECTION);
+        $this->assertUpdateSectionBetween(ProjectFilesUpdateDocsContractTest::UPDATE_SECTION, self::UPDATE_SECTION, Redis810UpdateDocsContractTest::UPDATE_SECTION);
         $this->assertSame(self::SECTION_ANCHOR, self::anchor(self::UPDATE_SECTION), 'The anchor GitHub gives the heading.');
         $this->assertMentions('(#' . self::SECTION_ANCHOR . ')', $this->flat(self::UPDATING, '## Rollback'), 'the rollback');
 
         $update = $this->flat(self::UPDATING, '## Manual update — source (git)');
-        $this->assertMentions(
-            'go back to the release you updated from until a build gets through (`git checkout v2.15.1` from 2.15.1,',
-            $update,
-            'the manual source update'
-        );
+        $this->assertMentions('`git checkout v2.15.1` from 2.15.1,', $update, 'the manual source update: the release this section updates from');
     }
 
     /**

@@ -87,14 +87,22 @@ class E2eTeardownHelper
     }
 
     /**
-     * The database part, then the fixture checkouts and project directories
-     * on disk, each regardless of the other.
+     * The checkouts of the project file fixtures, the database part, then
+     * the other fixture checkouts and project directories on disk, each
+     * regardless of the others. The project file checkouts go first: they
+     * are named by the IDs of their projects, which the database part
+     * deletes.
      *
      * @return list<string> what is left behind; empty when everything is gone
      */
     public function teardownAll(): array
     {
-        $problems = $this->teardownDatabase();
+        $this->problems = [];
+        $this->attempt('removing the project file checkouts', function (): void {
+            (new E2eProjectFilesSeeder($this->logger))->teardown();
+        });
+        $checkoutProblems = $this->problems;
+        $problems = array_merge($checkoutProblems, $this->teardownDatabase());
         $this->problems = [];
         $this->attempt('removing the vault scan checkout', function (): void {
             (new E2eVaultScanSeeder($this->logger))->teardown();
