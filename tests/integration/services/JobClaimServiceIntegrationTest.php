@@ -121,6 +121,7 @@ class JobClaimServiceIntegrationTest extends DbTestCase
         $group    = $this->createRunnerGroup($user->id);
         $runner   = $this->createRunner($group->id, $user->id);
         $project  = $this->createProject($user->id);
+        $this->giveProjectADirectory((int)$project->id);
         $inv      = $this->createInventory($user->id); // TYPE_STATIC with "localhost\n"
         $template = $this->createJobTemplate($project->id, $inv->id, $group->id, $user->id);
 
@@ -139,11 +140,13 @@ class JobClaimServiceIntegrationTest extends DbTestCase
         $user    = $this->createUser();
         $group   = $this->createRunnerGroup($user->id);
         $project = $this->createProject($user->id);
+        $project->local_path = '/opt/playbooks/file-inventory';
+        $project->save(false);
 
         $inv = new \app\models\Inventory();
         $inv->name           = 'test-file-inv-' . uniqid('', true);
         $inv->inventory_type = Inventory::TYPE_FILE;
-        $inv->source_path    = '/etc/ansible/hosts';
+        $inv->source_path    = 'inventories/hosts.ini';
         $inv->created_by     = $user->id;
         $inv->created_at     = time();
         $inv->updated_at     = time();
@@ -157,7 +160,9 @@ class JobClaimServiceIntegrationTest extends DbTestCase
 
         $this->assertSame('file', $payload['inventory_type']);
         $this->assertNull($payload['inventory_content']);
-        $this->assertSame('/etc/ansible/hosts', $payload['inventory_path']);
+        // Joined onto the job's directory, like the playbook; an absolute
+        // source path is refused (JobClaimAnsiblePathTest).
+        $this->assertSame('/opt/playbooks/file-inventory/inventories/hosts.ini', $payload['inventory_path']);
     }
 
     public function testBuildExecutionPayloadResolvesCredential(): void
@@ -165,6 +170,7 @@ class JobClaimServiceIntegrationTest extends DbTestCase
         $user = $this->createUser();
         $group = $this->createRunnerGroup($user->id);
         $project = $this->createProject($user->id);
+        $this->giveProjectADirectory((int)$project->id);
         $inv = $this->createInventory($user->id);
 
         $credential = $this->createCredential($user->id, \app\models\Credential::TYPE_SSH_KEY);
@@ -191,6 +197,7 @@ class JobClaimServiceIntegrationTest extends DbTestCase
         $user = $this->createUser();
         $group = $this->createRunnerGroup($user->id);
         $project = $this->createProject($user->id);
+        $this->giveProjectADirectory((int)$project->id);
         $inv = $this->createInventory($user->id);
         $template = $this->createJobTemplate($project->id, $inv->id, $group->id, $user->id);
 
@@ -211,6 +218,7 @@ class JobClaimServiceIntegrationTest extends DbTestCase
         $user = $this->createUser();
         $group = $this->createRunnerGroup($user->id);
         $project = $this->createProject($user->id);
+        $this->giveProjectADirectory((int)$project->id);
         $inv = $this->createInventory($user->id);
         $template = $this->createJobTemplate($project->id, $inv->id, $group->id, $user->id);
         $template->extra_vars = '{"env":"prod"}';
@@ -230,6 +238,7 @@ class JobClaimServiceIntegrationTest extends DbTestCase
         $user = $this->createUser();
         $group = $this->createRunnerGroup($user->id);
         $project = $this->createProject($user->id);
+        $this->giveProjectADirectory((int)$project->id);
         $inv = $this->createInventory($user->id);
         $template = $this->createJobTemplate($project->id, $inv->id, $group->id, $user->id);
         $template->limit = 'webservers';
@@ -252,6 +261,7 @@ class JobClaimServiceIntegrationTest extends DbTestCase
         $user = $this->createUser();
         $group = $this->createRunnerGroup($user->id);
         $project = $this->createProject($user->id);
+        $this->giveProjectADirectory((int)$project->id);
         $inv = $this->createInventory($user->id);
         $template = $this->createJobTemplate($project->id, $inv->id, $group->id, $user->id);
 
@@ -277,6 +287,7 @@ class JobClaimServiceIntegrationTest extends DbTestCase
         $user = $this->createUser();
         $group = $this->createRunnerGroup($user->id);
         $project = $this->createProject($user->id);
+        $this->giveProjectADirectory((int)$project->id);
         $inv = $this->createInventory($user->id);
         $template = $this->createJobTemplate($project->id, $inv->id, $group->id, $user->id);
         $template->become = true;
@@ -299,6 +310,7 @@ class JobClaimServiceIntegrationTest extends DbTestCase
         $user = $this->createUser();
         $group = $this->createRunnerGroup($user->id);
         $project = $this->createProject($user->id);
+        $this->giveProjectADirectory((int)$project->id);
         $inv = $this->createInventory($user->id);
         $template = $this->createJobTemplate($project->id, $inv->id, $group->id, $user->id);
 
@@ -319,6 +331,7 @@ class JobClaimServiceIntegrationTest extends DbTestCase
         $user = $this->createUser();
         $group = $this->createRunnerGroup($user->id);
         $project = $this->createProject($user->id);
+        $this->giveProjectADirectory((int)$project->id);
         $inv = $this->createInventory($user->id);
         $template = $this->createJobTemplate($project->id, $inv->id, $group->id, $user->id);
 
@@ -327,8 +340,8 @@ class JobClaimServiceIntegrationTest extends DbTestCase
 
         $payload = $this->service->buildExecutionPayload($job);
 
-        $this->assertNotEmpty($payload['project_path']);
-        $this->assertStringContainsString('site.yml', $payload['playbook_path']);
+        $this->assertSame('/opt/playbooks/test', $payload['project_path']);
+        $this->assertSame('/opt/playbooks/test/site.yml', $payload['playbook_path']);
     }
 
     public function testBuildExecutionPayloadWithCheckMode(): void
@@ -336,6 +349,7 @@ class JobClaimServiceIntegrationTest extends DbTestCase
         $user = $this->createUser();
         $group = $this->createRunnerGroup($user->id);
         $project = $this->createProject($user->id);
+        $this->giveProjectADirectory((int)$project->id);
         $inv = $this->createInventory($user->id);
         $template = $this->createJobTemplate($project->id, $inv->id, $group->id, $user->id);
 
@@ -357,6 +371,7 @@ class JobClaimServiceIntegrationTest extends DbTestCase
         $user = $this->createUser();
         $group = $this->createRunnerGroup($user->id);
         $project = $this->createProject($user->id);
+        $this->giveProjectADirectory((int)$project->id);
         $inv = $this->createInventory($user->id);
         $template = $this->createJobTemplate($project->id, $inv->id, $group->id, $user->id);
         $template->verbosity = 3;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\tests\unit\models;
 
+use app\components\AnsiblePathRules;
 use app\models\JobTemplate;
 use PHPUnit\Framework\TestCase;
 use yii\db\BaseActiveRecord;
@@ -84,6 +85,65 @@ class JobTemplateTest extends TestCase
         $tpl = $this->makeTemplate(['extra_vars' => '']);
         $tpl->validate(['extra_vars']);
         $this->assertFalse($tpl->hasErrors('extra_vars'));
+    }
+
+    // ── playbook and limit (AnsiblePathRules) ─────────────────────────────────
+
+    /**
+     * Regression: the playbook was checked for its length only, and the
+     * claim joined "../2/site.yml" onto the job's directory: the job ran the
+     * playbook of another project's checkout with its own inventory and
+     * credentials.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function refusedPlaybookProvider(): array
+    {
+        return [
+            'another project' => ['../other/site.yml', AnsiblePathRules::PARENT_SEGMENT],
+            'a file of the runner' => ['../../../../var/www/.env', AnsiblePathRules::PARENT_SEGMENT],
+            'a parent segment inside' => ['playbooks/../../x.yml', AnsiblePathRules::PARENT_SEGMENT],
+            'a line feed' => ["site.yml\n", AnsiblePathRules::CONTROL_CHARACTER],
+        ];
+    }
+
+    /**
+     * @dataProvider refusedPlaybookProvider
+     */
+    public function testRegressionAPlaybookOutsideTheProjectIsRefused(string $playbook, string $why): void
+    {
+        $tpl = $this->makeTemplate(['playbook' => $playbook]);
+
+        $this->assertFalse($tpl->validate(['playbook']));
+        $this->assertSame([$why], $tpl->getErrors('playbook'));
+    }
+
+    public function testAPlaybookFromTheProjectRootIsTaken(): void
+    {
+        foreach (['site.yml', '/site.yml', 'playbooks/a..b.yml'] as $playbook) {
+            $tpl = $this->makeTemplate(['playbook' => $playbook]);
+            $this->assertTrue($tpl->validate(['playbook']), $playbook);
+        }
+    }
+
+    /**
+     * Regression: a limit "@/var/www/.env" was saved, and Ansible read the
+     * file as host patterns and printed its lines into the job log.
+     */
+    public function testRegressionALimitThatNamesAFileIsRefused(): void
+    {
+        $tpl = $this->makeTemplate(['limit' => '@/etc/passwd']);
+
+        $this->assertFalse($tpl->validate(['limit']));
+        $this->assertSame([AnsiblePathRules::LIMIT_FILE], $tpl->getErrors('limit'));
+    }
+
+    public function testALimitOfHostPatternsIsTaken(): void
+    {
+        foreach (['web', 'web:!db', '~web[0-9]', 'all'] as $limit) {
+            $tpl = $this->makeTemplate(['limit' => $limit]);
+            $this->assertTrue($tpl->validate(['limit']), $limit);
+        }
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────

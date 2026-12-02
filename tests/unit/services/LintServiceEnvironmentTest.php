@@ -220,8 +220,67 @@ class LintServiceEnvironmentTest extends TestCase
             $service->runExecute(null, $this->dir . '/project');
 
             $this->assertSame(
-                "--profile production --force-color playbooks/site.yml\n--profile production --force-color\n",
+                "--profile production --force-color -- ./playbooks/site.yml\n--profile production --force-color\n",
                 file_get_contents($this->dir . '/args.dump')
+            );
+        } finally {
+            \app\helpers\FileHelper::safeUnlink($this->dir . '/args.dump');
+        }
+    }
+
+    /**
+     * Regression: the playbook followed the options of ansible-lint, which
+     * read one that starts with "-" as an option of its own: "-r" loads
+     * rule code from a directory, "--write" rewrites files of the checkout.
+     * "--" ends the options, so it is a path. The fake ansible-lint writes
+     * each argument on a line of its own.
+     *
+     * Regression too: "--" alone kept the playbook as it was, and
+     * ansible-lint rewrites an argument that starts with "--write" (to
+     * "--fix…") and "-p" or "--parseable" (to "--format=pep8") before it
+     * parses them, after "--" too, so it linted another file than the one
+     * lint had checked. Every playbook reaches it as "./<playbook>", which
+     * it never rewrites (LintServiceIntegrationTest runs the real one).
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function playbookLikeAnOptionProvider(): array
+    {
+        return [
+            'a rules directory' => ['-r'],
+            'rewriting files' => ['--write'],
+            'the end of the options itself' => ['--'],
+            'a file ansible-lint rewrote to "--fix.yml"' => ['--write.yml'],
+            'a file ansible-lint rewrote to "--format=pep8"' => ['-p'],
+            'the long form of it' => ['--parseable'],
+            'in a directory named like an option' => ['--write/site.yml'],
+        ];
+    }
+
+    /**
+     * @dataProvider playbookLikeAnOptionProvider
+     */
+    public function testRegressionAPlaybookNamedLikeAnOptionIsAPathForAnsibleLint(string $playbook): void
+    {
+        file_put_contents(
+            $this->dir . '/bin/ansible-lint',
+            "#!/bin/sh\nprintf '%s\\n' \"\$@\" > " . escapeshellarg($this->dir . '/args.dump') . "\n"
+        );
+        $service = new class () extends LintService {
+            /** @return array{0: string, 1: int} */
+            public function runExecute(string $playbook, string $cwd): array
+            {
+                return $this->execute($playbook, $cwd);
+            }
+        };
+
+        try {
+            [, $exitCode] = $service->runExecute($playbook, $this->dir . '/project');
+
+            $this->assertSame(0, $exitCode, 'the fake ansible-lint must have run');
+            $this->assertSame(
+                ['--profile', 'production', '--force-color', '--', './' . $playbook],
+                explode("\n", rtrim((string)file_get_contents($this->dir . '/args.dump'), "\n"))
             );
         } finally {
             \app\helpers\FileHelper::safeUnlink($this->dir . '/args.dump');

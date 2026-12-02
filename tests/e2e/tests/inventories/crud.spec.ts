@@ -12,13 +12,36 @@ import {
 } from '../../lib/helpers';
 import { PAGE_TITLE, CONFIRM_OK } from '../../lib/selectors';
 import { indexRows, rowsWhere } from '../../lib/scoping';
-import { INVENTORY_NAME_COLUMN, inventoryDetails, inventoryId } from '../../lib/inventories';
+import { INVENTORY_NAME_COLUMN, fillNewProjectInventory, inventoryDetails, inventoryId } from '../../lib/inventories';
+import { ABSOLUTE, HOME, HOST_LIST, PARENT_SEGMENT, VARIABLE } from '../../lib/ansible-paths';
 
 /** models/Inventory.php: the integer rule's message for a project that is no project ID. */
 const NOT_A_PROJECT_ID = notAnInteger('Project Id');
 
 /** models/Inventory.php: the integer rule's message for an approval rule that is no rule ID, under the rule select of admins. */
 const NOT_A_RULE_ID = notAnInteger('Approval rule');
+
+/**
+ * Source paths of a file or dynamic inventory of e2e-project that lead out of
+ * the project, each with the error under the Source Path field
+ * (components/AnsiblePathRules.php, lib/ansible-paths.ts). Ansible reads the
+ * source path with -i on the runner: an absolute one from the runner's own
+ * filesystem, one with ".." from outside the job's directory, and $NAME as an
+ * environment variable of the runner (its expandvars()).
+ *
+ * Regression: 2.16.0 and older saved "/etc/hosts" and "$HOME/x" (the old rule
+ * refused only ".."), and the claim handed them to the runner as stored.
+ * Regression (review of 2.16.1): "~/hosts" (a home directory on the runner up
+ * to 2.16.0) and "web1,web2," (a list of hosts) were saved, and the claim's
+ * join made their jobs reach no host, or every host but the first.
+ */
+const OUT_OF_PROJECT_SOURCE_PATHS = [
+  { type: 'file', sourcePath: '/etc/hosts', message: ABSOLUTE, slug: 'absolute' },
+  { type: 'file', sourcePath: 'inventories/../../x', message: PARENT_SEGMENT, slug: 'parent' },
+  { type: 'dynamic', sourcePath: '$HOME/x', message: VARIABLE, slug: 'variable' },
+  { type: 'file', sourcePath: '~/hosts', message: HOME, slug: 'home' },
+  { type: 'dynamic', sourcePath: 'web1,web2,', message: HOST_LIST, slug: 'host-list' },
+] as const;
 
 test.describe('Inventories CRUD', () => {
   test('index page lists inventories', async ({ page }) => {
@@ -137,4 +160,26 @@ test.describe('Inventories CRUD', () => {
     await expect(page.locator('#page-content h2').first()).toHaveText('e2e-inventory');
     expect(await inventoryDetails(page), 'not even the name was saved').toEqual(before);
   });
+
+  // Regression: the inventory form saved a source path that leads out of the
+  // project (OUT_OF_PROJECT_SOURCE_PATHS). Now the form is shown again with
+  // the rule's message under the Source Path field, the value kept for the
+  // user to fix, and nothing is saved (AnsiblePathValidator on Inventory).
+  for (const inventory of OUT_OF_PROJECT_SOURCE_PATHS) {
+    test(`regression: a ${inventory.type} inventory with the source path ${inventory.sourcePath} shows the refusal under Source Path, and creates nothing`, async ({ page }) => {
+      const name = `e2e-${inventory.slug}-source-path-inventory`;
+      await fillNewProjectInventory(page, name, inventory.type, inventory.sourcePath);
+
+      await Promise.all([
+        page.waitForNavigation(),
+        page.getByRole('button', { name: 'Create Inventory' }).click(),
+      ]);
+
+      await expect(page, 'the form again, not the new inventory\'s page').toHaveURL(/\/inventory\/create$/);
+      await expect(fieldError(page, 'inventory', 'source_path')).toHaveText(inventory.message);
+      await expect(page.locator('#inventory-form .has-error'), 'the source path is the only field refused').toHaveCount(1);
+      await expect(page.locator('#inventory-source_path'), 'the value kept, to be fixed').toHaveValue(inventory.sourcePath);
+      expect(rowsWhere(await indexRows(page, '/inventory/index'), INVENTORY_NAME_COLUMN, name), 'no inventory was created').toHaveLength(0);
+    });
+  }
 });

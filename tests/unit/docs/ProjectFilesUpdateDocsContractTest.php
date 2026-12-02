@@ -94,22 +94,22 @@ final class ProjectFilesUpdateDocsContractTest extends TestCase
     ];
 
     /**
-     * The section is the newest, the one of the update to PHP 8.5.13
-     * follows it, and the rollback links to it under the anchor GitHub
-     * gives its heading. A failed build of the manual source update goes
-     * back to the release it updated from, 2.15.3 first.
+     * The section follows the one of the release after 2.16.0, the one of
+     * the update to PHP 8.5.13 follows it, and the rollback links to it
+     * under the anchor GitHub gives its heading. A failed build of the
+     * manual source update goes back to the release it updated from, 2.15.3
+     * among them.
      */
-    public function testTheSectionIsTheNewest(): void
+    public function testTheSectionFollowsTheReleaseAfter2160(): void
     {
-        $this->assertUpdateSectionBetween(null, self::UPDATE_SECTION, Php8513UpdateDocsContractTest::UPDATE_SECTION);
+        $this->assertUpdateSectionBetween(AnsiblePathsUpdateDocsContractTest::UPDATE_SECTION, self::UPDATE_SECTION, Php8513UpdateDocsContractTest::UPDATE_SECTION);
         $this->assertSame(self::SECTION_ANCHOR, self::anchor(self::UPDATE_SECTION), 'The anchor GitHub gives the heading.');
         $this->assertMentions('(#' . self::SECTION_ANCHOR . ')', $this->flat(self::UPDATING, '## Rollback'), 'the rollback');
 
         $this->assertMentions(
-            'go back to the release you updated from until a build gets through (`git checkout v2.15.3` from 2.15.3,'
-                . ' `git checkout v2.15.1` from 2.15.1,',
+            '`git checkout v2.15.3` from 2.15.3, `git checkout v2.15.1` from 2.15.1,',
             $this->flat(self::UPDATING, '## Manual update — source (git)'),
-            'the manual source update'
+            'the manual source update: the release this section updates from'
         );
     }
 

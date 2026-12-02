@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\tests\integration\controllers\api\v1;
 
+use app\components\AnsiblePathRules;
 use app\controllers\api\v1\InventoriesController;
 use app\models\ApiToken;
 use app\models\AuditLog;
@@ -217,6 +218,95 @@ class InventoriesControllerTest extends WebControllerTestCase
         $this->assertSame(3, $check->relevant_count);
     }
 
+    // -- Source paths that lead out of the project (AnsiblePathRules) ------------
+
+    /**
+     * The type, a refused source path, its error.
+     *
+     * @return array<string, array{0: string, 1: string, 2: string}>
+     */
+    public static function refusedSourcePathProvider(): array
+    {
+        return [
+            'file: an absolute path' => [Inventory::TYPE_FILE, '/etc/hosts', AnsiblePathRules::ABSOLUTE],
+            'file: an environment variable' => [Inventory::TYPE_FILE, '$HOME/hosts', AnsiblePathRules::VARIABLE],
+            'file: a parent segment' => [Inventory::TYPE_FILE, 'inventories/../../x', AnsiblePathRules::PARENT_SEGMENT],
+            'dynamic: an absolute path' => [Inventory::TYPE_DYNAMIC, '/var/www/.env', AnsiblePathRules::ABSOLUTE],
+        ];
+    }
+
+    /**
+     * Regression: POST /api/v1/inventories saved a file inventory with the
+     * source path "/etc/hosts" or "$HOME/hosts", which the runner read from
+     * its own filesystem (-i), outside the project.
+     *
+     * @dataProvider refusedSourcePathProvider
+     */
+    public function testRegressionCreateRefusesASourcePathThatLeadsOutOfTheProject(string $type, string $sourcePath, string $why): void
+    {
+        $scope = $this->apiTeamScope();
+        $before = [(int)Inventory::find()->count(), $this->auditCount(AuditLog::ACTION_INVENTORY_CREATED)];
+        $this->setBody([
+            'name' => 'api-file-inventory',
+            'inventory_type' => $type,
+            'source_path' => $sourcePath,
+            'project_id' => $scope['own'],
+        ]);
+
+        $result = $this->ctrl->actionCreate();
+
+        $this->assertSame(422, \Yii::$app->response->statusCode);
+        $this->assertSame(['error' => ['message' => $why]], $result);
+        $this->assertSame(
+            $before,
+            [(int)Inventory::find()->count(), $this->auditCount(AuditLog::ACTION_INVENTORY_CREATED)],
+            'nothing was written or audited'
+        );
+    }
+
+    /**
+     * Regression: PUT /api/v1/inventories/{id} saved such a source path too.
+     */
+    public function testRegressionUpdateRefusesAnAbsoluteSourcePath(): void
+    {
+        $scope = $this->apiTeamScope();
+        $inventory = $this->fileInventory($scope['own'], 'inventories/hosts.yml');
+        $this->setBody(['source_path' => '/etc/hosts']);
+
+        $result = $this->ctrl->actionUpdate($inventory);
+
+        $this->assertSame(422, \Yii::$app->response->statusCode);
+        $this->assertSame(['error' => ['message' => AnsiblePathRules::ABSOLUTE]], $result);
+        $this->assertSame('inventories/hosts.yml', Inventory::findOne($inventory)?->source_path);
+        $this->assertSame(0, $this->updateAuditCount($inventory));
+    }
+
+    /**
+     * A file inventory stored with such a source path before the rule saves
+     * again only once its source path stays inside the project: its other
+     * fields alone are refused with the rule's message.
+     */
+    public function testAStoredAbsoluteSourcePathMustBeChangedBeforeTheInventorySavesAgain(): void
+    {
+        $scope = $this->apiTeamScope();
+        $inventory = $this->fileInventory($scope['own'], '/etc/ansible/hosts');
+        $this->setBody(['name' => 'renamed-file-inventory']);
+
+        $result = $this->ctrl->actionUpdate($inventory);
+
+        $this->assertSame(422, \Yii::$app->response->statusCode);
+        $this->assertSame(['error' => ['message' => AnsiblePathRules::ABSOLUTE]], $result);
+
+        $this->setBody(['name' => 'renamed-file-inventory', 'source_path' => 'inventories/hosts.yml']);
+        $this->ctrl->actionUpdate($inventory);
+
+        $this->assertSame(200, \Yii::$app->response->statusCode);
+        $this->assertSame(
+            ['renamed-file-inventory', 'inventories/hosts.yml'],
+            [Inventory::findOne($inventory)?->name, Inventory::findOne($inventory)?->source_path]
+        );
+    }
+
     // -- Helpers ---------------------------------------------------------------
 
     /**
@@ -247,6 +337,28 @@ class InventoriesControllerTest extends WebControllerTestCase
             'viewed' => $viewed,
             'foreign' => $foreign,
         ];
+    }
+
+    /**
+     * A file inventory of project #$projectId with $sourcePath, stored
+     * without validation.
+     */
+    private function fileInventory(int $projectId, string $sourcePath): int
+    {
+        $inventory = $this->createInventory((int)$this->createUser('api-inv-owner')->id);
+        $inventory->name = 'api-file-inventory';
+        $inventory->inventory_type = Inventory::TYPE_FILE;
+        $inventory->content = null;
+        $inventory->source_path = $sourcePath;
+        $inventory->project_id = $projectId;
+        $inventory->save(false);
+
+        return (int)$inventory->id;
+    }
+
+    private function auditCount(string $action): int
+    {
+        return (int)AuditLog::find()->where(['action' => $action])->count();
     }
 
     private function staticInventory(int $projectId): int

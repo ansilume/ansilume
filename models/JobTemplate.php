@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\models;
 
+use app\components\AnsiblePathValidator;
 use app\components\SubmittedId;
 use app\components\SurveyDefinition;
 use app\components\SurveyField;
@@ -119,6 +120,9 @@ class JobTemplate extends ActiveRecord
             [['name'], 'string', 'max' => 128],
             [['description'], 'string', 'max' => 1000],
             [['playbook'], 'string', 'max' => 512],
+            // On every validated save: a stored playbook that leads out of the
+            // project must be changed before the template saves again.
+            [['playbook'], AnsiblePathValidator::class, 'kind' => AnsiblePathValidator::KIND_PLAYBOOK],
             [['extra_vars'], 'string', 'max' => 65535],
             [['extra_vars'], 'validateJson'],
             // Both survey rules run only when the survey or the extra vars change.
@@ -129,6 +133,7 @@ class JobTemplate extends ActiveRecord
             [['become_method'], 'in', 'range' => ['sudo', 'su', 'pbrun', 'pfexec', 'doas']],
             [['become_user'], 'string', 'max' => 64],
             [['limit'], 'string', 'max' => 255],
+            [['limit'], AnsiblePathValidator::class, 'kind' => AnsiblePathValidator::KIND_LIMIT],
             [['timeout_minutes'], 'integer', 'min' => 1, 'max' => 1440],
             [['tags', 'skip_tags'], 'string', 'max' => 512],
             [['survey_fields'], 'string', 'max' => 65535],

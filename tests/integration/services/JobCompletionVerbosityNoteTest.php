@@ -40,6 +40,7 @@ class JobCompletionVerbosityNoteTest extends DbTestCase
         $this->completion = $completion;
         $this->user = $this->createUser('verbosity-note');
         $this->template = $this->createPasswordSurveyTemplate((int)$this->user->id);
+        $this->giveProjectADirectory((int)$this->template->project_id);
     }
 
     public function testAFinishedJobGetsTheNoteAfterTheRunnersOutput(): void

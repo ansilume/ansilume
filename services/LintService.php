@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace app\services;
 
+use app\components\AnsiblePathRules;
 use app\components\ErrorText;
 use app\components\ExceptionLogText;
 use app\components\ProcessStarter;
 use app\components\ProjectCheckout;
 use app\components\StoredLintOutput;
 use app\components\SubprocessEnvironment;
+use app\components\SurveyDefinition;
+use app\components\vault\RepoPath;
 use app\components\VaultIsolation;
 use app\jobs\LintProjectJob;
 use app\jobs\LintTemplateJob;
@@ -45,7 +48,8 @@ use yii\queue\Queue;
  * template before the request's save; its own run still comes and stores the
  * result of what was saved. Every path of a run ends the requests it serves,
  * the early ones too (no project, no path, a path or playbook that is
- * missing, ansible-lint not installed, a process that cannot start), and
+ * missing, a playbook that is refused or leads out of the project,
+ * ansible-lint not installed, a process that cannot start), and
  * one whose result the database refuses. An output longer than the column
  * holds is stored as its start and its end (StoredLintOutput): whole, it
  * failed the UPDATE (a TEXT column, a database in strict mode), and the mark
@@ -56,6 +60,17 @@ use yii\queue\Queue;
  * Uses --profile production (strictest built-in profile). If ansible-lint is
  * not installed nothing new is stored: the mark is cleared, and the stored
  * result stays.
+ *
+ * The playbook of a template stays inside the project, as at the claim:
+ * lint refuses what AnsiblePathRules::playbookRefusal() refuses, lints only
+ * a file of the checkout whose real path stays inside it and does not start
+ * with "~" (playbookProblem()), and hands it to ansible-lint after "--" as
+ * "./<playbook>", without a leading "/" (execute()). Regression: a ".."
+ * playbook linted a file of another checkout or of the server, one starting
+ * with "-" was read as an option of ansible-lint, one with a leading "/" was
+ * read from the root of the filesystem, and "--write.yml" or "-p", which
+ * ansible-lint rewrites even after "--", linted "--fix.yml" or
+ * "--format=pep8", a symlink that lint had not checked.
  */
 class LintService extends Component
 {
@@ -116,8 +131,41 @@ class LintService extends Component
     /** The stored output when the checkout of a git project is missing. */
     public const WORKSPACE_NOT_FOUND = 'Project workspace not found — sync the project first.';
 
-    /** The stored output when the checkout lacks the template's playbook; sprintf(): the playbook. */
+    /**
+     * The stored output when the checkout lacks the template's playbook, or
+     * it is no file (a directory, a symlink that leads nowhere); sprintf():
+     * the playbook.
+     */
     public const PLAYBOOK_NOT_FOUND = "Playbook not found: %s\nSync the project to fetch the latest files.";
+
+    /**
+     * The stored output when the claim refuses the template's playbook
+     * (AnsiblePathRules::playbookRefusal(): a control character, a ".."
+     * segment), checked before lint looks for the file; sprintf(): the
+     * playbook as SurveyDefinition::quote() quotes it, and why.
+     */
+    public const PLAYBOOK_REFUSED = "The playbook %1\$s is refused: %2\$s";
+
+    /**
+     * The stored output when the playbook in the checkout is a symlink that
+     * leads out of it, or lies in a symlinked directory that does: lint does
+     * not follow it (the claim joins the playbook onto the job's directory,
+     * and Ansible follows such a link on the runner: a documented limit).
+     * sprintf(): the playbook as SurveyDefinition::quote() quotes it.
+     */
+    public const PLAYBOOK_OUTSIDE = "The playbook %s leads out of the project through a symlink: lint does not follow it.";
+
+    /**
+     * The stored output when the playbook's path in the checkout, after
+     * every symlink, starts with "~": ansible-lint resolves a playbook
+     * relative to its working directory and then expands a leading "~"
+     * (expanduser()), so it would read a file of a user's home directory in
+     * the queue-worker, outside the project. The claim joins the playbook
+     * onto the job's directory, so Ansible never expands it there.
+     * sprintf(): the playbook and its path in the checkout, both as
+     * SurveyDefinition::quote() quotes them.
+     */
+    public const PLAYBOOK_HOME = 'The playbook %1$s leads out of the project for ansible-lint, which reads %2$s from the home directory of a user, as it starts with "~": lint does not run it.';
 
     /**
      * Set for ansible-lint: it skips its check for a newer release of
@@ -248,17 +296,47 @@ class LintService extends Component
             return [null, $this->missingPathMessage($project) ?? self::NO_LOCAL_PATH];
         }
 
-        if (!file_exists($projectPath . '/' . ltrim($template->playbook, '/'))) {
-            return [null, sprintf(self::PLAYBOOK_NOT_FOUND, $template->playbook)];
+        $playbook = (string)$template->playbook;
+        $problem = self::playbookProblem($projectPath, $playbook);
+        if ($problem !== null) {
+            return [null, $problem];
         }
 
         if (!$this->isAvailable()) {
             return null;
         }
 
-        [$output, $exitCode] = $this->execute($template->playbook, $projectPath);
+        [$output, $exitCode] = $this->execute(ltrim($playbook, '/'), $projectPath);
 
         return [$exitCode, $output ?: '(no output)'];
+    }
+
+    /**
+     * Why ansible-lint does not run on $playbook in the checkout $root, in
+     * this order, or null when it does: the claim refuses it
+     * (PLAYBOOK_REFUSED), it is no file in the checkout (PLAYBOOK_NOT_FOUND),
+     * it leads out of the checkout through a symlink (PLAYBOOK_OUTSIDE), or
+     * its path in the checkout starts with "~" (PLAYBOOK_HOME). A leading
+     * "/" counts from the checkout, as at the claim.
+     */
+    private static function playbookProblem(string $root, string $playbook): ?string
+    {
+        $why = AnsiblePathRules::playbookRefusal($playbook);
+        if ($why !== null) {
+            return sprintf(self::PLAYBOOK_REFUSED, SurveyDefinition::quote($playbook), $why);
+        }
+        $path = $root . '/' . ltrim($playbook, '/');
+        if (!is_file($path)) {
+            return sprintf(self::PLAYBOOK_NOT_FOUND, $playbook);
+        }
+        $real = RepoPath::realRelative($root, $path);
+        if ($real === null) {
+            return sprintf(self::PLAYBOOK_OUTSIDE, SurveyDefinition::quote($playbook));
+        }
+
+        return str_starts_with($real, '~')
+            ? sprintf(self::PLAYBOOK_HOME, SurveyDefinition::quote($playbook), SurveyDefinition::quote($real))
+            : null;
     }
 
     /**
@@ -333,9 +411,18 @@ class LintService extends Component
         $cmd = ['ansible-lint', '--profile', 'production', '--force-color'];
         // For project-level runs, omit the path argument so ansible-lint uses
         // full auto-discovery from the CWD (picks up playbooks/ and roles/).
-        // For template-level runs, pass the specific playbook as entry point.
+        // For template-level runs, pass the specific playbook as entry point,
+        // after "--" and as "./<playbook>": a playbook named "-r" (rule code
+        // from a directory) or "--write" (rewrites files) is a path, never an
+        // option. "--" alone is not enough: before it parses the arguments,
+        // ansible-lint rewrites each one that starts with "--write" to
+        // "--fix…" and "-p" or "--parseable" to "--format=pep8", after "--"
+        // too, so "--write.yml" linted the file "--fix.yml", which can be a
+        // symlink out of the checkout (seen with ansible-lint 26.11.1). No
+        // argument that starts with "./" is rewritten, and ansible-lint
+        // still shows the path without it.
         if ($playbook !== null) {
-            $cmd[] = $playbook;
+            array_push($cmd, '--', './' . $playbook);
         }
 
         $vault = $this->vaultIsolation();

@@ -49,6 +49,12 @@ final class E2eSurveySecretSeeder
 {
     public const GROUP = 'e2e-secret-group';
     public const PROJECT = 'e2e-secret-project';
+    /**
+     * The directory of PROJECT, a manual project: the claim refuses the job
+     * of a manual project without one. No runner serves GROUP, so it need
+     * not exist.
+     */
+    public const DIRECTORY = '/opt/e2e-secret-project';
     public const INVENTORY = 'e2e-secret-inventory';
     public const TEMPLATE = 'e2e-secret-template';
     public const WORKFLOW = 'e2e-secret-workflow';
@@ -101,6 +107,8 @@ final class E2eSurveySecretSeeder
     {
         $group = $this->runnerGroup($userId);
         $project = E2eFixtureHelper::project(self::PROJECT, $userId);
+        $project->local_path = self::DIRECTORY;
+        $project->save(false);
         $inventory = E2eFixtureHelper::inventory(self::INVENTORY, Inventory::TYPE_STATIC, null, $userId, self::INVENTORY_CONTENT);
         $parents = [(int)$project->id, (int)$inventory->id, (int)$group->id];
         $template = E2eFixtureHelper::surveyTemplate(self::TEMPLATE, $parents, $userId, self::surveyFields(), self::VERBOSITY);

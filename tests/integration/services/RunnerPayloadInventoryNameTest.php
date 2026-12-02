@@ -97,6 +97,7 @@ class RunnerPayloadInventoryNameTest extends DbTestCase
     public function testTheClaimPayloadKeepsItsKeys(): void
     {
         $template = $this->voteTemplate((int)$this->user->id);
+        $this->giveProjectADirectory((int)$template->project_id);
         $job = $this->launched($template);
 
         $payload = $this->claims()->buildExecutionPayload($job);
@@ -112,6 +113,7 @@ class RunnerPayloadInventoryNameTest extends DbTestCase
     public function testTheClaimOfTheNextJobKeepsItsKeys(): void
     {
         $template = $this->voteTemplate((int)$this->user->id);
+        $this->giveProjectADirectory((int)$template->project_id);
         $runner = $this->createRunner((int)$template->runner_group_id, (int)$this->user->id);
         $job = $this->launched($template);
         $group = RunnerGroup::findOne($template->runner_group_id);

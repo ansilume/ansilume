@@ -19,6 +19,21 @@ export const LOGSTREAM_FINISHED_JOB = 'e2e-logstream-finished';
 export const LOGSTREAM_RUNNING_JOB = 'e2e-logstream-running';
 
 /**
+ * The seeded finished job launched with the limit "@/etc/passwd" before the
+ * job record's rule refused it (commands/E2eRefusedLimitJobSeeder.php JOB).
+ */
+export const REFUSED_LIMIT_JOB = 'e2e-refused-limit-job';
+
+/**
+ * controllers/JobController.php RELAUNCH_FAILED: the danger flash of a
+ * re-launch that failed, or whose launch input the job record refuses
+ * (services/RelaunchService.php, JobLaunchInput::check()).
+ */
+export function relaunchFailed(reason: string): string {
+  return `Re-launch failed: ${reason}`;
+}
+
+/**
  * The ID of the job of e2e-template whose execution command is `command`.
  * Every job of the template is a candidate: the jobs launched since the seed
  * push a seeded job off the first page of the job list, newest first. The

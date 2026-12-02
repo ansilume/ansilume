@@ -63,14 +63,28 @@ trait JobClaimFixtures
     }
 
     /**
-     * A job template on $inventory, in a project of its own, run by the
-     * runner group of the fixtures.
+     * A job template on $inventory, in a manual project of its own whose
+     * directory is claimDirectory(), run by the runner group of the
+     * fixtures.
      */
     protected function templateOn(Inventory $inventory): JobTemplate
     {
         $userId = (int)$this->launcher->id;
+        $project = $this->createProject($userId);
+        // The claim refuses the job of a manual project without a directory.
+        $project->local_path = $this->claimDirectory();
+        $project->save(false);
 
-        return $this->createJobTemplate((int)$this->createProject($userId)->id, (int)$inventory->id, (int)$this->group->id, $userId);
+        return $this->createJobTemplate((int)$project->id, (int)$inventory->id, (int)$this->group->id, $userId);
+    }
+
+    /**
+     * The directory of the manual project of every template that
+     * templateOn() makes: where the claim runs its jobs.
+     */
+    protected function claimDirectory(): string
+    {
+        return '/opt/playbooks/claim';
     }
 
     /**

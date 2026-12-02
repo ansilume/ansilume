@@ -37,7 +37,18 @@ class RelaunchService
     }
 
     /**
-     * Launch $original again, as $userId.
+     * Launch $original again, as $userId. Its limit and verbosity go through
+     * the job record's rules first, as the launch input of every other
+     * launch path does (JobLaunchInput): a job stored before a rule may hold
+     * a value the rule refuses, such as a limit with "@"
+     * (AnsiblePathRules::LIMIT_FILE), which is refused with the rule's
+     * message before anything is written, and before the job's password
+     * answers are opened: a re-launch that is refused decrypts nothing.
+     *
+     * Regression: the re-launch of a job launched with such a limit before
+     * the rule launched it again. The new job record's own rule refuses it
+     * inside the launch too, but there it fails the save, whose message
+     * shows the record's errors as JSON.
      *
      * @throws RelaunchRefusedException when the job cannot be re-launched; its message is for the user
      * @throws \RuntimeException when the launch fails (JobLaunchRejectedException among them)
@@ -45,8 +56,10 @@ class RelaunchService
     public function relaunch(Job $original, int $userId): Job
     {
         $template = $this->templateOf($original);
+        $launchFields = self::launchFields($original);
+        JobLaunchInput::check($launchFields);
 
-        return $this->launcher()->launch($template, $userId, $this->overrides($original, $template));
+        return $this->launcher()->launch($template, $userId, $this->overrides($original, $template, $launchFields));
     }
 
     /**
@@ -71,21 +84,36 @@ class RelaunchService
     }
 
     /**
-     * The overrides that repeat $original's launch on $template.
+     * The limit and verbosity $original was launched with, as the overrides
+     * repeat them: a limit that is not empty, a verbosity that is set.
      *
+     * @return array{limit?: string, verbosity?: int}
+     */
+    private static function launchFields(Job $original): array
+    {
+        $fields = [];
+        if ($original->limit) {
+            $fields['limit'] = $original->limit;
+        }
+        if ($original->verbosity !== null) {
+            $fields['verbosity'] = $original->verbosity;
+        }
+
+        return $fields;
+    }
+
+    /**
+     * The overrides that repeat $original's launch on $template, with its
+     * $launchFields (launchFields()).
+     *
+     * @param array{limit?: string, verbosity?: int} $launchFields
      * @return array<string, mixed>
      * @throws RelaunchRefusedException
      */
-    private function overrides(Job $original, JobTemplate $template): array
+    private function overrides(Job $original, JobTemplate $template, array $launchFields): array
     {
         $secrets = $this->carriedAnswers($original, $template);
-        $overrides = $this->extraVars($original, $secrets);
-        if ($original->limit) {
-            $overrides['limit'] = $original->limit;
-        }
-        if ($original->verbosity !== null) {
-            $overrides['verbosity'] = $original->verbosity;
-        }
+        $overrides = array_merge($this->extraVars($original, $secrets), $launchFields);
         if ($original->check_mode) {
             $overrides['check_mode'] = 1;
         }

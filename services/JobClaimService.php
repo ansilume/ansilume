@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace app\services;
 
+use app\components\AnsiblePathRules;
 use app\components\JobInventory;
 use app\components\ProjectCheckout;
 use app\components\RunnerCommandBuilder;
+use app\components\SubmittedId;
 use app\models\Inventory;
 use app\models\Job;
 use app\models\Project;
@@ -22,12 +24,16 @@ use yii\base\Component;
  *
  * A claimed job runs only when it may: a job whose job template or
  * inventory has an approval rule needs an approval (JobClaimGate), the
- * inventory it was launched with must exist and name its hosts
- * (resolveInventory()), and the directory of a manual project must not lie
- * inside the checkout of another project nor hold the checkouts
- * (resolveProjectPath()). They are checked before any credential is
- * decrypted; a job that fails them fails before execution
- * (JobClaimRefusedException). The runner's payload keys stay the same.
+ * inventory it was launched with must exist, name its hosts and, for a file
+ * or dynamic one, have a source path that stays inside the project
+ * (resolveInventory()), its project must exist and, when manual, have a
+ * directory that does not lie inside the checkout of another project nor
+ * hold the checkouts (resolveProjectPath()), and the playbook and the limit
+ * it was launched with must stay inside the project (refusePlaybookAndLimit(),
+ * AnsiblePathRules). They are checked before any credential is decrypted; a
+ * job that fails them fails before execution (JobClaimRefusedException). The
+ * runner's payload keys stay the same; an inventory's source path reaches
+ * the runner joined onto the job's directory, like the playbook.
  *
  * Once a job it claimed has failed before execution (refused, or with
  * credentials that cannot be resolved), a claim request claims no further
@@ -37,12 +43,6 @@ use yii\base\Component;
  */
 class JobClaimService extends Component
 {
-    /**
-     * The project_path of a job whose project is gone, or of a manual
-     * project without a directory, as before.
-     */
-    public const NO_PROJECT_PATH = '/tmp/ansilume/projects';
-
     /** How many claimed jobs one claim request may fail before it gives up. */
     public const MAX_CLAIM_ATTEMPTS = 3;
 
@@ -62,8 +62,10 @@ class JobClaimService extends Component
     /**
      * Claims the next job and builds its payload. A job that must not run
      * (JobClaimRefusedException: it needs an approval it does not have, its
-     * inventory is gone or names no hosts, or the directory of its manual
-     * project is refused) or whose credentials cannot
+     * inventory is gone, names no hosts or has a source path that leads out
+     * of the project, its project is gone, its manual project has no
+     * directory or one that is refused, or its playbook or limit leads out
+     * of the project) or whose credentials cannot
      * be resolved is failed with an operator message, and the next one is
      * tried, so a broken job never blocks the queue. Such failures count
      * toward MAX_CLAIM_ATTEMPTS; job.finished records the refusal's
@@ -200,15 +202,29 @@ class JobClaimService extends Component
      * command shows the placeholder instead.
      *
      * The job's approval (checkClaimable()), its inventory
-     * (resolveInventory()) and its project's directory (resolveProjectPath())
-     * are checked first, so a job that must not run fails before any
+     * (resolveInventory()), its project's directory (resolveProjectPath()),
+     * its playbook and its limit (refusePlaybookAndLimit()) are checked
+     * first, in this order, so a job that must not run fails before any
      * credential or password answer is decrypted.
+     *
+     * The playbook and the source path of a file or dynamic inventory are
+     * joined onto the job's directory (playbook_path, inventory_path and the
+     * command's -i): a leading "/" of the playbook takes it from the project
+     * root. The job's directory is never empty: resolveProjectPath() refuses
+     * a job without one.
      *
      * @param Runner|null $runner the claiming runner
      * @throws JobClaimRefusedException when the job needs an approval it does
-     *     not have, its inventory is gone or names no hosts, or the directory
-     *     of its manual project is refused; nothing is decrypted or stored in
-     *     that case
+     *     not have (REASON_NOT_APPROVED), its inventory is gone or names no
+     *     hosts (REASON_INVENTORY_MISSING, _NOT_RECORDED, _EMPTY, _NO_SOURCE),
+     *     the source path of its file or dynamic inventory leads out of the
+     *     project (REASON_INVENTORY_SOURCE_REFUSED), its project is gone
+     *     (REASON_PROJECT_MISSING), its manual project has no directory
+     *     (REASON_PROJECT_DIRECTORY_MISSING) or one that is refused
+     *     (REASON_PROJECT_DIRECTORY_REFUSED), its playbook leads out of the
+     *     project (REASON_PLAYBOOK_REFUSED) or its limit makes Ansible read a
+     *     file (REASON_LIMIT_REFUSED); nothing is decrypted or stored in that
+     *     case
      * @throws CredentialResolutionException when a credential of the job was
      *     deleted or cannot be decrypted, or its password answers cannot be
      *     decrypted; nothing is stored in that case
@@ -217,11 +233,14 @@ class JobClaimService extends Component
     public function buildExecutionPayload(Job $job, ?Runner $runner = null): array
     {
         $raw = $job->decodedRunnerPayload();
-        // The approval, the inventory and the project's directory first: a job
-        // that must not run fails before any credential is decrypted.
+        // The approval, the inventory, the project's directory, the playbook and
+        // the limit first: a job that must not run fails before any credential
+        // is decrypted.
         $this->checkClaimable($job, $raw);
         $inventory = $this->resolveInventory($raw);
         $projectPath = $this->resolveProjectPath($raw);
+        $playbook = (string)($raw['playbook'] ?? 'site.yml');
+        $this->refusePlaybookAndLimit($job, $playbook, $raw['limit'] ?? null);
         // Then the credentials, so a job with an unusable credential fails before anything else.
         $credentials = $this->resolveTemplateCredentials($raw);
         $secrets = JobClaimSecrets::resolve(
@@ -231,7 +250,7 @@ class JobClaimService extends Component
             $runner
         );
 
-        $playbookPath = rtrim($projectPath, '/') . '/' . ltrim((string)($raw['playbook'] ?? 'site.yml'), '/');
+        $playbookPath = self::inJobDirectory($projectPath, ltrim($playbook, '/'));
 
         $scm = $this->resolveProjectScm($raw);
 
@@ -245,7 +264,7 @@ class JobClaimService extends Component
             'scm_credential' => $scm['scm_credential'],
             'inventory_type' => $inventory['type'],
             'inventory_content' => $inventory['content'], // for static
-            'inventory_path' => $inventory['path'], // for file-based
+            'inventory_path' => self::inventoryPathIn($projectPath, $inventory['path']), // for file-based
             'extra_vars' => $secrets['extra_vars'],
             'limit' => isset($raw['limit']) ? (string)$raw['limit'] : null,
             'verbosity' => $secrets['verbosity'],
@@ -277,6 +296,62 @@ class JobClaimService extends Component
         }
 
         return $payload;
+    }
+
+    /**
+     * Refuses a job whose playbook leads out of the project
+     * (AnsiblePathRules::playbookRefusal(): a control character or a ".."
+     * segment), then one whose limit makes Ansible read a file of the runner
+     * (AnsiblePathRules::limitRefusal(): an "@"). The save and the launch
+     * refuse them too; the claim catches a template's playbook or limit
+     * stored before they did, and the limit of an old job.
+     *
+     * A job launched without a limit (its record's is null or '': a
+     * schedule, a workflow job step, a launch that left it empty) runs with
+     * its job template's, which its launch record holds: its refusal says
+     * to change the job template's Limit (TEMPLATE_LIMIT_REFUSED), as
+     * launching it again would bring the same limit. Regression (review of
+     * 2.16.1): it said to launch the job template again with another limit,
+     * which a schedule cannot do.
+     *
+     * @param mixed $limit the limit the job was launched with, as its launch record holds it
+     * @throws JobClaimRefusedException (REASON_PLAYBOOK_REFUSED, REASON_LIMIT_REFUSED)
+     */
+    private function refusePlaybookAndLimit(Job $job, string $playbook, mixed $limit): void
+    {
+        $templateId = $job->job_template_id === null ? null : (int)$job->job_template_id;
+        $why = AnsiblePathRules::playbookRefusal($playbook);
+        if ($why !== null) {
+            throw JobClaimRefusedException::playbookRefused($playbook, $why, $templateId);
+        }
+        if (!is_string($limit) || $limit === '') {
+            return;
+        }
+        $why = AnsiblePathRules::limitRefusal($limit);
+        if ($why !== null) {
+            throw (string)$job->limit === ''
+                ? JobClaimRefusedException::templateLimitRefused($limit, $why, $templateId)
+                : JobClaimRefusedException::limitRefused($limit, $why);
+        }
+    }
+
+    /**
+     * $relative joined onto the job's directory $projectPath.
+     */
+    private static function inJobDirectory(string $projectPath, string $relative): string
+    {
+        return rtrim($projectPath, '/') . '/' . $relative;
+    }
+
+    /**
+     * The inventory source path the runner gets: $sourcePath (as
+     * resolveInventory() returns it, which refused one that leads out of the
+     * project) joined onto the job's directory $projectPath; none (null, or
+     * empty) as it is, so a dynamic inventory without one gets no -i.
+     */
+    private static function inventoryPathIn(string $projectPath, ?string $sourcePath): ?string
+    {
+        return $sourcePath === null || $sourcePath === '' ? $sourcePath : self::inJobDirectory($projectPath, $sourcePath);
     }
 
     /**
@@ -330,31 +405,46 @@ class JobClaimService extends Component
      * The directory the runner runs the job in (project_path), from
      * ProjectCheckout::jobDirectory(): a git project's checkout, whatever
      * its stored local_path says; a manual project's directory as stored.
-     * A manual project whose directory lies inside the checkout of another
-     * project, or holds the checkouts of all projects
-     * (ProjectCheckout::refusalOf()), is refused: its jobs would run the
-     * playbooks and read the group_vars of another team's checkout. A
-     * project that is gone, or a manual one without a directory, gets
-     * NO_PROJECT_PATH.
+     * Refused: a job whose project is gone, or whose launch record names
+     * none (REASON_PROJECT_MISSING); a manual project without a directory,
+     * stored as null, '' or blanks (REASON_PROJECT_DIRECTORY_MISSING); and
+     * one whose directory lies inside the checkout of another project, or
+     * holds the checkouts of all projects (ProjectCheckout::refusalOf(),
+     * REASON_PROJECT_DIRECTORY_REFUSED): its jobs would run the playbooks
+     * and read the group_vars of another team's checkout.
+     *
+     * Regression (review of 2.16.1): a job whose project was gone, or whose
+     * manual project had no directory, ran in /tmp/ansilume/projects, which
+     * nothing on the runner creates: on a runner host without Docker
+     * another local user could create it and put an ansible.cfg, a playbook
+     * or an inventory file there, which the job ran with its credentials.
+     * Up to 2.16.0 the directory '' made the playbook a path from the
+     * runner's filesystem root.
      *
      * @param array<string, mixed> $payload
-     * @throws JobClaimRefusedException (REASON_PROJECT_DIRECTORY_REFUSED)
+     * @throws JobClaimRefusedException (REASON_PROJECT_MISSING, REASON_PROJECT_DIRECTORY_MISSING,
+     *     REASON_PROJECT_DIRECTORY_REFUSED)
      */
     protected function resolveProjectPath(#[\SensitiveParameter] array $payload): string
     {
-        /** @var Project|null $project */
-        $project = Project::findOne($payload['project_id'] ?? 0);
+        // The launch record is decoded JSON: its ID is read as the model's integer rule reads it.
+        $projectId = max(0, SubmittedId::of($payload['project_id'] ?? null) ?? 0);
+        $project = $projectId === 0 ? null : Project::findOne($projectId);
         if ($project === null) {
-            return self::NO_PROJECT_PATH;
+            throw JobClaimRefusedException::projectMissing($projectId);
         }
         /** @var ProjectCheckout $checkout */
         $checkout = \Yii::$app->get('projectCheckout');
+        $directory = (string)$checkout->jobDirectory($project);
+        if (trim($directory) === '') {
+            throw JobClaimRefusedException::projectDirectoryMissing($project);
+        }
         $refusal = $checkout->refusalOf($project);
         if ($refusal !== null) {
             throw JobClaimRefusedException::projectDirectoryRefused($project, $refusal);
         }
 
-        return $checkout->jobDirectory($project) ?? self::NO_PROJECT_PATH;
+        return $directory;
     }
 
     /**
@@ -403,17 +493,24 @@ class JobClaimService extends Component
     }
 
     /**
-     * The hosts of the inventory the job was launched with, as the runner
-     * gets them: a static inventory's content, or the source path of a file
-     * or dynamic one in the project's checkout. It fails closed: a job whose
-     * launch record names no inventory, whose inventory is gone, whose static
-     * inventory has no content or whose file inventory names no source path
-     * is refused, never run against the runner itself. A dynamic inventory
-     * without a source path still runs: its repository names its inventory.
+     * The hosts of the inventory the job was launched with: a static
+     * inventory's content, or the source path of a file or dynamic one as
+     * stored, which buildExecutionPayload() joins onto the job's directory.
+     * It fails closed: a job whose launch record names no inventory, whose
+     * inventory is gone, whose static inventory has no content or whose file
+     * inventory names no source path is refused, never run against the
+     * runner itself; so is one whose file or dynamic inventory has a source
+     * path that leads out of the project (AnsiblePathRules::sourcePathRefusal():
+     * a control character, a leading "/" or "~", a ".." segment, a "$" or a
+     * ",", which Ansible would read on the runner's filesystem, expand or
+     * read as a list of hosts). A dynamic
+     * inventory without a source path still runs: its repository names its
+     * inventory.
      *
      * @param array<string, mixed> $payload the job's decoded runner payload
      * @return array{type: string, content: string|null, path: string|null}
-     * @throws JobClaimRefusedException (REASON_INVENTORY_NOT_RECORDED, _MISSING, _EMPTY, _NO_SOURCE)
+     * @throws JobClaimRefusedException (REASON_INVENTORY_NOT_RECORDED, _MISSING, _EMPTY, _NO_SOURCE,
+     *     _SOURCE_REFUSED)
      */
     protected function resolveInventory(#[\SensitiveParameter] array $payload): array
     {
@@ -434,10 +531,29 @@ class JobClaimService extends Component
 
             return ['type' => 'static', 'content' => $content, 'path' => null];
         }
-        if ($inventory->inventory_type === Inventory::TYPE_FILE && trim((string)$inventory->source_path) === '') {
+
+        return ['type' => 'file', 'content' => null, 'path' => self::sourcePathOf($inventory)];
+    }
+
+    /**
+     * The source path of the file or dynamic inventory $inventory, as
+     * stored: refused when a file inventory names none, or when it leads out
+     * of the project (AnsiblePathRules::sourcePathRefusal()); none (null or
+     * empty) of a dynamic inventory as it is.
+     *
+     * @throws JobClaimRefusedException (REASON_INVENTORY_NO_SOURCE, REASON_INVENTORY_SOURCE_REFUSED)
+     */
+    private static function sourcePathOf(Inventory $inventory): ?string
+    {
+        $sourcePath = $inventory->source_path;
+        if ($inventory->inventory_type === Inventory::TYPE_FILE && trim((string)$sourcePath) === '') {
             throw JobClaimRefusedException::inventoryWithoutSource($inventory);
         }
+        $why = $sourcePath === null || $sourcePath === '' ? null : AnsiblePathRules::sourcePathRefusal($sourcePath);
+        if ($why !== null) {
+            throw JobClaimRefusedException::inventorySourceRefused($inventory, $why);
+        }
 
-        return ['type' => 'file', 'content' => null, 'path' => $inventory->source_path];
+        return $sourcePath;
     }
 }

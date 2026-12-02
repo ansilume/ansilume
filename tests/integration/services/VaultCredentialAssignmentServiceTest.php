@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\tests\integration\services;
 
+use app\components\AnsiblePathRules;
 use app\components\VaultAssignmentResult;
 use app\models\AuditLog;
 use app\models\Credential;
@@ -332,6 +333,29 @@ class VaultCredentialAssignmentServiceTest extends DbTestCase
         );
         $this->assertSame(['primary' => null, 'ordered' => []], $this->storedLayout($broken));
         $this->assertCount(0, $this->updateAudits($broken));
+    }
+
+    /**
+     * The assignment saves each template with validation: a template stored
+     * with a playbook or a limit that leads out of the project before the
+     * rules (AnsiblePathRules) is reported as failed with the rule's message,
+     * and keeps its credentials until the value is changed.
+     */
+    public function testATemplateWithAStoredPathThatLeadsOutOfTheProjectIsReportedAsFailed(): void
+    {
+        $playbook = $this->brokenTemplate(['playbook' => '../other/site.yml'], 'S', []);
+        $limit = $this->brokenTemplate(['limit' => '@/etc/passwd'], null, []);
+
+        $result = $this->service->assign($this->vault, [(int)$playbook->id, (int)$limit->id], $this->adminId);
+
+        $this->assertSame([
+            $this->expectedItem($playbook, VaultAssignmentResult::FAILED, [], AnsiblePathRules::PARENT_SEGMENT),
+            $this->expectedItem($limit, VaultAssignmentResult::FAILED, [], AnsiblePathRules::LIMIT_FILE),
+        ], $this->normalisedItems($result));
+        $this->assertSame(['primary' => 'S', 'ordered' => ['S']], $this->storedLayout($playbook));
+        $this->assertSame(['primary' => null, 'ordered' => []], $this->storedLayout($limit));
+        $this->assertCount(0, $this->updateAudits($playbook));
+        $this->assertCount(0, $this->updateAudits($limit));
     }
 
     // -------------------------------------------------------------------------

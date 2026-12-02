@@ -126,6 +126,8 @@ class E2eSurveySecretSeederTest extends DbTestCase
         $project = Project::findOne((int)$template->project_id);
         $this->assertInstanceOf(Project::class, $project);
         $this->assertSame(E2eSurveySecretSeeder::PROJECT, $project->name);
+        // The claim refuses the job of a manual project without a directory.
+        $this->assertSame([Project::SCM_TYPE_MANUAL, E2eSurveySecretSeeder::DIRECTORY], [$project->scm_type, $project->local_path]);
         $this->assertFalse(TeamProject::find()->where(['project_id' => $project->id])->exists(), 'a project without team is open to every role');
         $inventory = Inventory::findOne((int)$template->inventory_id);
         $this->assertInstanceOf(Inventory::class, $inventory);

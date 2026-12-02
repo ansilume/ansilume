@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\tests\integration\services;
 
+use app\components\AnsiblePathRules;
 use app\models\Job;
 use app\services\JobLaunchInput;
 use app\services\JobLaunchRejectedException;
@@ -66,6 +67,9 @@ class JobLaunchInputTest extends DbTestCase
             ],
             'a limit of 256 characters' => [['limit' => str_repeat('l', 256)], ['limit' => 'Limit should contain at most 255 characters.']],
             'an object as the limit' => [['limit' => ['host' => 'web']], ['limit' => 'Limit must be a string.']],
+            // Regression: Ansible read the file as host patterns and printed its lines into the job log.
+            'a limit that names a file of the runner' => [['limit' => '@/etc/passwd'], ['limit' => AnsiblePathRules::LIMIT_FILE]],
+            'a limit that names a file after a pattern' => [['limit' => 'web:@hosts.txt'], ['limit' => AnsiblePathRules::LIMIT_FILE]],
             'both: the limit first' => [
                 ['verbosity' => 99, 'limit' => [1], 'extra_vars' => ['a' => 1]],
                 ['limit' => 'Limit must be a string.', 'verbosity' => 'Verbosity must be no greater than 5.'],
@@ -106,6 +110,7 @@ class JobLaunchInputTest extends DbTestCase
             'a limit of 255 characters' => [['limit' => str_repeat('l', 255)]],
             'a number as the limit, as text' => [['limit' => 12]],
             'verbosity 0 with a limit' => [['verbosity' => 0, 'limit' => 'web']],
+            'a limit of host patterns' => [['limit' => 'web:!db,~web[0-9]']],
             'verbosity 5 as text' => [['verbosity' => '5']],
             'verbosity 5 as the JSON number 5.0' => [['verbosity' => 5.0]],
             'verbosity 3 as text with a sign and a zero' => [['verbosity' => '+03']],

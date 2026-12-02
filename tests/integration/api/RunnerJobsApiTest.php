@@ -19,6 +19,7 @@ class RunnerJobsApiTest extends DbTestCase
         $user = $this->createUser();
         $group = $this->createRunnerGroup($user->id);
         $proj = $this->createProject($user->id);
+        $this->giveProjectADirectory((int)$proj->id);
         $inv = $this->createInventory($user->id);
         $tpl = $this->createJobTemplate($proj->id, $inv->id, $group->id, $user->id);
         $runner = $this->createRunner($group->id, $user->id);

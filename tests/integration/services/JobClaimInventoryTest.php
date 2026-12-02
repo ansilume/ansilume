@@ -26,6 +26,9 @@ class JobClaimInventoryTest extends DbTestCase
 {
     use JobClaimFixtures;
 
+    /** What namedHostsProvider() writes for the job's directory (claimDirectory()). */
+    private const JOB_DIRECTORY = '__JOB_DIRECTORY__';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -244,13 +247,16 @@ class JobClaimInventoryTest extends DbTestCase
                 Inventory::TYPE_STATIC, " \nweb1\n\t", null,
                 ['type' => 'static', 'content' => " \nweb1\n\t", 'path' => null], ['-i', '__INVENTORY_TMP__'],
             ],
-            'a file inventory with a source path' => [
+            // JOB_DIRECTORY stands for the directory of the fixtures' manual project.
+            'a file inventory with a source path, joined onto the job\'s directory' => [
                 Inventory::TYPE_FILE, null, 'inventories/prod.ini',
-                ['type' => 'file', 'content' => null, 'path' => 'inventories/prod.ini'], ['-i', 'inventories/prod.ini'],
+                ['type' => 'file', 'content' => null, 'path' => self::JOB_DIRECTORY . '/inventories/prod.ini'],
+                ['-i', self::JOB_DIRECTORY . '/inventories/prod.ini'],
             ],
-            'a dynamic inventory with a source path' => [
+            'a dynamic inventory with a source path, joined onto the job\'s directory' => [
                 Inventory::TYPE_DYNAMIC, null, 'inventories/aws_ec2.yml',
-                ['type' => 'file', 'content' => null, 'path' => 'inventories/aws_ec2.yml'], ['-i', 'inventories/aws_ec2.yml'],
+                ['type' => 'file', 'content' => null, 'path' => self::JOB_DIRECTORY . '/inventories/aws_ec2.yml'],
+                ['-i', self::JOB_DIRECTORY . '/inventories/aws_ec2.yml'],
             ],
             'a dynamic inventory without a source path, which its repository names' => [
                 Inventory::TYPE_DYNAMIC, null, null,
@@ -260,7 +266,9 @@ class JobClaimInventoryTest extends DbTestCase
     }
 
     /**
-     * An inventory that names its hosts runs as before.
+     * An inventory that names its hosts runs as before; the source path of a
+     * file or dynamic inventory reaches the runner joined onto the job's
+     * directory, like the playbook (JobClaimAnsiblePathTest).
      *
      * @dataProvider namedHostsProvider
      * @param array{type: string, content: string|null, path: string|null} $expected
@@ -270,6 +278,9 @@ class JobClaimInventoryTest extends DbTestCase
     {
         Inventory::updateAll(['inventory_type' => $type, 'content' => $content, 'source_path' => $sourcePath], ['id' => $this->inventory->id]);
         $job = $this->launchedJob($this->template);
+        $inJobDirectory = fn (?string $value): ?string => $value === null ? null : str_replace(self::JOB_DIRECTORY, $this->claimDirectory(), $value);
+        $expected['path'] = $inJobDirectory($expected['path']);
+        $inventoryArgs = $inventoryArgs === null ? null : array_map(static fn (string $arg): string => (string)$inJobDirectory($arg), $inventoryArgs);
 
         $payload = $this->claimNext();
 

@@ -26,6 +26,7 @@ class JobsControllerSurveySecretsTest extends WebControllerTestCase
         parent::setUp();
         $this->userId = (int)$this->createUser('runner-claim-secrets')->id;
         $this->template = $this->createPasswordSurveyTemplate($this->userId);
+        $this->giveProjectADirectory((int)$this->template->project_id);
         $this->runner = $this->createRunner((int)$this->template->runner_group_id, $this->userId);
         $token = Runner::generateToken();
         $this->runner->token_hash = $token['hash'];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\tests\unit\models;
 
+use app\components\AnsiblePathRules;
 use app\models\Inventory;
 use PHPUnit\Framework\TestCase;
 
@@ -151,43 +152,118 @@ class InventoryTest extends TestCase
     }
 
     // -------------------------------------------------------------------------
-    // Path traversal validation (regression)
+    // Source path validation (AnsiblePathRules, regression)
     // -------------------------------------------------------------------------
 
     /**
-     * @dataProvider pathTraversalProvider
+     * The source path of a file or dynamic inventory stays inside the
+     * project: the claim hands it to Ansible's -i.
+     *
+     * Regression: only a ".." segment was refused. An absolute source path
+     * ("/var/www/.env") was read from the runner's own filesystem, and "$HOME/x"
+     * from the runner's home, as Ansible expands variables in an inventory
+     * path.
+     *
+     * @dataProvider sourcePathProvider
      */
-    public function testSourcePathTraversalValidation(string $path, bool $shouldFail): void
+    public function testTheSourcePathOfAProjectBoundInventoryStaysInsideTheProject(string $type, string $path, ?string $error): void
     {
         $inv = new Inventory();
         $inv->name = 'Test';
-        $inv->inventory_type = Inventory::TYPE_FILE;
+        $inv->inventory_type = $type;
         $inv->source_path = $path;
         $inv->project_id = 1;
         $inv->validate(['source_path']);
 
-        if ($shouldFail) {
-            $this->assertArrayHasKey('source_path', $inv->errors, "Path '{$path}' should be rejected");
-        } else {
-            $this->assertArrayNotHasKey('source_path', $inv->errors, "Path '{$path}' should be accepted");
-        }
+        $this->assertSame($error === null ? [] : [$error], $inv->getErrors('source_path'), $path);
     }
 
     /**
-     * @return array<string, array{0: string, 1: bool}>
+     * @return array<string, array{0: string, 1: string, 2: string|null}>
      */
-    public static function pathTraversalProvider(): array
+    public static function sourcePathProvider(): array
     {
-        return [
-            'simple traversal' => ['../../etc/passwd', true],
-            'mid-path traversal' => ['inventories/../../../etc/shadow', true],
-            'trailing traversal' => ['inventories/..', true],
-            'leading traversal' => ['../hosts.yml', true],
-            'normal relative path' => ['inventories/prod/hosts.yml', false],
-            'simple filename' => ['hosts.yml', false],
-            'double dots in name' => ['my..file.yml', false],
-            'nested valid path' => ['group_vars/all/vault.yml', false],
+        $cases = [
+            'simple traversal' => ['../../etc/passwd', AnsiblePathRules::PARENT_SEGMENT],
+            'mid-path traversal' => ['inventories/../../../etc/shadow', AnsiblePathRules::PARENT_SEGMENT],
+            'trailing traversal' => ['inventories/..', AnsiblePathRules::PARENT_SEGMENT],
+            'leading traversal' => ['../hosts.yml', AnsiblePathRules::PARENT_SEGMENT],
+            'an absolute path' => ['/etc/hosts', AnsiblePathRules::ABSOLUTE],
+            'a file of the runner' => ['/var/www/.env', AnsiblePathRules::ABSOLUTE],
+            'an environment variable' => ['$HOME/hosts', AnsiblePathRules::VARIABLE],
+            'a control character' => ["hosts.yml\n", AnsiblePathRules::CONTROL_CHARACTER],
+            'normal relative path' => ['inventories/prod/hosts.yml', null],
+            'simple filename' => ['hosts.yml', null],
+            'double dots in name' => ['my..file.yml', null],
+            'nested valid path' => ['group_vars/all/vault.yml', null],
+            'a tilde inside a name' => ['inventories/~prod.yml', null],
+            // regression (review of 2.16.1): accepted, then joined onto the
+            // job's directory, so a job that 2.16.0 ran against the hosts of
+            // the runner's home directory reached no host and succeeded.
+            'a tilde segment' => ['~/hosts.yml', AnsiblePathRules::HOME],
+            // regression (review of 2.16.1): a list of hosts, accepted and
+            // joined, ran on every host but the first.
+            'a list of hosts' => ['web1,web2,', AnsiblePathRules::HOST_LIST],
         ];
+        $provided = [];
+        foreach ([Inventory::TYPE_FILE, Inventory::TYPE_DYNAMIC] as $type) {
+            foreach ($cases as $name => [$path, $error]) {
+                $provided["{$type}: {$name}"] = [$type, $path, $error];
+            }
+        }
+
+        return $provided;
+    }
+
+    /**
+     * A static inventory's hosts are its content: the claim and Parse
+     * Inventory never read its source path, which its form does not show,
+     * so a stored one does not keep it from being saved.
+     */
+    public function testTheSourcePathOfAStaticInventoryIsNotChecked(): void
+    {
+        $inv = new Inventory();
+        $inv->name = 'Test';
+        $inv->inventory_type = Inventory::TYPE_STATIC;
+        $inv->content = "all:\n  hosts:\n    web1:\n";
+        $inv->source_path = '/etc/hosts';
+        $inv->validate(['source_path']);
+
+        $this->assertSame([], $inv->getErrors('source_path'));
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function projectBoundTypeProvider(): array
+    {
+        return ['file' => [Inventory::TYPE_FILE], 'dynamic' => [Inventory::TYPE_DYNAMIC]];
+    }
+
+    /**
+     * A static inventory stored with a source path the rules refuse, then
+     * switched to file or dynamic, has that source path checked: the rule
+     * asks the type the save stores, so the path never reaches the claim
+     * unchecked.
+     *
+     * @dataProvider projectBoundTypeProvider
+     */
+    public function testAStaticInventorySwitchedToAProjectBoundTypeHasItsStoredSourcePathChecked(string $type): void
+    {
+        $inv = new Inventory();
+        $inv->name = 'Test';
+        $inv->inventory_type = Inventory::TYPE_STATIC;
+        $inv->content = "all:\n  hosts:\n    web1:\n";
+        $inv->source_path = '/etc/hosts';
+        $inv->project_id = 1;
+        // As loaded from the database: the source path is stored, not changed.
+        $inv->setOldAttributes($inv->getAttributes());
+        $this->assertTrue($inv->validate(['source_path']));
+
+        $inv->inventory_type = $type;
+
+        $this->assertFalse($inv->validate(['inventory_type', 'source_path']));
+        $this->assertSame([AnsiblePathRules::ABSOLUTE], $inv->getErrors('source_path'));
     }
 
     /**

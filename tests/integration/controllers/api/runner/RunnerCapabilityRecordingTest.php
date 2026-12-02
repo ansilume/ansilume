@@ -200,6 +200,7 @@ class RunnerCapabilityRecordingTest extends WebControllerTestCase
     public function testTheClaimSeesTheCapabilitiesOfTheSameRequest(): void
     {
         $project = $this->createProject($this->userId);
+        $this->giveProjectADirectory((int)$project->id);
         $template = $this->createJobTemplate(
             (int)$project->id,
             (int)$this->createInventory($this->userId)->id,

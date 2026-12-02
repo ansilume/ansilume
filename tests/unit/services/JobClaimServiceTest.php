@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace app\tests\unit\services;
 
+use app\components\AnsiblePathRules;
 use app\components\ProjectCheckout;
+use app\components\SurveyDefinition;
 use app\models\ApprovalRequest;
 use app\models\Project;
 use app\services\CredentialResolutionException;
@@ -22,6 +24,9 @@ use yii\db\BaseActiveRecord;
  */
 class JobClaimServiceTest extends TestCase
 {
+    /** The job template of every job makeJob() makes. */
+    private const JOB_TEMPLATE_ID = 7;
+
     /**
      * Default no-DB service: returns a fixed project path, static localhost inventory, and optional credential.
      *
@@ -102,6 +107,11 @@ class JobClaimServiceTest extends TestCase
             protected function resolveInventory(array $payload): array
             {
                 return ['type' => 'static', 'content' => "localhost\n", 'path' => null];
+            }
+
+            protected function resolveProjectPath(array $payload): string
+            {
+                return '/var/projects/1';
             }
 
             protected function resolveTemplateCredentials(array $raw): array
@@ -186,6 +196,222 @@ class JobClaimServiceTest extends TestCase
         }
         $this->assertSame($calls, $service->calls, 'nothing after the refusal runs, no credential is resolved');
         $this->assertFalse($service->commandStored);
+    }
+
+    /**
+     * @return array<string, array{0: array<string, mixed>, 1: string}>
+     */
+    public static function refusedPlaybookOrLimitProvider(): array
+    {
+        $playbook = sprintf(JobClaimRefusedException::PLAYBOOK_REFUSED, SurveyDefinition::quote('../2/site.yml'), AnsiblePathRules::PARENT_SEGMENT);
+        $limit = sprintf(JobClaimRefusedException::TEMPLATE_LIMIT_REFUSED, SurveyDefinition::quote('@/var/www/.env'), AnsiblePathRules::LIMIT_FILE);
+
+        return [
+            'a playbook with a ".." segment' => [['playbook' => '../2/site.yml'], $playbook],
+            'a limit that reads a file' => [['playbook' => 'site.yml', 'limit' => '@/var/www/.env'], $limit],
+            'both: the playbook first' => [['playbook' => '../2/site.yml', 'limit' => '@/var/www/.env'], $playbook],
+        ];
+    }
+
+    /**
+     * regression: the claim joined a ".." playbook onto the job's directory
+     * and handed an "@" limit to --limit. Both are refused after the
+     * project's directory is known and before any credential is resolved,
+     * and no command is stored.
+     *
+     * @dataProvider refusedPlaybookOrLimitProvider
+     * @param array<string, mixed> $raw
+     */
+    public function testRegressionAPlaybookOrALimitIsRefusedBeforeAnyCredentialIsResolved(array $raw, string $message): void
+    {
+        $service = $this->spyService(null);
+
+        try {
+            $service->buildExecutionPayload($this->makeJob(1, $raw + ['inventory_id' => 3, 'credential_id' => 5]));
+            $this->fail('expected a JobClaimRefusedException');
+        } catch (JobClaimRefusedException $e) {
+            $this->assertSame($message, $e->getMessage());
+        }
+        $this->assertSame(['checkClaimable', 'resolveInventory', 'resolveProjectPath'], $service->calls);
+        $this->assertFalse($service->commandStored);
+    }
+
+    /**
+     * A refused playbook records the job's template, and so does a refused
+     * limit that the job template gave; a refused limit given at launch
+     * nothing else.
+     */
+    public function testTheRefusalsOfThePlaybookAndTheLimitRecordWhatJobFinishedNeeds(): void
+    {
+        $refusals = [];
+        $jobs = [
+            $this->makeJob(1, ['playbook' => 'a/../b.yml']),
+            $this->makeJob(1, ['limit' => 'web:@x']),
+            $this->makeJob(1, ['limit' => 'web:@x'], self::JOB_TEMPLATE_ID, 'web:@x'),
+        ];
+        foreach ($jobs as $job) {
+            try {
+                $this->spyService(null)->buildExecutionPayload($job);
+            } catch (JobClaimRefusedException $e) {
+                $refusals[] = $e->auditContext();
+            }
+        }
+
+        $this->assertSame(
+            [
+                ['claim_refusal' => JobClaimRefusedException::REASON_PLAYBOOK_REFUSED, 'job_template_id' => self::JOB_TEMPLATE_ID],
+                ['claim_refusal' => JobClaimRefusedException::REASON_LIMIT_REFUSED, 'job_template_id' => self::JOB_TEMPLATE_ID],
+                ['claim_refusal' => JobClaimRefusedException::REASON_LIMIT_REFUSED],
+            ],
+            $refusals
+        );
+    }
+
+    /**
+     * Which job a refused limit names: the limit the job was launched with
+     * when the job record has one (LIMIT_REFUSED: launch again with another
+     * limit); else its job template's, which a schedule, a workflow job step
+     * and a launch with an empty limit run with (TEMPLATE_LIMIT_REFUSED:
+     * change the job template's Limit). A job without a template records
+     * none.
+     *
+     * regression (review of 2.16.1): every refused limit said to launch
+     * again with another limit, which a schedule cannot do.
+     *
+     * @return array<string, array{0: string|null, 1: int|null, 2: string, 3: array<string, int|string>}>
+     */
+    public static function refusedLimitSourceProvider(): array
+    {
+        $reason = ['claim_refusal' => JobClaimRefusedException::REASON_LIMIT_REFUSED];
+
+        return [
+            'given at launch' => ['@/etc/passwd', self::JOB_TEMPLATE_ID, JobClaimRefusedException::LIMIT_REFUSED, $reason],
+            'the template\'s: none at launch' => [null, self::JOB_TEMPLATE_ID, JobClaimRefusedException::TEMPLATE_LIMIT_REFUSED, $reason + ['job_template_id' => self::JOB_TEMPLATE_ID]],
+            'the template\'s: empty at launch' => ['', self::JOB_TEMPLATE_ID, JobClaimRefusedException::TEMPLATE_LIMIT_REFUSED, $reason + ['job_template_id' => self::JOB_TEMPLATE_ID]],
+            'the template\'s, of a job without a template' => [null, null, JobClaimRefusedException::TEMPLATE_LIMIT_REFUSED, $reason],
+        ];
+    }
+
+    /**
+     * @dataProvider refusedLimitSourceProvider
+     * @param array<string, int|string> $context
+     */
+    public function testRegressionARefusedLimitSaysWhereToChangeIt(?string $recorded, ?int $templateId, string $format, array $context): void
+    {
+        $service = $this->spyService(null);
+
+        try {
+            $service->buildExecutionPayload($this->makeJob(1, ['limit' => '@/etc/passwd'], $templateId, $recorded));
+            $this->fail('expected a JobClaimRefusedException');
+        } catch (JobClaimRefusedException $e) {
+            $this->assertSame(sprintf($format, SurveyDefinition::quote('@/etc/passwd'), AnsiblePathRules::LIMIT_FILE), $e->getMessage());
+            $this->assertSame($context, $e->auditContext());
+        }
+        $this->assertSame(['checkClaimable', 'resolveInventory', 'resolveProjectPath'], $service->calls, 'no credential is resolved');
+    }
+
+    /**
+     * A job without a template (buildExecutionPayload() is public; the
+     * claim takes only jobs of a live template) records none.
+     */
+    public function testARefusedPlaybookOfAJobWithoutATemplateRecordsNone(): void
+    {
+        try {
+            $this->spyService(null)->buildExecutionPayload($this->makeJob(1, ['playbook' => '..'], null));
+            $this->fail('expected a JobClaimRefusedException');
+        } catch (JobClaimRefusedException $e) {
+            $this->assertSame(['claim_refusal' => JobClaimRefusedException::REASON_PLAYBOOK_REFUSED], $e->auditContext());
+        }
+    }
+
+    /**
+     * The project's directory comes before the playbook: a job of a refused
+     * manual directory says so, whatever its playbook.
+     */
+    public function testTheDirectoryIsRefusedBeforeThePlaybook(): void
+    {
+        $service = $this->spyService('resolveProjectPath');
+
+        try {
+            $service->buildExecutionPayload($this->makeJob(1, ['playbook' => '../2/site.yml', 'limit' => '@x']));
+            $this->fail('expected a JobClaimRefusedException');
+        } catch (JobClaimRefusedException $e) {
+            $this->assertSame(JobClaimRefusedException::REASON_PROJECT_DIRECTORY_REFUSED, $e->reason);
+        }
+    }
+
+    /**
+     * A limit Ansible reads as host patterns runs as before; an empty one
+     * adds no --limit. The default playbook (none recorded) is accepted.
+     */
+    public function testALimitWithoutAnAtRunsAsBefore(): void
+    {
+        foreach (['web:!db', '~web[0-9]', 'all', ''] as $limit) {
+            $payload = $this->makeService('/var/projects/1')->buildExecutionPayload($this->makeJob(1, ['limit' => $limit]));
+
+            $this->assertSame($limit, $payload['limit']);
+            $this->assertSame('/var/projects/1/site.yml', $payload['playbook_path']);
+            $flag = array_search('--limit', $payload['command'], true);
+            $this->assertSame($limit === '' ? null : $limit, $flag === false ? null : $payload['command'][$flag + 1], $limit);
+        }
+        // A launch record written by hand may hold a number: it holds no "@".
+        $this->assertSame('5', $this->makeService()->buildExecutionPayload($this->makeJob(1, ['limit' => 5]))['limit']);
+    }
+
+    /**
+     * A playbook with a leading "/" runs from the project root, as before;
+     * a ".." inside a segment name is no parent segment.
+     */
+    public function testAPlaybookWithALeadingSlashRunsFromTheProjectRoot(): void
+    {
+        $service = $this->makeService('/var/projects/42/');
+
+        $this->assertSame('/var/projects/42/site.yml', $service->buildExecutionPayload($this->makeJob(1, ['playbook' => '/site.yml']))['playbook_path']);
+        $this->assertSame('/var/projects/42/a..b/site.yml', $service->buildExecutionPayload($this->makeJob(1, ['playbook' => 'a..b/site.yml']))['playbook_path']);
+    }
+
+    /**
+     * regression: the runner got a file or dynamic inventory's source path
+     * as stored and read it relative to its own working directory, which is
+     * not the job's directory when that does not exist on the runner. It
+     * gets it joined onto the job's directory, like the playbook, in
+     * inventory_path and in the command's -i. (resolveInventory() refuses a
+     * source path that leads out, a leading "~" or a "," among them, before.)
+     */
+    public function testRegressionTheSourcePathOfAnInventoryIsJoinedOntoTheJobsDirectory(): void
+    {
+        $cases = [
+            'inventories/prod.yml' => '/var/projects/1/inventories/prod.yml',
+            'inv~/hosts' => '/var/projects/1/inv~/hosts',
+            'inv..prod/hosts' => '/var/projects/1/inv..prod/hosts',
+        ];
+        foreach ($cases as $path => $joined) {
+            $service = $this->makeService('/var/projects/1/', ['type' => 'file', 'content' => null, 'path' => $path]);
+
+            $payload = $service->buildExecutionPayload($this->makeJob(1, ['playbook' => 'site.yml']));
+
+            $this->assertSame('file', $payload['inventory_type']);
+            $this->assertSame($joined, $payload['inventory_path']);
+            $flag = array_search('-i', $payload['command'], true);
+            $this->assertNotFalse($flag);
+            $this->assertSame($joined, $payload['command'][$flag + 1]);
+        }
+    }
+
+    /**
+     * A dynamic inventory without a source path (its repository names its
+     * inventory) still gets no -i: no directory is made its source.
+     */
+    public function testAnInventoryWithoutASourcePathGetsNoInventoryArgument(): void
+    {
+        foreach ([null, ''] as $path) {
+            $service = $this->makeService('/var/projects/1', ['type' => 'file', 'content' => null, 'path' => $path]);
+
+            $payload = $service->buildExecutionPayload($this->makeJob(1, ['playbook' => 'site.yml']));
+
+            $this->assertSame($path, $payload['inventory_path']);
+            $this->assertNotContains('-i', $payload['command']);
+        }
     }
 
     public function testThePayloadCarriesEveryCredentialInOrder(): void
@@ -366,7 +592,7 @@ class JobClaimServiceTest extends TestCase
         $job = $this->makeJob(1, $raw);
         $service = $this->makeService(
             '/var/projects/1',
-            ['type' => 'file', 'content' => null, 'path' => '/etc/ansible/hosts'],
+            ['type' => 'file', 'content' => null, 'path' => 'inventories/hosts.ini'],
         );
         $payload = $service->buildExecutionPayload($job);
         $cmd = $payload['command'];
@@ -388,7 +614,7 @@ class JobClaimServiceTest extends TestCase
         $this->assertContains('--extra-vars', $cmd);
         $this->assertContains('{"env":"prod"}', $cmd);
         $this->assertContains('-i', $cmd);
-        $this->assertContains('/etc/ansible/hosts', $cmd);
+        $this->assertContains('/var/projects/1/inventories/hosts.ini', $cmd);
     }
 
     public function testCheckModeDefaultsToFalse(): void
@@ -623,19 +849,26 @@ class JobClaimServiceTest extends TestCase
         };
     }
 
-    private function makeJob(int $id, array $rawPayload): \app\models\Job
+    /**
+     * A job whose launch record is $rawPayload. Its own limit, the one given
+     * at launch, is $limit; null by default, as for a job launched without
+     * one, whose launch record holds its job template's limit.
+     */
+    private function makeJob(int $id, array $rawPayload, ?int $jobTemplateId = self::JOB_TEMPLATE_ID, ?string $limit = null): \app\models\Job
     {
         $job = $this->getMockBuilder(\app\models\Job::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
             ->getMock();
-        $job->method('attributes')->willReturn(['id', 'runner_payload', 'status']);
+        $job->method('attributes')->willReturn(['id', 'runner_payload', 'status', 'job_template_id', 'limit']);
         $job->method('save')->willReturn(true);
         $ref = new \ReflectionProperty(BaseActiveRecord::class, '_attributes');
         $ref->setValue($job, [
             'id'             => $id,
             'runner_payload' => empty($rawPayload) ? null : json_encode($rawPayload),
             'status'         => 'running',
+            'job_template_id' => $jobTemplateId,
+            'limit' => $limit,
         ]);
         return $job;
     }

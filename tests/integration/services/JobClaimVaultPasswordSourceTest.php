@@ -38,6 +38,7 @@ class JobClaimVaultPasswordSourceTest extends DbTestCase
         $userId = (int)$this->user->id;
         $this->group = $this->createRunnerGroup($userId);
         $this->project = $this->createProject($userId);
+        $this->giveProjectADirectory((int)$this->project->id);
         $this->template = $this->createJobTemplate(
             (int)$this->project->id,
             (int)$this->createInventory($userId)->id,
@@ -90,15 +91,24 @@ class JobClaimVaultPasswordSourceTest extends DbTestCase
         $this->assertSame(Project::VAULT_SOURCE_ANSILUME, $payload['vault_password_source']);
     }
 
+    /**
+     * The job.started entry of a job whose project is gone records
+     * 'ansilume'; the claim then refuses the job, which has no directory to
+     * run in (JobClaimAnsiblePathTest).
+     */
     public function testAMissingProjectSendsAnsilume(): void
     {
+        $runner = $this->createRunner((int)$this->group->id, (int)$this->user->id);
         $job = $this->launch();
         $raw = $job->decodedRunnerPayload();
         $raw['project_id'] = 999999999;
         $job->runner_payload = (string)json_encode($raw);
         $job->save(false);
 
-        $this->assertSame(Project::VAULT_SOURCE_ANSILUME, $this->service->buildExecutionPayload($job)['vault_password_source']);
+        $this->assertNull($this->service->claimNextPayload($this->group, $runner));
+
+        $this->assertSame(Project::VAULT_SOURCE_ANSILUME, $this->startAudit((int)$job->id)['vault_password_source']);
+        $this->assertSame(Job::STATUS_FAILED, Job::findOne($job->id)?->status);
     }
 
     /**

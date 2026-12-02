@@ -10,7 +10,6 @@ use app\models\Credential;
 use app\models\Job;
 use app\models\Project;
 use app\services\JobClaimRefusedException;
-use app\services\JobClaimService;
 use app\services\ProjectService;
 use app\tests\integration\DbTestCase;
 use Symfony\Component\Yaml\Yaml;
@@ -107,30 +106,30 @@ class JobClaimProjectDirectoryTest extends DbTestCase
     /**
      * A manual project anywhere else runs its jobs in its directory as
      * stored, as before: it may exist on the runners only, and a runner of
-     * an older release reads the same payload. Without a directory the
-     * payload names NO_PROJECT_PATH, as before.
+     * an older release reads the same payload. A manual project without a
+     * directory, and a project that is gone, are refused
+     * (JobClaimAnsiblePathTest).
      */
     public function testAJobOfAManualProjectElsewhereRunsInItsDirectoryAsStored(): void
     {
-        $cases = ['/opt/playbooks/web' => '/opt/playbooks/web', '/var/www/ansible/selftest' => '/var/www/ansible/selftest', '' => JobClaimService::NO_PROJECT_PATH];
-        foreach ($cases as $directory => $expected) {
-            $this->templateProject(Project::SCM_TYPE_MANUAL, $directory === '' ? null : (string)$directory);
+        foreach (['/opt/playbooks/web', '/var/www/ansible/selftest'] as $directory) {
+            $this->templateProject(Project::SCM_TYPE_MANUAL, $directory);
             $job = $this->launchedJob($this->template);
 
             $payload = $this->claimNext();
 
-            $this->assertIsArray($payload, (string)$directory);
+            $this->assertIsArray($payload, $directory);
             $this->assertSame((int)$job->id, $payload['job_id']);
-            $this->assertSame($expected, $payload['project_path'], (string)$directory);
-            $this->assertSame($expected . '/site.yml', $payload['playbook_path'], (string)$directory);
+            $this->assertSame($directory, $payload['project_path'], $directory);
+            $this->assertSame($directory . '/site.yml', $payload['playbook_path'], $directory);
         }
     }
 
     /**
      * regression: a git project's job ran in its stored local_path, which a
      * crafted form had set to the checkout of another project, and before
-     * its first sync in NO_PROJECT_PATH, which every such project shared. It
-     * runs in its own checkout, which the runner clones.
+     * its first sync in /tmp/ansilume/projects, which every such project
+     * shared. It runs in its own checkout, which the runner clones.
      */
     public function testRegressionAJobOfAGitProjectRunsInItsOwnCheckout(): void
     {
@@ -146,20 +145,6 @@ class JobClaimProjectDirectoryTest extends DbTestCase
             $this->assertSame($this->projects()->localPath($git) . '/site.yml', $payload['playbook_path'], $case);
             $this->assertSame(Project::SCM_TYPE_GIT, $payload['scm_type'], $case);
         }
-    }
-
-    /**
-     * A job whose project is gone runs in NO_PROJECT_PATH, as before.
-     */
-    public function testAJobWhoseProjectIsGoneKeepsTheOldPath(): void
-    {
-        $job = $this->launchedJob($this->template, Job::STATUS_QUEUED, null, ['project_id' => 0]);
-
-        $payload = $this->claimNext();
-
-        $this->assertIsArray($payload);
-        $this->assertSame((int)$job->id, $payload['job_id']);
-        $this->assertSame(JobClaimService::NO_PROJECT_PATH, $payload['project_path']);
     }
 
     /**

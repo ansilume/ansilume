@@ -10,6 +10,7 @@ import {
   templateNotFound,
 } from '../../lib/job-templates';
 import { newestJobOf } from '../../lib/jobs';
+import { LIMIT_FILE } from '../../lib/ansible-paths';
 import { forgePost, indexRows } from '../../lib/scoping';
 
 /** Rows per page of the template list. */
@@ -80,6 +81,29 @@ test.describe('Job Template Launch', () => {
     ]);
 
     await expect(flash(page, 'danger')).toHaveText(launchFailed(LIMIT_TOO_LONG));
+    await expect(page.locator('#launch-form'), 'the launch form, to correct the input').toBeVisible();
+    expect(await newestJobOf(page, id), 'no job was launched').toBe(newest);
+  });
+
+  // Regression: a launch took the limit "@/etc/passwd", which Ansible reads as
+  // a file of host patterns on the runner: every line of it that matches no
+  // host went into the job log ("Could not match supplied host pattern,
+  // ignoring: <line>"). The job record's rule refuses an "@" in a new job's
+  // limit (AnsiblePathValidator, AnsiblePathRules::LIMIT_FILE), so the launch
+  // is refused before anything is written, with that message.
+  test('regression: a launch with the limit @/etc/passwd is refused with the field message, and launches no job', async ({ page }) => {
+    const id = await templateId(page, TEMPLATE);
+    const newest = await newestJobOf(page, id);
+    await page.goto(`/job-template/launch?id=${id}`);
+
+    await page.locator('#launch-form input[name="overrides[limit]"]').fill('@/etc/passwd');
+    await Promise.all([
+      page.waitForNavigation(),
+      page.locator('#launch-form button[type="submit"]').click(),
+    ]);
+
+    await expect(page, 'the launch form again, not the page of a new job').toHaveURL(new RegExp(`/job-template/launch\\?id=${id}$`));
+    await expect(flash(page, 'danger')).toHaveText(launchFailed(LIMIT_FILE));
     await expect(page.locator('#launch-form'), 'the launch form, to correct the input').toBeVisible();
     expect(await newestJobOf(page, id), 'no job was launched').toBe(newest);
   });

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace app\tests\integration\controllers\api\v1;
 
+use app\components\AnsiblePathRules;
 use app\components\JobTemplateWarnings;
 use app\controllers\api\v1\JobTemplatesController;
 use app\models\ApiToken;
+use app\models\AuditLog;
 use app\models\Credential;
 use app\models\Inventory;
 use app\models\JobTemplate;
@@ -909,6 +911,86 @@ class JobTemplatesControllerTest extends WebControllerTestCase
         $this->assertSame([JobTemplateWarnings::INVENTORY_OTHER_PROJECT], array_column($item['warnings'], 'code'));
     }
 
+    // -- Paths and limits that lead out of the project (AnsiblePathRules) -----
+
+    /**
+     * The field, a refused value, its error.
+     *
+     * @return array<string, array{0: string, 1: string, 2: string}>
+     */
+    public static function refusedAnsiblePathProvider(): array
+    {
+        return [
+            'a playbook of another project' => ['playbook', '../other/site.yml', AnsiblePathRules::PARENT_SEGMENT],
+            'a limit that names a file of the runner' => ['limit', '@/etc/passwd', AnsiblePathRules::LIMIT_FILE],
+        ];
+    }
+
+    /**
+     * Regression: POST /api/v1/job-templates saved a playbook
+     * "../other/site.yml", which the claim joined onto the job's directory,
+     * and a limit "@/etc/passwd", which Ansible read as a file of host
+     * patterns: an operator ran the playbook of another project's checkout
+     * with the template's credentials, or printed a file of the runner into
+     * the job log.
+     *
+     * @dataProvider refusedAnsiblePathProvider
+     */
+    public function testRegressionCreateRefusesAPlaybookOrLimitThatLeadsOutOfTheProject(string $field, string $value, string $why): void
+    {
+        $userId = (int)$this->authenticateWithRole('operator')->id;
+        $parents = $this->templateParents($userId);
+        $before = [(int)JobTemplate::findWithDeleted()->count(), $this->templateAuditCount()];
+        $this->setBody([$field => $value] + $this->templateBody($parents['project'], $parents['inventory']));
+
+        $result = $this->ctrl->actionCreate();
+
+        $this->assertSame(422, \Yii::$app->response->statusCode);
+        $this->assertSame(['error' => ['message' => $why]], $result);
+        $this->assertSame($before, [(int)JobTemplate::findWithDeleted()->count(), $this->templateAuditCount()], 'nothing was written or audited');
+    }
+
+    /**
+     * Regression: PUT /api/v1/job-templates/{id} saved them too.
+     *
+     * @dataProvider refusedAnsiblePathProvider
+     */
+    public function testRegressionUpdateRefusesAPlaybookOrLimitThatLeadsOutOfTheProject(string $field, string $value, string $why): void
+    {
+        $userId = (int)$this->authenticateWithRole('operator')->id;
+        $parents = $this->templateParents($userId);
+        $template = $this->createJobTemplate($parents['project'], $parents['inventory'], $parents['group'], $userId);
+        $stored = [(string)$template->playbook, $template->limit];
+        $audits = $this->templateAuditCount();
+        $this->setBody([$field => $value]);
+
+        $result = $this->ctrl->actionUpdate((int)$template->id);
+
+        $this->assertSame(422, \Yii::$app->response->statusCode);
+        $this->assertSame(['error' => ['message' => $why]], $result);
+        $template->refresh();
+        $this->assertSame($stored, [(string)$template->playbook, $template->limit], 'nothing was written');
+        $this->assertSame($audits, $this->templateAuditCount(), 'nothing was audited');
+    }
+
+    /**
+     * A playbook from the project root and a limit of host patterns are
+     * taken, as before.
+     */
+    public function testCreateTakesAPlaybookFromTheProjectRootAndALimitOfHostPatterns(): void
+    {
+        $userId = (int)$this->authenticateWithRole('operator')->id;
+        $parents = $this->templateParents($userId);
+        $this->setBody(['playbook' => '/playbooks/site.yml', 'limit' => 'web:!db'] + $this->templateBody($parents['project'], $parents['inventory']));
+
+        /** @var array<string, mixed> $item */
+        $item = $this->callSuccess($this->ctrl->actionCreate());
+
+        $this->assertSame(201, \Yii::$app->response->statusCode);
+        $this->assertSame('/playbooks/site.yml', $item['playbook']);
+        $this->assertSame('web:!db', $item['limit']);
+    }
+
     // -- Helpers --------------------------------------------------------------
 
     /**
@@ -1152,6 +1234,16 @@ class JobTemplatesControllerTest extends WebControllerTestCase
             'runner_group_id' => $this->createRunnerGroup((int)\Yii::$app->user->id)->id,
             'playbook' => 'site.yml',
         ];
+    }
+
+    /**
+     * The job-template.created and job-template.updated entries.
+     */
+    private function templateAuditCount(): int
+    {
+        return (int)AuditLog::find()
+            ->where(['action' => [AuditLog::ACTION_TEMPLATE_CREATED, AuditLog::ACTION_TEMPLATE_UPDATED]])
+            ->count();
     }
 
     private function vaultConflictMessage(Credential $first, Credential $second): string

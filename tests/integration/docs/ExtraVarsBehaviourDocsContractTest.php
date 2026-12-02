@@ -417,6 +417,7 @@ class ExtraVarsBehaviourDocsContractTest extends WebControllerTestCase
         );
         $template->extra_vars = $extraVars;
         $this->assertTrue($template->save(false));
+        $this->giveProjectADirectory((int)$template->project_id);
 
         return $template;
     }

@@ -127,6 +127,18 @@ abstract class DbTestCase extends TestCase
         return $p;
     }
 
+    /**
+     * The manual project #$projectId (as createProject() makes it, without
+     * a directory) gets the directory $directory, stored as an admin sets
+     * it: the claim refuses the job of a manual project without one
+     * (JobClaimRefusedException::REASON_PROJECT_DIRECTORY_MISSING). It asks
+     * no filesystem, so the directory need not exist.
+     */
+    protected function giveProjectADirectory(int $projectId, string $directory = '/opt/playbooks/test'): void
+    {
+        $this->assertSame(1, Project::updateAll(['local_path' => $directory], ['id' => $projectId]), "project #{$projectId} exists");
+    }
+
     protected function createInventory(int $createdBy): Inventory
     {
         $i = new Inventory();

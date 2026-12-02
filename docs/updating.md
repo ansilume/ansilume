@@ -133,10 +133,10 @@ The builds need Docker Hub (`php:8.5-fpm`, `composer:2.10`), which limits
 anonymous pulls: `docker login` lifts the limit. When a build fails after
 `git pull`, the running containers already serve the new code without its
 migrations: fix the cause and run step 3 again, or go back to the release
-you updated from until a build gets through (`git checkout v2.15.3` from
-2.15.3, `git checkout v2.15.1` from 2.15.1, `git checkout v2.14.0` from
-2.14.0, `git checkout v2.13.1` from 2.13.1, `git checkout v2.12.2` from
-2.12.2; right after `git pull`,
+you updated from until a build gets through (`git checkout v2.16.0` from
+2.16.0, `git checkout v2.15.3` from 2.15.3, `git checkout v2.15.1` from
+2.15.1, `git checkout v2.14.0` from 2.14.0, `git checkout v2.13.1` from
+2.13.1, `git checkout v2.12.2` from 2.12.2; right after `git pull`,
 `git describe --tags ORIG_HEAD` names it, and a commit after a release as
 `v2.13.1-1-gc017f1c`, which `git checkout` takes too), and
 `git checkout main` again before the next update. Updating from 2.13.1 or
@@ -186,6 +186,337 @@ Run the diagnostics script if anything looks wrong:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ansilume/ansilume/main/bin/diagnose | bash
 ```
+
+---
+
+## After updating from 2.16.0 or older: playbooks, inventory paths and limits stay inside the project
+
+Three values that a user chooses and that Ansible reads as paths can no
+longer lead out of the project: the playbook of a job template, the source
+path of a file or dynamic inventory, and the limit of a job template or a
+launch. Up to 2.16.0 they could reach the checkouts of other projects and
+files of the runners and of the queue-worker. They are refused on save, at
+launch, when a runner claims a job, by lint and by Parse Inventory.
+
+**Who must act:**
+
+- **Admins:** run the check after the update and change what it lists (see
+  **Find the values to change**): until then the jobs that use such a value
+  fail before they run, and its job template or inventory saves again only
+  with a value the rules take. The check also lists each file or dynamic
+  inventory whose source path starts with `~` (a file in a home directory
+  on the runners) or contains `,` (a list of hosts typed as a source
+  path), which 2.16.0 took.
+- **Admins:** a job of a manual project without a directory, or of a
+  project that is gone, now fails before it runs: set the directory of each
+  manual project that has none and whose job templates are still launched
+  (see **Jobs of a project without a directory**).
+- **Operators:** a launch with a limit that contains `@` is refused; write
+  the host patterns into the limit instead (see **What to do**).
+- Nothing else: the update needs no migration, no new setting in `.env`, no
+  new service and no new runner image.
+
+**Why.** Up to 2.16.0:
+
+- the playbook of a job template was checked for its length only, and the
+  claim joined it onto the job's directory as it was written: a playbook
+  `../2/site.yml` ran the playbook of project 2's checkout with this job's
+  inventory and credentials, on every runner that has that checkout, and
+  `../../../../var/www/.env` made ansible-playbook print a line of a file
+  of the runner into the job log, as its parse error;
+- a save refused a `..` segment in the source path of an inventory, but the
+  claim handed the source path to the runner as it was stored: Ansible read
+  an absolute path (`/var/www/.env`) from the runner's own filesystem and
+  expanded `~/x` and `$HOME/x` there, and Parse Inventory took the leading
+  `/` off, so the server parsed another file than the runner read;
+- Ansible reads a pattern of the limit that starts with `@` as a file of
+  host patterns, one per line, and prints each line that matches no host
+  into the job log as
+  `[WARNING]: Could not match supplied host pattern, ignoring: <line>`: the
+  limit `@/var/www/.env` put the lines of the `.env` of a runner without
+  Docker, its `RUNNER_TOKEN` among them, into the job log;
+- lint handed the playbook to ansible-lint in the queue-worker as it was
+  written: a `..` playbook linted any file there, one that starts with `-`
+  was read as an option (`-r <dir>` loads rule code, `--write` rewrites
+  files), and one with a leading `/` was read from the root of the
+  filesystem.
+
+Whoever may create or change a job template or an inventory (operators, in
+the projects of their teams) could do so, and whoever may launch a job
+template, through the limit. The update closes these three values, and
+only these: Ansible still evaluates the extra vars of a job and the
+variables of a static inventory on the runner, so the same users still
+reach the runner's files and run commands there in other ways (see
+**Known limits**).
+
+**The rules.** Only `/` separates the segments of a path, as on the Linux
+hosts that run Ansible: a backslash is a plain character, and `a..b/x.yml`
+or `..\x` is no `..` segment. Each value is refused with the first message
+that applies:
+
+- The playbook of a job template: a control character
+  (`The path must not contain a control character.`), then a `..` segment
+  (`The path must stay inside the project: a ".." segment is not allowed.`).
+  A leading `/` stays allowed and starts at the root of the project, as
+  before.
+- The source path of a file or dynamic inventory: a control character, then
+  a leading `/`
+  (`The path must be relative to the project: Ansible reads a path that starts with "/" on the runner, outside the project.`),
+  then a leading `~`
+  (`The path must not start with "~": Ansible reads it as the home directory of a user on the runner.`),
+  then a `..` segment, then a `$`
+  (`The path must not contain "$": Ansible reads $NAME in an inventory path as an environment variable of the runner.`),
+  then a `,`
+  (`The path must not contain ",": Ansible reads it as a list of hosts, not as a file.`).
+  A `~` further on is part of a name (`inventories/~prod.yml`); a `,` is
+  refused anywhere. A static inventory's source path is neither read nor
+  checked: its hosts are its content.
+- The limit of a job template or a launch: any `@`
+  (`The limit must not contain "@": Ansible reads a pattern that starts with "@" as a file on the runner.`).
+  Ansible splits the patterns of a limit on `,` and `:` with heuristics,
+  and no host or group pattern needs an `@`.
+
+**On save.** The job template form shows the message under **Playbook** or
+**Limit**, the inventory form under **Source Path** (file and dynamic
+inventories), and `POST` and `PUT` of `/api/v1/job-templates` and
+`/api/v1/inventories` answer `422` with it; nothing is written. A job
+template or an inventory stored with such a value before the update saves
+again only with a value the rules take, a rename and the assignment of an
+approval rule included. Cloning such a job template is refused with
+`Clone failed: <message> Fix the source template first.`, and assigning a
+vault password to job templates reports it as failed, with the message (see
+[troubleshooting.md](troubleshooting.md#saving-a-job-template-or-an-inventory-is-refused-the-path-must-stay-inside-the-project)).
+
+**At launch.** A limit that contains `@` is refused before anything is
+written: the launch form shows
+`Launch failed: The limit must not contain "@": Ansible reads a pattern that starts with "@" as a file on the runner.`,
+`POST /api/v1/jobs` answers `422` with it in `error.message` and
+`error.fields.limit`, a job trigger answers `422` with
+`{"error": "<message>"}`, and **Re-launch** of a job launched with such a
+limit before the update shows
+`Re-launch failed: The limit must not contain "@": Ansible reads a pattern that starts with "@" as a file on the runner.`
+(see
+[troubleshooting.md](troubleshooting.md#launch-or-re-launch-refused-the-limit-names-a-file)).
+A schedule and a workflow job step pass no limit: they launch with the job
+template's, which the claim checks.
+
+**When a runner claims a job.** After the approval, the claim checks the
+job's inventory, its source path among the rest, then the directory of its
+project, then its playbook, then its limit, before any credential is
+decrypted. It catches values stored before the update, and jobs launched
+before it that are queued or wait for approval. A job whose value the rules
+refuse fails with `exit_code` -1 and a log such as:
+
+- `Job aborted before execution: the playbook it was launched with, "../2/site.yml", is refused: The path must stay inside the project: a ".." segment is not allowed. Set another playbook in its job template, then launch the job template again. The job did not run: no credentials were decrypted or sent to the runner.`
+- `Job aborted before execution: the source path of inventory #3 "web-prod" is refused: The path must be relative to the project: Ansible reads a path that starts with "/" on the runner, outside the project. Set another source path, then launch the job template again. The job did not run: no credentials were decrypted or sent to the runner.`
+- `Job aborted before execution: the limit it was launched with, "@/etc/passwd", is refused: The limit must not contain "@": Ansible reads a pattern that starts with "@" as a file on the runner. Launch the job template again with another limit. The job did not run: no credentials were decrypted or sent to the runner.`
+- `Job aborted before execution: the limit of its job template, "@/etc/passwd", is refused: The limit must not contain "@": Ansible reads a pattern that starts with "@" as a file on the runner. Change the Limit of the job template, then launch it again. The job did not run: no credentials were decrypted or sent to the runner.`
+
+The limit's line says where to change it. A job launched with a limit of
+its own gets the first. A job launched without one runs with its job
+template's **Limit** and gets the second: a schedule, a workflow job step,
+a launch through the API or a trigger that gives no limit, and the
+**Re-launch** of such a job.
+
+Its `job.finished` audit entry records
+`claim_refusal: playbook_refused` with `job_template_id`,
+`claim_refusal: inventory_source_refused` with `inventory_id`, or
+`claim_refusal: limit_refused`, with `job_template_id` when the limit is
+its job template's (see
+[troubleshooting.md](troubleshooting.md#job-aborted-before-execution-the-playbook-the-limit-or-the-inventorys-source-path-is-refused)).
+A workflow job step with such a job goes on as after a failed job.
+
+**Lint.** Lint checks the playbook of a job template before it starts
+ansible-lint, and stores, in place of its result:
+
+- `The playbook "../2/site.yml" is refused: The path must stay inside the project: a ".." segment is not allowed.`
+  for a playbook the claim refuses;
+- `Playbook not found: <playbook>` (with
+  `Sync the project to fetch the latest files.`), as before, and now also
+  for a directory, on which lint ran ansible-lint up to 2.16.0;
+- `The playbook "playbooks/site.yml" leads out of the project through a symlink: lint does not follow it.`
+  for a playbook that is a symlink out of the checkout, or lies in a
+  symlinked directory that leads out of it;
+- `The playbook "~root/site.yml" leads out of the project for ansible-lint, which reads "~root/site.yml" from the home directory of a user, as it starts with "~": lint does not run it.`
+  for a playbook whose path in the checkout, after every symlink, starts
+  with `~`, which ansible-lint reads from the home directory of a user in
+  the queue-worker.
+
+ansible-lint gets the playbook after `--` and as `./<playbook>`, without a
+leading `/`: a playbook named like an option (`-r`, `--write`) is a path
+for it. ansible-lint turns an argument that starts with `--write`, or is
+`-p` or `--parseable`, into another option even after `--`, which the `./`
+keeps it from. See
+[troubleshooting.md](troubleshooting.md#lint-does-not-run-the-playbook-is-refused-or-leads-out-of-the-project).
+
+**Parse Inventory.** The button **Parse Inventory** (**Refresh** once the
+inventory was parsed) on the page of a file or dynamic inventory whose
+source path the rules refuse shows the message as its error and does not
+run ansible-inventory: up to 2.16.0 it took the leading `/` of an
+absolute source path off and parsed a file of the checkout, while the
+runner read the path from its own filesystem.
+
+**The source path reaches the runner joined onto the job's directory.** The
+claim joins the source path of a file or dynamic inventory onto the job's
+directory, as it does the playbook: the runner gets `inventory_path` and
+the command's `-i` as `<job directory>/<source path>`. The job's command on
+its page and `execution_command` in the API read, for example,
+`-i /var/www/runtime/projects/3/inventories/prod/hosts.yml` where they read
+`-i inventories/prod/hosts.yml`. Runners of every release run it as they
+get it. A dynamic inventory without a source path still gets no `-i`.
+
+Up to 2.16.0 Ansible read a source path that starts with `~`
+(`~/inventories/prod.yml`) from a home directory on the runner, and one
+with a `,` (`web1,web2,`) as a list of hosts. Joined onto the job's
+directory, neither names what 2.16.0 read, so the rules refuse both: on
+save, when a runner claims a job and by Parse Inventory, and the check
+lists them. Make such an inventory a file in the repository, or a static
+inventory with its hosts.
+
+**Jobs of a project without a directory.** The claim also fails, before
+any credential is decrypted, a job whose project is gone or whose launch
+record names none, and a job of a manual project without a directory: none
+(null), empty (`''`, what the project form stores for none) or only
+blanks. Its log reads, for example:
+
+- `Job aborted before execution: project #4, which the job was launched with, no longer exists, so it has no directory to run in. Give the job template another project, then launch it again. The job did not run: no credentials were decrypted or sent to the runner.`
+- `Job aborted before execution: manual project #12 "web" has no directory. Ask an administrator to set its directory in the project settings, then launch the job template again. The job did not run: no credentials were decrypted or sent to the runner.`
+
+Its `job.finished` audit entry records `claim_refusal: project_missing`
+with `project_id` (0 when the launch record names none) or
+`claim_refusal: project_directory_missing` with `project_id` (see
+[troubleshooting.md](troubleshooting.md#job-aborted-before-execution-the-project-is-gone-or-has-no-directory)).
+Up to 2.16.0 such a job ran in `/tmp/ansilume/projects`, which nothing on
+a runner creates: on a runner host without Docker and without a `/tmp` of
+its own (`PrivateTmp=true`), another local user could create it and put a
+playbook or an `ansible.cfg` there, which the job ran with its
+credentials. A job of a manual project whose directory was stored empty
+read its playbook from the root of the runner's filesystem instead: the
+playbook `var/www/.env` ran `/var/www/.env`. An admin
+(`project.local-path`) sets the project's directory, and each playbook
+written from the root of the filesystem (`opt/x/site.yml`) becomes a path
+in it (`site.yml` for the directory `/opt/x`).
+
+**Find the values to change.** `php yii ansible-path/check` lists every job
+template that is not deleted and whose playbook or limit the rules refuse,
+and every file or dynamic inventory whose source path they refuse, with the
+reason, and exits with 65 when it lists one:
+
+```bash
+docker compose exec -u www-data app php yii ansible-path/check
+```
+
+An installation the quickstart made from source adds
+`-f docker-compose.prebuilt.yml`, as to each `docker compose` command:
+
+```bash
+docker compose -f docker-compose.prebuilt.yml exec -u www-data app php yii ansible-path/check
+```
+
+Its output reads, for example:
+
+```text
+Job template #7 "deploy": playbook "../2/site.yml" is refused: The path must stay inside the project: a ".." segment is not allowed.
+Job template #9 "patch": limit "@/etc/passwd" is refused: The limit must not contain "@": Ansible reads a pattern that starts with "@" as a file on the runner.
+Inventory #3 "web-prod": source path "/etc/ansible/hosts" is refused: The path must be relative to the project: Ansible reads a path that starts with "/" on the runner, outside the project.
+Inventory #5 "edge": source path "~/inventories/edge.yml" is refused: The path must not start with "~": Ansible reads it as the home directory of a user on the runner.
+Inventory #6 "lab": source path "web1,web2," is refused: The path must not contain ",": Ansible reads it as a list of hosts, not as a file.
+The claim refuses 5 of them: their jobs fail before they run until the value is changed as the message says.
+```
+
+With nothing to change it says
+`The claim takes the playbooks and limits of all 14 job template(s) and the source paths of all 2 file and dynamic inventory(ies).`
+and exits with 0. It reads the job templates and the inventories, not the
+jobs: a job launched before the update with a value the rules refuse,
+queued or waiting for approval, fails when a runner claims it. Launch its
+job template again once the value is changed. It does not list the
+manual projects without a directory: the query under **Manual projects
+whose directory is refused** in
+[After updating from 2.15.3 or older](#after-updating-from-2153-or-older-project-files-a-jobs-commit-manual-project-directories)
+lists every manual project with its directory, and one whose `local_path`
+is empty, only blanks or `NULL` has none.
+
+**What to do.**
+
+- A playbook outside the project: put it into the project's repository and
+  set its path there as the job template's playbook; a playbook of another
+  project's repository goes into this one's, or the job template gets that
+  project.
+- An inventory outside the project, such as a file on the runners named by
+  an absolute source path, with `~` or with `$HOME`: commit it to the
+  project's repository and set its path there as the source path, or make
+  it a static inventory with its hosts. An inventory that exists only on
+  the runners becomes a static inventory or a file in the repository.
+- A list of hosts typed as a source path (`web1,web2,`): make it a static
+  inventory with these hosts, or a file in the repository.
+- A manual project whose playbook lies in a sibling directory
+  (`../shared/site.yml`) or whose inventory is at an absolute path
+  (`/srv/ansible/inventories/prod.yml`); a manual project has no
+  repository, so either:
+  - copy the file into the project's directory, on the server and on every
+    runner that has it, and set its path there; or
+  - have an admin (`project.local-path`) set the project's directory to a
+    common parent that holds no checkouts, such as `/srv/ansible` for
+    `/srv/ansible/app` and `/srv/ansible/shared` (never `runtime/projects`
+    or a directory above it:
+    `The directory holds the checkouts of all projects.`), and write the
+    playbooks and source paths relative to it (`app/site.yml`,
+    `shared/site.yml`, `inventories/prod.yml`).
+- A limit that contains `@`: write the host patterns into the limit
+  (`web1,web2`), or put the hosts into a group of the inventory and limit
+  the job to the group. A limit that the job template stores is changed in
+  its **Limit**: its schedules and workflow job steps launch with it.
+- A manual project without a directory: an admin (`project.local-path`)
+  sets its directory. A job template whose project is gone gets another
+  project.
+
+A save of a job template queues its lint run; click **Parse Inventory**
+(**Refresh** once it was parsed) on the page of each inventory you changed
+to parse it anew.
+
+**Known limits.** A symlink in the repository is followed on the runner: a
+playbook or an inventory file that is a symlink to a file of the runner, or
+lies in a symlinked directory, is read there. The rules read the paths as
+they are written, not where a symlink leads. That is a documented limit,
+not a boundary: a repository's playbooks run code on the runner
+(`hosts: localhost`), and lint runs code of the repository in the
+queue-worker (see
+[After updating from 2.4.5 or older](#after-updating-from-245-or-older-playbook-environment-and-exposed-secrets)),
+so such a symlink reaches nothing the repository's author could not reach
+with code. Lint does not follow a symlink out of the checkout, nor does the
+reader of project files.
+
+These rules close the three values Ansible reads as paths, nothing more.
+Ansible evaluates extra vars on the runner: those of a launch, of a
+trigger's body, of a schedule, survey answers and the job template's own.
+It does the same with the variables of a static inventory. A Jinja lookup
+there (`{{ lookup('file', '/var/www/.env') }}`) reads a file of the runner,
+which a value such as `ansible_host` then prints into the job log, and
+connection variables (`ansible_connection`, `ansible_*_interpreter`,
+`ansible_ssh_common_args`, such as a `ProxyCommand`) run commands on the
+runner. So the rules do not keep whoever may launch a job template, hold
+its trigger token or change an inventory away from the runner's files.
+Nor do they stop a repository: its playbooks run code on the runner
+(`hosts: localhost`), and whoever may create a project chooses its
+repository. A runner is no boundary between the teams of its group: a
+documented limit, as a runner already holds every credential of the jobs
+of its group (see
+[Who manages runners](runners.md#who-manages-runners)). Give teams that
+must not trust each other runner groups of their own. This is not new in
+this release, and the update does not change it.
+
+**Going back.** The update has no migration: pin 2.16.0
+(`ANSILUME_IMAGE_TAG=2.16.0`, see [Rollback](#rollback)); a source
+installation started from `docker-compose.yml` goes back with
+`git checkout v2.16.0` and step 3 of
+[Manual update — source (git)](#manual-update--source-git), and the deploy
+role with `ansilume_version: "v2.16.0"`. Runners need nothing: they run the
+commands they get. 2.16.0 runs such values again: the playbooks of other
+projects' checkouts, and files of the runners read through the source path
+and the limit. Pin it only for as long as you must. Going back further is
+as **Going back** of
+[After updating from 2.15.3 or older](#after-updating-from-2153-or-older-project-files-a-jobs-commit-manual-project-directories)
+says.
 
 ---
 
@@ -8274,6 +8605,14 @@ you start 2.15.3: `migrate/down 2` reverts `m000097` and `m000096`, which
 as well, as going back to 2.14.0 needs, and `migrate/down 8` `m000090`
 too, as going back to 2.13.1 or older needs. 2.15.3 lets operators set the
 directories of manual projects again: pin it only for as long as you must.
+
+To roll back from the update after 2.16.0 (the rules for playbooks, the
+source paths of inventories and limits; no migration), pin 2.16.0: it
+needs nothing else. See **Going back** at the end of
+[After updating from 2.16.0 or older](#after-updating-from-2160-or-older-playbooks-inventory-paths-and-limits-stay-inside-the-project).
+2.16.0 runs the playbooks of other projects' checkouts and reads files of
+the runners through the source path and the limit again: pin it only for
+as long as you must.
 
 ---
 

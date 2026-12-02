@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\tests\unit\services;
 
+use app\components\AnsiblePathRules;
 use app\models\Inventory;
 use app\models\Project;
 use app\services\AnsibleInventoryRunner;
@@ -372,7 +373,48 @@ class InventoryServiceTest extends TestCase
 
         $result = $service->resolve($inv);
 
-        $this->assertStringContainsString('Invalid inventory path', $result['error']);
+        $this->assertSame(InventoryService::ERROR_INVALID_SOURCE_PATH, $result['error']);
+    }
+
+    /**
+     * A source that is gone once its path was resolved, as when a sync
+     * removed it meanwhile, is not found, and ansible-inventory does not run.
+     */
+    public function testResolveFileSourceRemovedAfterItsPathWasResolvedIsNotFound(): void
+    {
+        $projectDir = $this->tempDir . '/project';
+        mkdir($projectDir . '/inventories', 0750, true);
+        file_put_contents($projectDir . '/inventories/hosts.ini', "[web]\nhost1");
+
+        $service = new class ($projectDir) extends InventoryService {
+            public function __construct(
+                private readonly string $stubProjectPath,
+            ) {
+            }
+
+            protected function resolveProjectPath(Project $project): ?string
+            {
+                return $this->stubProjectPath;
+            }
+
+            protected function validateInventoryPath(string $projectPath, string $sourcePath): ?string
+            {
+                $real = parent::validateInventoryPath($projectPath, $sourcePath);
+                if ($real !== null) {
+                    unlink($real);
+                }
+
+                return $real;
+            }
+        };
+        $service->setRunner($this->makeStubRunner(true, null));
+        $inv = $this->makeInventory(type: Inventory::TYPE_FILE, sourcePath: 'inventories/hosts.ini');
+        $inv->setStubProject($this->makeProject());
+
+        $result = $service->resolve($inv);
+
+        $this->assertSame(sprintf(InventoryService::ERROR_SOURCE_NOT_FOUND, 'inventories/hosts.ini'), $result['error']);
+        $this->assertNull($this->getRunner($service)->lastInventoryPath);
     }
 
     public function testResolveFileValidPath(): void
@@ -430,7 +472,7 @@ class InventoryServiceTest extends TestCase
 
         $result = $service->resolve($inv);
 
-        $this->assertStringContainsString('Invalid inventory path', $result['error']);
+        $this->assertSame(AnsiblePathRules::PARENT_SEGMENT, $result['error']);
         $runner = $this->getRunner($service);
         $this->assertNull($runner->lastInventoryPath);
     }
@@ -442,13 +484,14 @@ class InventoryServiceTest extends TestCase
 
         $service = $this->makeFileService($projectDir);
         $project = $this->makeProject();
-        // Absolute path via leading slash (gets ltrimmed, but won't resolve inside project)
+        // The runner reads an absolute path from its own filesystem: refused as the claim refuses it.
         $inv = $this->makeInventory(type: Inventory::TYPE_FILE, sourcePath: '/etc/passwd');
         $inv->setStubProject($project);
 
         $result = $service->resolve($inv);
 
-        $this->assertStringContainsString('Invalid inventory path', $result['error']);
+        $this->assertSame(AnsiblePathRules::ABSOLUTE, $result['error']);
+        $this->assertNull($this->getRunner($service)->lastInventoryPath);
     }
 
     public function testResolveFileBlocksSymlinkOutsideProject(): void
@@ -470,7 +513,7 @@ class InventoryServiceTest extends TestCase
         $result = $service->resolve($inv);
 
         // realpath() resolves the symlink, which points outside the project
-        $this->assertStringContainsString('Invalid inventory path', $result['error']);
+        $this->assertSame(InventoryService::ERROR_INVALID_SOURCE_PATH, $result['error']);
         $runner = $this->getRunner($service);
         $this->assertNull($runner->lastInventoryPath);
     }
@@ -487,7 +530,80 @@ class InventoryServiceTest extends TestCase
 
         $result = $service->resolve($inv);
 
-        $this->assertStringContainsString('Invalid inventory path', $result['error']);
+        $this->assertSame(AnsiblePathRules::PARENT_SEGMENT, $result['error']);
+    }
+
+    /**
+     * Regression: Parse Inventory took a leading "/" off the source path and
+     * parsed the file of that name in the checkout, while the runner reads
+     * the path from its own filesystem; it parsed a ".." path that stays
+     * inside the checkout, a "$" path and a path with a line break, which
+     * the claim refuses. The server never reads what the runner would
+     * refuse: the refusal of AnsiblePathRules::sourcePathRefusal() is the
+     * error, and ansible-inventory does not run. The second value is the
+     * file in the checkout that the old code parsed.
+     *
+     * @return array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public static function refusedSourcePathProvider(): array
+    {
+        return [
+            'an absolute path' => [Inventory::TYPE_FILE, '/etc/hosts', 'etc/hosts', AnsiblePathRules::ABSOLUTE],
+            'an absolute path of a dynamic inventory' => [Inventory::TYPE_DYNAMIC, '/etc/hosts', 'etc/hosts', AnsiblePathRules::ABSOLUTE],
+            'a ".." that stays inside' => [Inventory::TYPE_FILE, 'etc/../hosts.ini', 'hosts.ini', AnsiblePathRules::PARENT_SEGMENT],
+            'an environment variable' => [Inventory::TYPE_FILE, '$HOME/hosts', '$HOME/hosts', AnsiblePathRules::VARIABLE],
+            'an environment variable in braces' => [Inventory::TYPE_DYNAMIC, 'etc/${X}', 'etc/${X}', AnsiblePathRules::VARIABLE],
+            'a line break' => [Inventory::TYPE_FILE, "hosts.ini\n", "hosts.ini\n", AnsiblePathRules::CONTROL_CHARACTER],
+            // regression (review of 2.16.1): parsed from the checkout, while
+            // the runner of 2.16.0 read it from a home directory, and the
+            // claim of 2.16.1 joined it, so its jobs reached no host.
+            'a leading tilde' => [Inventory::TYPE_FILE, '~inv/hosts', '~inv/hosts', AnsiblePathRules::HOME],
+            'the home directory' => [Inventory::TYPE_DYNAMIC, '~/hosts', '~/hosts', AnsiblePathRules::HOME],
+            // regression (review of 2.16.1): a list of hosts, parsed as a file
+            // of the checkout of that name.
+            'a list of hosts' => [Inventory::TYPE_FILE, 'web1,web2,', 'web1,web2,', AnsiblePathRules::HOST_LIST],
+        ];
+    }
+
+    /**
+     * @dataProvider refusedSourcePathProvider
+     */
+    public function testRegressionParseInventoryRefusesWhatTheClaimRefuses(string $type, string $sourcePath, string $file, string $why): void
+    {
+        $projectDir = $this->tempDir . '/project';
+        foreach (['etc', '$HOME', '~inv', '~'] as $dir) {
+            mkdir($projectDir . '/' . $dir, 0750, true);
+        }
+        file_put_contents($projectDir . '/' . $file, "[web]\nhost1");
+
+        $service = $this->makeFileService($projectDir);
+        $inv = $this->makeInventory(type: $type, sourcePath: $sourcePath);
+        $inv->setStubProject($this->makeProject());
+
+        $result = $service->resolve($inv);
+
+        $this->assertSame(['groups' => [], 'hosts' => [], 'error' => $why], $result);
+        $this->assertNull($this->getRunner($service)->lastInventoryPath, 'ansible-inventory must not run');
+    }
+
+    /**
+     * A "~" that does not start the source path is part of a name: Parse
+     * Inventory reads the file of the checkout, as the claim joins it.
+     */
+    public function testASourcePathWithATildeInsideIsParsedFromTheCheckout(): void
+    {
+        $projectDir = $this->tempDir . '/project';
+        mkdir($projectDir . '/inv~', 0750, true);
+        file_put_contents($projectDir . '/inv~/hosts', "[web]\nhost1");
+
+        $service = $this->makeFileService($projectDir);
+        $inv = $this->makeInventory(type: Inventory::TYPE_FILE, sourcePath: 'inv~/hosts');
+        $inv->setStubProject($this->makeProject());
+
+        $result = $service->resolve($inv);
+
+        $this->assertNull($result['error']);
+        $this->assertSame(realpath($projectDir . '/inv~/hosts'), $this->getRunner($service)->lastInventoryPath);
     }
 
     // =========================================================================

@@ -46,6 +46,7 @@ class JobClaimSurveySecretsTest extends DbTestCase
         $this->service = $service;
         $this->user = $this->createUser('claim-secrets');
         $this->template = $this->createPasswordSurveyTemplate((int)$this->user->id);
+        $this->giveProjectADirectory((int)$this->template->project_id);
     }
 
     // -- Runners with the capability ------------------------------------------------
@@ -188,6 +189,7 @@ class JobClaimSurveySecretsTest extends DbTestCase
             (int)$this->createRunnerGroup((int)$this->user->id)->id,
             (int)$this->user->id
         );
+        $this->giveProjectADirectory((int)$template->project_id);
         $template->extra_vars = '{"env":"prod","path":"/srv/app","name":"Jürgen"}';
         $template->verbosity = 5;
         $template->save(false);

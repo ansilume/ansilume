@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { expectFlash } from '../../lib/helpers';
+import { flash } from '../../lib/approvals';
+import { LIMIT_FILE } from '../../lib/ansible-paths';
+import { expectFlash, templateId } from '../../lib/helpers';
+import { REFUSED_LIMIT_JOB, SEEDED_JOB_TEMPLATE, newestJobOf, relaunchFailed, seededJobId } from '../../lib/jobs';
 
 /**
  * commands/E2eExtraVarsEditorSeeder.php REFUSAL_TEMPLATE: in the runner group
@@ -54,5 +57,30 @@ test.describe('Job Cancel/Relaunch', () => {
     await expect(page.locator('form[action*="/cancel"] button[type="submit"]')).toHaveCount(0);
     // Re-launch button must show up now that the job is in a terminal status.
     await expect(page.locator('form[action*="/relaunch"] button[type="submit"]')).toBeVisible();
+  });
+
+  // Regression: the Re-launch of a job launched with the limit "@/etc/passwd"
+  // before the rule (2.16.0 and older) launched it again, and Ansible read
+  // the file on the runner as host patterns, printing its lines into the job
+  // log. The re-launch hands the job's limit to the job record's rules first
+  // (RelaunchService, JobLaunchInput::check()): it is refused on the job's
+  // own page with the rule's message, and no job is launched.
+  // Fixture: commands/E2eRefusedLimitJobSeeder.php.
+  test('regression: the Re-launch of a job with the limit @/etc/passwd is refused with the rule\'s message, and launches no job', async ({ page }) => {
+    const jobId = await seededJobId(page, REFUSED_LIMIT_JOB);
+    const template = await templateId(page, SEEDED_JOB_TEMPLATE);
+    const newest = await newestJobOf(page, template);
+    await page.goto(`/job/view?id=${jobId}`);
+
+    // The form asks with confirm() before it submits.
+    page.once('dialog', (dialog) => dialog.accept());
+    await Promise.all([
+      page.waitForNavigation(),
+      page.locator('form[action*="/relaunch"] button[type="submit"]').click(),
+    ]);
+
+    await expect(page, 'the job\'s own page again, not the page of a new job').toHaveURL(new RegExp(`/job/view\\?id=${jobId}$`));
+    await expect(flash(page, 'danger')).toHaveText(relaunchFailed(LIMIT_FILE));
+    expect(await newestJobOf(page, template), 'no job was launched').toBe(newest);
   });
 });

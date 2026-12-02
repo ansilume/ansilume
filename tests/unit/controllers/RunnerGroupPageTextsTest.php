@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\tests\unit\controllers;
 
 use app\controllers\RunnerGroupController;
+use app\tests\unit\QuotesTypeScriptConstants;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -20,6 +21,8 @@ use PHPUnit\Framework\TestCase;
  */
 class RunnerGroupPageTextsTest extends TestCase
 {
+    use QuotesTypeScriptConstants;
+
     /** The constants of RunnerGroupController that the E2E specs quote. */
     private const QUOTED = ['RUNNER_MANAGEMENT_ADMIN_ONLY', 'RUNNER_TOKENS_NOTE', 'NO_RUNNERS', 'NO_RUNNERS_ADD_ONE'];
 
@@ -46,24 +49,5 @@ class RunnerGroupPageTextsTest extends TestCase
     {
         $this->assertSame('No runners yet.', RunnerGroupController::NO_RUNNERS);
         $this->assertSame(RunnerGroupController::NO_RUNNERS . ' Add one above.', RunnerGroupController::NO_RUNNERS_ADD_ONE);
-    }
-
-    /**
-     * The string constants a TypeScript file exports in single quotes, by
-     * name, unescaped.
-     *
-     * @return array<string, string>
-     */
-    private function typeScriptConstants(string $file): array
-    {
-        $source = file_get_contents(dirname(__DIR__, 3) . '/' . $file);
-        $this->assertIsString($source, "{$file} cannot be read.");
-        preg_match_all("/^export const ([A-Z_]+) = '((?:[^'\\\\]|\\\\.)*)';$/m", $source, $matches, PREG_SET_ORDER);
-        $constants = [];
-        foreach ($matches as $match) {
-            $constants[$match[1]] = stripcslashes($match[2]);
-        }
-
-        return $constants;
     }
 }

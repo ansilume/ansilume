@@ -20,11 +20,31 @@ import {
   additionalCredentialId,
   credentialIdsError,
   deleteOpenTemplate,
+  fillNewTemplate,
   nearlyId,
   newTemplateMembers,
   runsWhat,
   templateDeleted,
 } from '../../lib/job-templates';
+import { LIMIT_FILE, PARENT_SEGMENT } from '../../lib/ansible-paths';
+
+/**
+ * Values of the template form that lead out of the project, each with the
+ * field it is typed into, its label and the error under that field
+ * (components/AnsiblePathRules.php, lib/ansible-paths.ts):
+ *
+ * - the playbook "../other/site.yml", which the claim joined onto the job's
+ *   directory, so its jobs ran the playbook of another project's checkout
+ *   with this template's inventory and credentials, and lint linted it;
+ * - the limit "@/etc/passwd", which Ansible read as a file of host patterns
+ *   on the runner, printing every line of it into the job log.
+ *
+ * Regression: 2.16.0 and older saved both.
+ */
+const OUT_OF_PROJECT = [
+  { attribute: 'playbook', label: 'Playbook', value: '../other/site.yml', message: PARENT_SEGMENT, slug: 'parent-playbook' },
+  { attribute: 'limit', label: 'Limit', value: '@/etc/passwd', message: LIMIT_FILE, slug: 'file-limit' },
+] as const;
 
 /**
  * Integer fields of the template form and their labels, each sent as the
@@ -321,4 +341,27 @@ test.describe('Job Templates CRUD', () => {
       await deleteOpenTemplate(page);
     }
   });
+
+  // Regression: the template form saved a playbook and a limit that lead out
+  // of the project (OUT_OF_PROJECT). Now the form is shown again with the
+  // rule's message under the field, the value kept for the user to fix, and
+  // nothing is saved (AnsiblePathValidator on JobTemplate).
+  for (const field of OUT_OF_PROJECT) {
+    test(`regression: the form with the ${field.attribute} ${field.value} shows the refusal under ${field.label}, and creates nothing`, async ({ page }) => {
+      const name = `e2e-${field.slug}-template`;
+      await fillNewTemplate(page, name, { [field.attribute]: field.value });
+
+      await Promise.all([
+        page.waitForNavigation(),
+        page.getByRole('button', { name: 'Create Template' }).click(),
+      ]);
+
+      await expect(page, 'the form again, not the new template\'s page').toHaveURL(/\/job-template\/create$/);
+      await expect(fieldError(page, 'jobtemplate', field.attribute)).toHaveText(field.message);
+      await expect(page.locator('#jt-form .has-error'), `${field.label} is the only field refused`).toHaveCount(1);
+      await expect(page.locator(`#jobtemplate-${field.attribute}`), 'the value kept, to be fixed').toHaveValue(field.value);
+      await page.goto('/job-template/index?sort=-id');
+      await expect(page.locator('#template-table tbody')).not.toContainText(name);
+    });
+  }
 });

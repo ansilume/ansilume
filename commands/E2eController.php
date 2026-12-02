@@ -220,6 +220,7 @@ class E2eController extends Controller
         $this->seedJobWithArtifacts($userId, $templateId);
         (new E2eUnreadableArtifactSeeder($logger))->seed($userId, $templateId);
         (new E2eLogStreamSeeder($logger))->seed($userId, $templateId);
+        (new E2eRefusedLimitJobSeeder($logger))->seed($userId, $templateId);
         (new E2eRecoveredFailureSeeder($logger))->seed($userId, $inventoryId, $runnerGroupId);
         (new E2eWorkflowPausedSeeder($logger))->seed($userId, $templateId);
         (new E2eSurveyTemplateSeeder($logger))->seed($userId, $projectId, $inventoryId, $credentialId, $runnerGroupId);

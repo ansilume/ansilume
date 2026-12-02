@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\tests\integration\services;
 
+use app\components\AnsiblePathRules;
 use app\models\Inventory;
 use app\models\Project;
 use app\services\AnsibleInventoryRunner;
@@ -51,30 +52,33 @@ class InventoryServiceTest extends DbTestCase
      * example through a symlink committed to the repository, and
      * ansible-inventory listed the hosts of another project's checkout.
      *
-     * @return array<string, array{0: string}>
+     * A stored ".." path is refused by its name before it is resolved
+     * (AnsiblePathRules::sourcePathRefusal()), as the claim refuses it.
+     *
+     * @return array<string, array{0: string, 1: string}>
      */
     public static function siblingCheckoutSourceProvider(): array
     {
         return [
-            'a symlinked directory into /x/12' => ['shared/hosts.yml'],
-            'a symlinked file into /x/12' => ['linked-hosts.yml'],
-            'a symlinked file into /x/1-old' => ['old-hosts.yml'],
+            'a symlinked directory into /x/12' => ['shared/hosts.yml', InventoryService::ERROR_INVALID_SOURCE_PATH],
+            'a symlinked file into /x/12' => ['linked-hosts.yml', InventoryService::ERROR_INVALID_SOURCE_PATH],
+            'a symlinked file into /x/1-old' => ['old-hosts.yml', InventoryService::ERROR_INVALID_SOURCE_PATH],
             // The model rejects '..' today; rows saved before that rule keep it.
-            'a stored dot-dot path into /x/12' => ['../12/inventories/hosts.yml'],
+            'a stored dot-dot path into /x/12' => ['../12/inventories/hosts.yml', AnsiblePathRules::PARENT_SEGMENT],
         ];
     }
 
     /**
      * @dataProvider siblingCheckoutSourceProvider
      */
-    public function testASourceInASiblingCheckoutSharingThePrefixIsRejected(string $sourcePath): void
+    public function testASourceInASiblingCheckoutSharingThePrefixIsRejected(string $sourcePath, string $error): void
     {
         $this->assertFileExists($this->base . '/1/' . $sourcePath, 'the source must exist, or the test proves nothing');
         $runner = $this->recordingRunner();
 
         $result = $this->service($runner)->resolve($this->fileInventory($this->base . '/1', $sourcePath));
 
-        $this->assertSame('Invalid inventory path.', $result['error']);
+        $this->assertSame($error, $result['error']);
         $this->assertSame([], $result['hosts']);
         $this->assertSame([], $runner->calls, 'ansible-inventory must never read a file outside the checkout');
     }
@@ -85,7 +89,7 @@ class InventoryServiceTest extends DbTestCase
 
         $result = $this->service($runner)->resolve($this->fileInventory($this->base . '/1', 'inventories/missing.yml'));
 
-        $this->assertSame('Invalid inventory path.', $result['error']);
+        $this->assertSame(InventoryService::ERROR_INVALID_SOURCE_PATH, $result['error']);
         $this->assertSame([], $runner->calls);
     }
 
@@ -135,7 +139,7 @@ class InventoryServiceTest extends DbTestCase
         $sibling = $service->resolve($this->fileInventory($this->base . '/checkout-link', 'linked-hosts.yml'));
 
         $this->assertNull($own['error']);
-        $this->assertSame('Invalid inventory path.', $sibling['error']);
+        $this->assertSame(InventoryService::ERROR_INVALID_SOURCE_PATH, $sibling['error']);
         $this->assertSame(
             [['path' => (string)realpath($this->base . '/1/hosts.yml'), 'cwd' => $this->base . '/checkout-link']],
             $runner->calls

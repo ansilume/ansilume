@@ -35,6 +35,7 @@ class JobsControllerClaimTest extends WebControllerTestCase
             (int)$group->id,
             $this->userId
         );
+        $this->giveProjectADirectory((int)$this->template->project_id);
         $runner = $this->createRunner((int)$group->id, $this->userId);
         $token = Runner::generateToken();
         $runner->token_hash = $token['hash'];

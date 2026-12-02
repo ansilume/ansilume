@@ -127,6 +127,24 @@ export async function newTemplateMembers(page: Page, name: string): Promise<stri
 }
 
 /**
+ * Opens the form of a new job template and fills it in as a user does, like
+ * e2e-template: the name `name`, e2e-project, e2e-inventory, the first runner
+ * group, and the playbook and limit of `fields`, by attribute (site.yml and
+ * none unless given). The caller submits it.
+ */
+export async function fillNewTemplate(page: Page, name: string, fields: Partial<Record<'playbook' | 'limit', string>> = {}): Promise<void> {
+  await page.goto('/job-template/create');
+  await page.locator('#jobtemplate-name').fill(name);
+  await page.locator('#jobtemplate-project_id').selectOption(await optionValue(page, '#jobtemplate-project_id', 'e2e-project'));
+  await page.locator('#jobtemplate-playbook').fill(fields.playbook ?? 'site.yml');
+  await page.locator('#jobtemplate-inventory_id').selectOption(await optionValue(page, '#jobtemplate-inventory_id', 'e2e-inventory'));
+  const runnerGroup = await page.locator('#jobtemplate-runner_group_id option:not([value=""])').first().getAttribute('value');
+  expect(runnerGroup, 'a runner group').toMatch(/^\d+$/);
+  await page.locator('#jobtemplate-runner_group_id').selectOption(runnerGroup ?? '');
+  await page.locator('#jobtemplate-limit').fill(fields.limit ?? '');
+}
+
+/**
  * controllers/JobTemplateController.php findModel(): the 404 of a job
  * template that does not exist. An id that is no ID, such as '5abc', is
  * template #0 (SubmittedId).

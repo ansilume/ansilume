@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\tests\integration\controllers;
 
+use app\components\AnsiblePathRules;
 use app\components\SurveySecrets;
 use app\controllers\JobController;
 use app\models\ApprovalRequest;
@@ -382,6 +383,51 @@ class JobControllerRelaunchTest extends WebControllerTestCase
             'Re-launch failed: Survey field "db[pw" has a name that cannot be used for a password answer; rename it in the survey before launching.',
             $this->flash('danger')
         );
+        $this->assertSame(['view', 'id' => (int)$original->id], $ctrl->capturedRedirect);
+        $this->assertNoRelaunchOf($original);
+    }
+
+    /**
+     * Regression: the re-launch of a job launched with the limit
+     * "@/etc/passwd" before the rule launched it again: Ansible read the file
+     * on the runner as host patterns and printed its lines into the job log.
+     * It is refused before anything is written, with the rule's message.
+     */
+    public function testRegressionTheRelaunchOfAJobWithALimitThatNamesAFileIsRefused(): void
+    {
+        $original = $this->createJob((int)$this->plainTemplate()->id, (int)$this->user->id, Job::STATUS_FAILED);
+        $original->limit = '@/etc/passwd';
+        $original->save(false);
+        $audits = (int)AuditLog::find()->where(['action' => AuditLog::ACTION_JOB_LAUNCHED])->count();
+
+        $ctrl = $this->makeController();
+        $ctrl->actionRelaunch((int)$original->id);
+
+        $this->assertSame(sprintf(JobController::RELAUNCH_FAILED, AnsiblePathRules::LIMIT_FILE), $this->flash('danger'));
+        $this->assertSame(['view', 'id' => (int)$original->id], $ctrl->capturedRedirect);
+        $this->assertNoRelaunchOf($original);
+        $this->assertSame($audits, (int)AuditLog::find()->where(['action' => AuditLog::ACTION_JOB_LAUNCHED])->count());
+    }
+
+    /**
+     * Regression (review of the "@" limit fix): the re-launch opened the
+     * job's sealed password answers before it checked the limit, so a
+     * re-launch refused for its limit had decrypted them. The limit is
+     * checked first now. The answers here were sealed with another
+     * APP_SECRET_KEY, so opening them would have been refused with
+     * ANSWERS_UNDECRYPTABLE: the limit's message shows they were not opened.
+     */
+    public function testRegressionTheRelaunchRefusesTheLimitBeforeItOpensThePasswordAnswers(): void
+    {
+        $original = $this->finishedJobWithAnswers($this->createPasswordSurveyTemplate((int)$this->user->id));
+        $original->limit = '@/etc/passwd';
+        $original->save(false);
+        $_ENV['APP_SECRET_KEY'] = 'another-key-after-a-rotation-0123456789';
+
+        $ctrl = $this->makeController();
+        $ctrl->actionRelaunch((int)$original->id);
+
+        $this->assertSame(sprintf(JobController::RELAUNCH_FAILED, AnsiblePathRules::LIMIT_FILE), $this->flash('danger'));
         $this->assertSame(['view', 'id' => (int)$original->id], $ctrl->capturedRedirect);
         $this->assertNoRelaunchOf($original);
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\tests\integration\controllers;
 
+use app\components\AnsiblePathRules;
 use app\components\TriggerTokenResolver;
 use app\controllers\api\v1\JobsController;
 use app\controllers\JobTemplateController;
@@ -26,7 +27,12 @@ use yii\web\Response;
  * field under "fields"; the web launch form shows them in its danger flash;
  * a job trigger answers 422 with them. Nothing is written, and nothing is
  * logged as a failed launch. A re-launch takes the limit and verbosity of a
- * job record, which took them already.
+ * job record, which took them already unless a rule came later
+ * (JobControllerRelaunchTest).
+ *
+ * Regression: a limit that names a file ("@/etc/passwd") was launched on
+ * every path, and Ansible read the file on the runner as host patterns and
+ * printed its lines into the job log (AnsiblePathRules::LIMIT_FILE).
  *
  * Regression: such input failed inside the launch, as the job record
  * refused it: POST /api/v1/jobs and the trigger answered 500
@@ -626,6 +632,59 @@ class LaunchInputTest extends WebControllerTestCase
         $this->assertSame(422, $result->statusCode);
         $this->assertSame(['error' => 'Verbosity must be an integer.'], $result->data);
         $this->assertNoJob();
+    }
+
+    // -- A limit that names a file (AnsiblePathRules) -----------------------------
+
+    /**
+     * Regression: POST /api/v1/jobs launched a job with the limit
+     * "@/etc/passwd": Ansible read the file on the runner as host patterns
+     * and printed each of its lines into the job log, as a pattern that
+     * matched no host.
+     */
+    public function testRegressionTheApiLaunchedALimitThatNamesAFile(): void
+    {
+        [$result, $logged] = $this->apiLaunch(['limit' => '@/etc/passwd']);
+
+        $this->assertSame(422, \Yii::$app->response->statusCode);
+        $this->assertSame(
+            ['error' => ['message' => AnsiblePathRules::LIMIT_FILE, 'fields' => ['limit' => AnsiblePathRules::LIMIT_FILE]]],
+            $result
+        );
+        $this->assertSame([], $logged, 'no failed launch');
+        $this->assertNoJob();
+        $this->assertNothingAudited();
+    }
+
+    /**
+     * Regression: the web launch form launched it too, also after another
+     * pattern.
+     */
+    public function testRegressionTheWebLaunchLaunchedALimitThatNamesAFile(): void
+    {
+        $result = $this->webLaunch(['limit' => 'web,@/etc/passwd', 'verbosity' => '0']);
+
+        $this->assertSame('rendered:launch', $result, 'the form again');
+        $this->assertSame(
+            ['danger' => sprintf(JobTemplateController::FLASH_LAUNCH_FAILED, AnsiblePathRules::LIMIT_FILE)],
+            \Yii::$app->session->getAllFlashes()
+        );
+        $this->assertNoJob();
+        $this->assertNothingAudited();
+    }
+
+    /**
+     * Regression: a job trigger launched it too.
+     */
+    public function testRegressionTheJobTriggerLaunchedALimitThatNamesAFile(): void
+    {
+        [$result, $logged] = $this->trigger('{"limit": "@/etc/passwd"}', TriggerTokenResolver::TRANSPORT_HEADER, Logger::LEVEL_WARNING | Logger::LEVEL_ERROR);
+
+        $this->assertSame(422, $result->statusCode);
+        $this->assertSame(['error' => AnsiblePathRules::LIMIT_FILE], $result->data);
+        $this->assertSame(["Trigger for template #{$this->template->id} rejected: " . AnsiblePathRules::LIMIT_FILE], $logged);
+        $this->assertNoJob();
+        $this->assertNothingAudited();
     }
 
     // -- Helpers ----------------------------------------------------------------

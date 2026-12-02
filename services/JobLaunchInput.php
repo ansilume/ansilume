@@ -25,8 +25,16 @@ use app\models\Job;
  * The other launch fields are checked elsewhere or cannot be refused: the
  * launch normalises check_mode, and refuses extra vars that JSON cannot
  * hold (JobLaunchRejectedException). Schedules and workflow job steps pass
- * extra vars only, and a re-launch passes the limit and verbosity of a job
- * record, which took them already.
+ * extra vars only. A re-launch passes the limit and verbosity of a job
+ * record, which took them already unless a rule came later, such as the
+ * limit's "@" (AnsiblePathRules::LIMIT_FILE): RelaunchService checks them
+ * here too, and its flash shows the message.
+ *
+ * A limit that names a file ("@", AnsiblePathRules::limitRefusal()) is
+ * refused by the job record's rule for a new record, so on every launch
+ * path. Regression: POST /api/v1/jobs, the web launch form and a job
+ * trigger launched the limit "@/etc/passwd", whose file Ansible read on the
+ * runner and printed into the job log.
  *
  * Regression: POST /api/v1/jobs with a verbosity outside 0-5 answered 500
  * "Launch failed.": the job record refused it inside the launch, and its

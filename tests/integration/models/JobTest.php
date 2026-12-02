@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\tests\integration\models;
 
+use app\components\AnsiblePathRules;
 use app\models\Job;
 use app\models\JobArtifact;
 use app\models\JobHostSummary;
@@ -358,5 +359,73 @@ class JobTest extends DbTestCase
         $this->assertNotNull($reloaded);
         $this->assertIsArray($reloaded->artifacts);
         $this->assertCount(0, $reloaded->artifacts);
+    }
+
+    // -- The limit (AnsiblePathRules) ------------------------------------------
+
+    /**
+     * Regression: a launch took a limit "@/var/www/.env", and Ansible read
+     * the file as host patterns and printed its lines into the job log. A
+     * new job record refuses it, so every launch path does (JobLaunchInput).
+     */
+    public function testRegressionANewJobRefusesALimitThatNamesAFile(): void
+    {
+        $user = $this->createUser();
+        $job = new Job();
+        $job->launched_by = $user->id;
+        $job->status = Job::STATUS_PENDING;
+        $job->limit = '@/etc/passwd';
+
+        $this->assertFalse($job->validate());
+        $this->assertSame(['limit' => [AnsiblePathRules::LIMIT_FILE]], $job->getErrors());
+    }
+
+    /**
+     * A job record stored with such a limit before the rule still saves
+     * every status change with validation: the rule runs for a new record
+     * and a changed limit only, so the claim can fail the job, and a cancel
+     * or a reclaim can save it.
+     */
+    public function testAJobStoredWithSuchALimitStillSavesAStatusChange(): void
+    {
+        $stored = $this->storedJobWithLimit('@/etc/passwd');
+        $job = Job::findOne($stored->id);
+        $this->assertNotNull($job);
+
+        $job->status = Job::STATUS_FAILED;
+        $job->finished_at = time();
+
+        $this->assertTrue($job->save(), (string)json_encode($job->getErrors()));
+        $job->refresh();
+        $this->assertSame(Job::STATUS_FAILED, $job->status);
+        $this->assertSame('@/etc/passwd', $job->limit);
+    }
+
+    public function testAStoredJobRefusesALimitChangedToOneThatNamesAFile(): void
+    {
+        $stored = $this->storedJobWithLimit('web');
+        $job = Job::findOne($stored->id);
+        $this->assertNotNull($job);
+
+        $job->limit = 'web,@/x';
+
+        $this->assertFalse($job->save());
+        $this->assertSame([AnsiblePathRules::LIMIT_FILE], $job->getErrors('limit'));
+        $job->refresh();
+        $this->assertSame('web', $job->limit);
+    }
+
+    private function storedJobWithLimit(string $limit): Job
+    {
+        $user = $this->createUser();
+        $project = $this->createProject($user->id);
+        $inventory = $this->createInventory($user->id);
+        $group = $this->createRunnerGroup($user->id);
+        $tpl = $this->createJobTemplate((int)$project->id, (int)$inventory->id, (int)$group->id, $user->id);
+        $job = $this->createJob((int)$tpl->id, $user->id);
+        $job->limit = $limit;
+        $job->save(false);
+
+        return $job;
     }
 }

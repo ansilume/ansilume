@@ -1,6 +1,6 @@
 import { Locator, Page, expect } from '@playwright/test';
 import { regexLiteral } from './runs';
-import { IndexRow, indexRows, rowsWhere } from './scoping';
+import { IndexRow, indexRows, optionValue, rowsWhere } from './scoping';
 
 /**
  * Fixtures of the specs for approval rules on inventories, restored in place
@@ -251,6 +251,20 @@ export function inventoryUpdated(name: string): string {
 /** InventoryController::FLASH_DELETED */
 export function inventoryDeleted(name: string): string {
   return `Inventory "${name}" deleted.`;
+}
+
+/**
+ * Opens the form of a new inventory and fills it in as a user does: the name
+ * `name`, the type `type` (file or dynamic), e2e-project and the source path
+ * `sourcePath`. The caller submits it.
+ */
+export async function fillNewProjectInventory(page: Page, name: string, type: 'file' | 'dynamic', sourcePath: string): Promise<void> {
+  await page.goto('/inventory/create');
+  await page.locator('#inventory-name').fill(name);
+  // Its change event shows the project and the source path (views/inventory/form.php).
+  await page.locator('#inventory-type').selectOption(type);
+  await page.locator('#inventory-project_id').selectOption(await optionValue(page, '#inventory-project_id', 'e2e-project'));
+  await page.locator('#inventory-source_path').fill(sourcePath);
 }
 
 /** Columns of /inventory/index (views/inventory/index.php): #, Name, Type, Project, Created by, and the actions. */

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace app\tests\unit\services;
 
+use app\components\AnsiblePathRules;
 use app\components\ProcessStarter;
+use app\components\SurveyDefinition;
 use app\models\JobTemplate;
 use app\models\Project;
 use app\services\LintService;
@@ -32,6 +34,8 @@ class LintServiceTest extends TestCase
             public array $storedProjects = [];
             /** @var list<int> the times up to which runs that stored nothing ended the requests */
             public array $cleared = [];
+            /** @var list<string|null> the playbook of each start of ansible-lint */
+            public array $executed = [];
 
             public function __construct(
                 private readonly bool $available,
@@ -47,6 +51,8 @@ class LintServiceTest extends TestCase
 
             protected function execute(?string $playbook, string $cwd): array
             {
+                $this->executed[] = $playbook;
+
                 return [$this->execOutput, $this->execExit];
             }
 
@@ -224,6 +230,297 @@ class LintServiceTest extends TestCase
             unlink($dir . '/site.yml');
             rmdir($dir);
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // runForTemplate — a playbook that leads out of the project
+    // -------------------------------------------------------------------------
+
+    /**
+     * Regression: lint handed the stored playbook to ansible-lint as it was,
+     * in the queue-worker with the checkout as its working directory, so a
+     * ".." playbook linted a file of another checkout or of the server. It is
+     * refused as the claim refuses it (AnsiblePathRules::playbookRefusal()),
+     * before lint looks for the file, and ansible-lint never starts. Every
+     * file but missing.yml exists, so the old code linted it.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function refusedPlaybookProvider(): array
+    {
+        return [
+            'into another checkout' => ['../other/site.yml', AnsiblePathRules::PARENT_SEGMENT],
+            'out of a subdirectory' => ['playbooks/../../other/site.yml', AnsiblePathRules::PARENT_SEGMENT],
+            'back into the checkout' => ['playbooks/../site.yml', AnsiblePathRules::PARENT_SEGMENT],
+            'with a leading slash' => ['/../other/site.yml', AnsiblePathRules::PARENT_SEGMENT],
+            'to a file that is not there' => ['../other/missing.yml', AnsiblePathRules::PARENT_SEGMENT],
+            'with a line break' => ["site.yml\n", AnsiblePathRules::CONTROL_CHARACTER],
+        ];
+    }
+
+    /**
+     * @dataProvider refusedPlaybookProvider
+     */
+    public function testRegressionAPlaybookThatTheClaimRefusesIsNotLinted(string $playbook, string $why): void
+    {
+        $base = $this->checkoutWithNeighbours();
+        try {
+            $svc = $this->lintIn($base . '/checkout', $playbook);
+
+            $this->assertSame(
+                [['exitCode' => null, 'output' => sprintf(LintService::PLAYBOOK_REFUSED, SurveyDefinition::quote($playbook), $why), 'servedUpTo' => 1700000000]],
+                $svc->stored
+            );
+            $this->assertSame([], $svc->executed, 'ansible-lint must not start');
+        } finally {
+            $this->removeDir($base);
+        }
+    }
+
+    /**
+     * Regression: lint checked only that the playbook existed, so a playbook
+     * that is a symlink out of the checkout, or lies in a symlinked
+     * directory, linted the file it leads to. The claim joins the playbook
+     * onto the job's directory and Ansible follows such a link on the runner
+     * (a documented limit); lint does not follow it.
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function playbookOutsideProvider(): array
+    {
+        return [
+            'a symlinked file' => ['linked.yml'],
+            'a file in a symlinked directory' => ['shared/site.yml'],
+            'a symlinked file with a leading slash' => ['/linked.yml'],
+            'a symlink into a checkout that shares the prefix' => ['sibling.yml'],
+        ];
+    }
+
+    /**
+     * @dataProvider playbookOutsideProvider
+     */
+    public function testRegressionAPlaybookThatLeadsOutThroughASymlinkIsNotLinted(string $playbook): void
+    {
+        $base = $this->checkoutWithNeighbours();
+        try {
+            $this->assertFileExists($base . '/checkout/' . ltrim($playbook, '/'), 'the playbook must exist, or the test proves nothing');
+
+            $svc = $this->lintIn($base . '/checkout', $playbook);
+
+            $this->assertSame(
+                [['exitCode' => null, 'output' => sprintf(LintService::PLAYBOOK_OUTSIDE, SurveyDefinition::quote($playbook)), 'servedUpTo' => 1700000000]],
+                $svc->stored
+            );
+            $this->assertSame([], $svc->executed, 'ansible-lint must not start');
+        } finally {
+            $this->removeDir($base);
+        }
+    }
+
+    /**
+     * Found while fixing the ".." playbook: ansible-lint resolves the path
+     * of a playbook relative to its working directory and then expands a
+     * leading "~" (Lintable: name.resolve(), relative_to(cwd),
+     * expanduser()), so a checkout file "~root/site.yml" was linted as
+     * /root/site.yml of the queue-worker, whatever lint had checked. The
+     * path that counts is the one in the checkout after every symlink.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function playbookInAHomeDirectoryProvider(): array
+    {
+        return [
+            'a directory named like a home' => ['~root/site.yml', '~root/site.yml'],
+            'the same after "./"' => ['./~root/site.yml', '~root/site.yml'],
+            'the same with a leading slash' => ['/~root/site.yml', '~root/site.yml'],
+            'a symlink to it' => ['home-link.yml', '~root/site.yml'],
+            'a file named like a home' => ['~site.yml', '~site.yml'],
+        ];
+    }
+
+    /**
+     * @dataProvider playbookInAHomeDirectoryProvider
+     */
+    public function testRegressionAPlaybookThatAnsibleLintReadsFromAHomeDirectoryIsNotLinted(string $playbook, string $inCheckout): void
+    {
+        $base = $this->checkoutWithNeighbours();
+        try {
+            $svc = $this->lintIn($base . '/checkout', $playbook);
+
+            $this->assertSame(
+                [['exitCode' => null, 'output' => sprintf(LintService::PLAYBOOK_HOME, SurveyDefinition::quote($playbook), SurveyDefinition::quote($inCheckout)), 'servedUpTo' => 1700000000]],
+                $svc->stored
+            );
+            $this->assertSame([], $svc->executed, 'ansible-lint must not start');
+        } finally {
+            $this->removeDir($base);
+        }
+    }
+
+    /**
+     * What stays inside the checkout is linted, by the path it was stored
+     * with, without a leading "/": a symlink that stays inside, a "~" that
+     * does not start the path, and a "~" directory that is a symlink into
+     * the checkout.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function playbookInsideProvider(): array
+    {
+        return [
+            'a file' => ['site.yml', 'site.yml'],
+            'a nested file' => ['playbooks/site.yml', 'playbooks/site.yml'],
+            'a symlink that stays inside' => ['inner-link.yml', 'inner-link.yml'],
+            'a "~" inside the path' => ['inner/~site.yml', 'inner/~site.yml'],
+            'a "~" directory that is a symlink into the checkout' => ['~inner/site.yml', '~inner/site.yml'],
+            'a name like an option' => ['-r', '-r'],
+        ];
+    }
+
+    /**
+     * @dataProvider playbookInsideProvider
+     */
+    public function testAPlaybookInsideTheCheckoutIsLinted(string $playbook, string $linted): void
+    {
+        $base = $this->checkoutWithNeighbours();
+        try {
+            $svc = $this->lintIn($base . '/checkout', $playbook);
+
+            $this->assertSame([$linted], $svc->executed);
+            $this->assertSame([['exitCode' => 0, 'output' => 'ok', 'servedUpTo' => 1700000000]], $svc->stored);
+        } finally {
+            $this->removeDir($base);
+        }
+    }
+
+    /**
+     * Regression: ansible-lint got a playbook with a leading "/" as it was
+     * stored and read it from the root of the queue-worker's filesystem,
+     * while lint had checked the file in the checkout, and the claim runs
+     * the one in the checkout. It lints the file of the checkout.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function leadingSlashProvider(): array
+    {
+        return [
+            'one slash' => ['/site.yml', 'site.yml'],
+            'two slashes, nested' => ['//playbooks/site.yml', 'playbooks/site.yml'],
+        ];
+    }
+
+    /**
+     * @dataProvider leadingSlashProvider
+     */
+    public function testRegressionAPlaybookWithALeadingSlashIsLintedFromTheCheckout(string $playbook, string $linted): void
+    {
+        $base = $this->checkoutWithNeighbours();
+        try {
+            $svc = $this->lintIn($base . '/checkout', $playbook);
+
+            $this->assertSame([$linted], $svc->executed);
+        } finally {
+            $this->removeDir($base);
+        }
+    }
+
+    /**
+     * Regression: lint asked file_exists(), so a directory named like the
+     * playbook was handed to ansible-lint, which linted every file in it as
+     * the template's playbook. A symlink that leads nowhere is missing too.
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function playbookThatIsNoFileProvider(): array
+    {
+        return [
+            'a directory' => ['playbooks'],
+            'a directory with a leading slash' => ['/playbooks'],
+            'a symlink that leads nowhere' => ['dangling.yml'],
+        ];
+    }
+
+    /**
+     * @dataProvider playbookThatIsNoFileProvider
+     */
+    public function testRegressionAPlaybookThatIsNoFileIsNotFound(string $playbook): void
+    {
+        $base = $this->checkoutWithNeighbours();
+        try {
+            $svc = $this->lintIn($base . '/checkout', $playbook);
+
+            $this->assertSame(
+                [['exitCode' => null, 'output' => sprintf(LintService::PLAYBOOK_NOT_FOUND, $playbook), 'servedUpTo' => 1700000000]],
+                $svc->stored
+            );
+            $this->assertSame([], $svc->executed, 'ansible-lint must not start');
+        } finally {
+            $this->removeDir($base);
+        }
+    }
+
+    /**
+     * The order of the checks: no project, then no directory, before a
+     * refused playbook; a refused playbook before a missing one (in the
+     * provider above), and a missing one before a symlink.
+     */
+    public function testTheProjectAndItsDirectoryAreCheckedBeforeThePlaybook(): void
+    {
+        $missing = sys_get_temp_dir() . '/ansilume_lint_no_dir_' . uniqid('', true);
+        $svc = $this->makeService();
+
+        $svc->runForTemplate($this->makeTemplate(['playbook' => '../other/site.yml'], null), 1700000000);
+        $svc->runForTemplate($this->makeTemplate(['playbook' => '../other/site.yml'], $this->makeProject(Project::SCM_TYPE_MANUAL, $missing)), 1700000000);
+
+        $this->assertSame(LintService::NO_PROJECT, $svc->stored[0]['output']);
+        $this->assertSame(sprintf(LintService::PATH_NOT_FOUND, $missing), $svc->stored[1]['output']);
+        $this->assertSame([], $svc->executed);
+    }
+
+    /**
+     * A service that lints $playbook of a template whose manual project is
+     * $checkout, with the requests up to 1700000000.
+     */
+    private function lintIn(string $checkout, string $playbook): LintService
+    {
+        $svc = $this->makeService();
+        $svc->runForTemplate($this->makeTemplate(['playbook' => $playbook], $this->makeProject(Project::SCM_TYPE_MANUAL, $checkout)), 1700000000);
+
+        return $svc;
+    }
+
+    /**
+     * A checkout (<base>/checkout) with playbooks inside it, links that stay
+     * inside or lead out, and its neighbours: <base>/other and
+     * <base>/checkout2, whose name shares the checkout's prefix. Returns
+     * <base>.
+     */
+    private function checkoutWithNeighbours(): string
+    {
+        $base = sys_get_temp_dir() . '/ansilume_lint_paths_' . uniqid('', true);
+        $play = "---\n- name: Test\n  hosts: all\n  tasks: []\n";
+        foreach (['other', 'checkout2', 'checkout/playbooks', 'checkout/inner', 'checkout/~root'] as $dir) {
+            mkdir($base . '/' . $dir, 0o755, true);
+        }
+        $files = ['other/site.yml', 'checkout2/site.yml', 'checkout/site.yml', "checkout/site.yml\n", 'checkout/playbooks/site.yml',
+            'checkout/inner/site.yml', 'checkout/inner/~site.yml', 'checkout/~root/site.yml', 'checkout/~site.yml', 'checkout/-r'];
+        foreach ($files as $file) {
+            file_put_contents($base . '/' . $file, $play);
+        }
+        $links = [
+            'checkout/linked.yml' => $base . '/other/site.yml',
+            'checkout/shared' => $base . '/other',
+            'checkout/sibling.yml' => $base . '/checkout2/site.yml',
+            'checkout/dangling.yml' => $base . '/other/missing.yml',
+            'checkout/inner-link.yml' => 'inner/site.yml',
+            'checkout/home-link.yml' => '~root/site.yml',
+            'checkout/~inner' => 'inner',
+        ];
+        foreach ($links as $link => $target) {
+            symlink($target, $base . '/' . $link);
+        }
+
+        return $base;
     }
 
     /**
@@ -904,7 +1201,8 @@ class LintServiceTest extends TestCase
                 continue;
             }
             $path = $dir . '/' . $item;
-            is_dir($path) ? $this->removeDir($path) : unlink($path);
+            // A symlink is removed, never followed: it can lead out of $dir.
+            is_dir($path) && !is_link($path) ? $this->removeDir($path) : unlink($path);
         }
         rmdir($dir);
     }

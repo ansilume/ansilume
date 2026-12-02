@@ -203,6 +203,7 @@ class JobClaimCredentialsTest extends DbTestCase
         $group = $this->createRunnerGroup((int)$user->id);
         $runner = $this->createRunner((int)$group->id, (int)$user->id);
         $project = $this->createProject((int)$user->id);
+        $this->giveProjectADirectory((int)$project->id);
         $template = $this->createJobTemplate((int)$project->id, (int)$this->createInventory((int)$user->id)->id, (int)$group->id, (int)$user->id);
 
         return [$group, $runner, $template, $user];
@@ -211,9 +212,11 @@ class JobClaimCredentialsTest extends DbTestCase
     private function template(User $user): JobTemplate
     {
         $userId = (int)$user->id;
+        $project = $this->createProject($userId);
+        $this->giveProjectADirectory((int)$project->id);
 
         return $this->createJobTemplate(
-            (int)$this->createProject($userId)->id,
+            (int)$project->id,
             (int)$this->createInventory($userId)->id,
             (int)$this->createRunnerGroup($userId)->id,
             $userId

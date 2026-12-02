@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\models;
 
+use app\components\AnsiblePathValidator;
 use app\models\traits\SealedSecretExtraVarsTrait;
 use yii\db\ActiveRecord;
 
@@ -85,6 +86,15 @@ class Job extends ActiveRecord
             [['runner_payload', 'execution_command'], 'string', 'max' => 1048576],
             [['extra_vars'], 'validateJson'],
             [['limit'], 'string', 'max' => 255],
+            // A launch's limit (JobLaunchInput builds a new record): a job
+            // stored with such a limit before the rule still saves every
+            // status change, and the claim refuses its limit.
+            [
+                ['limit'],
+                AnsiblePathValidator::class,
+                'kind' => AnsiblePathValidator::KIND_LIMIT,
+                'when' => fn (self $m): bool => $m->isNewRecord || $m->isAttributeChanged('limit', false),
+            ],
             [['verbosity'], 'integer', 'min' => 0, 'max' => 5],
             [['check_mode'], 'boolean'],
         ];

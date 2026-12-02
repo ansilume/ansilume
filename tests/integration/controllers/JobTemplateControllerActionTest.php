@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\tests\integration\controllers;
 
+use app\components\AnsiblePathRules;
 use app\components\JobTemplateWarnings;
 use app\controllers\JobTemplateController;
 use app\models\AuditLog;
@@ -1010,6 +1011,43 @@ class JobTemplateControllerActionTest extends WebControllerTestCase
             'Clone failed: ' . $this->inventoryMessage($inventory) . ' Fix the source template first.',
             \Yii::$app->session->getFlash('danger')
         );
+        $this->assertSame($templatesBefore, JobTemplate::find()->count(), 'no clone is created');
+    }
+
+    /**
+     * The clone validates every field (JobTemplateCredentialService::
+     * copyWithCredentials()): a template stored with a playbook or a limit
+     * that leads out of the project before the rules (AnsiblePathRules) is
+     * not copied, and the flash names the rule.
+     *
+     * @return array<string, array{0: string, 1: string, 2: string}>
+     */
+    public static function storedAnsiblePathProvider(): array
+    {
+        return [
+            'a playbook of another project' => ['playbook', '../other/site.yml', AnsiblePathRules::PARENT_SEGMENT],
+            'a limit that names a file' => ['limit', '@/etc/passwd', AnsiblePathRules::LIMIT_FILE],
+        ];
+    }
+
+    /**
+     * @dataProvider storedAnsiblePathProvider
+     */
+    public function testCloningATemplateWithAStoredPathThatLeadsOutOfTheProjectFails(string $field, string $value, string $why): void
+    {
+        $user = $this->createUser();
+        $this->loginAs($user);
+        $source = $this->makeTemplate((int)$user->id);
+        $source->$field = $value;
+        $source->save(false);
+        $templatesBefore = JobTemplate::find()->count();
+        \Yii::$app->session->removeAllFlashes();
+
+        $ctrl = $this->makeController();
+        $ctrl->actionClone((int)$source->id);
+
+        $this->assertSame(['view', 'id' => (int)$source->id], $ctrl->capturedRedirect);
+        $this->assertSame('Clone failed: ' . $why . ' Fix the source template first.', \Yii::$app->session->getFlash('danger'));
         $this->assertSame($templatesBefore, JobTemplate::find()->count(), 'no clone is created');
     }
 

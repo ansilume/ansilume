@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\services;
 
+use app\components\AnsiblePathRules;
 use app\components\DbErrorSummary;
 use app\components\ProjectCheckout;
 use app\components\VaultIsolation;
@@ -56,6 +57,20 @@ class InventoryService extends Component
 
     public const VAULT_ERROR_HINT = 'The inventory contains vault-encrypted content, which Ansilume never '
         . 'decrypts on the server.';
+
+    /**
+     * The error of Parse Inventory when the source path of a file or dynamic
+     * inventory names nothing in its project's directory, or leads out of
+     * it through a symlink (validateInventoryPath()).
+     */
+    public const ERROR_INVALID_SOURCE_PATH = 'Invalid inventory path.';
+
+    /**
+     * The error of Parse Inventory when the source is gone once its path was
+     * resolved, as when a sync removed it meanwhile; sprintf(): the source
+     * path as stored.
+     */
+    public const ERROR_SOURCE_NOT_FOUND = 'Inventory file not found: %s';
 
     /** The columns of the parse cache. */
     private const CACHE_COLUMNS = ['parsed_hosts', 'parsed_error', 'parsed_at'];
@@ -264,6 +279,14 @@ class InventoryService extends Component
     }
 
     /**
+     * Parses the source of a file or dynamic inventory in its project's
+     * directory. A source path that the claim refuses
+     * (AnsiblePathRules::sourcePathRefusal(): a control character, an
+     * absolute path, a leading "~", a ".." segment, a "$", a ",") is never
+     * read: its refusal is the error. Regression: the leading "/" of an absolute path was taken
+     * off, so the server parsed a file of the checkout while the runner
+     * read the path from its own filesystem.
+     *
      * @return array{groups: array<string, mixed>, hosts: array<string, mixed>, error: string|null, notices?: list<string>}
      */
     protected function resolveFile(Inventory $inventory): array
@@ -278,13 +301,18 @@ class InventoryService extends Component
             return ['groups' => [], 'hosts' => [], 'error' => $this->missingProjectPath($project)];
         }
 
+        $refusal = AnsiblePathRules::sourcePathRefusal((string)$inventory->source_path);
+        if ($refusal !== null) {
+            return ['groups' => [], 'hosts' => [], 'error' => $refusal];
+        }
+
         $realInventory = $this->validateInventoryPath($projectPath, (string)$inventory->source_path);
         if ($realInventory === null) {
-            return ['groups' => [], 'hosts' => [], 'error' => 'Invalid inventory path.'];
+            return ['groups' => [], 'hosts' => [], 'error' => self::ERROR_INVALID_SOURCE_PATH];
         }
 
         if (!file_exists($realInventory)) {
-            return ['groups' => [], 'hosts' => [], 'error' => "Inventory file not found: {$inventory->source_path}"];
+            return ['groups' => [], 'hosts' => [], 'error' => sprintf(self::ERROR_SOURCE_NOT_FOUND, (string)$inventory->source_path)];
         }
 
         return $this->runAndParse($realInventory, $projectPath);

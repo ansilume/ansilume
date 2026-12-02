@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\models;
 
+use app\components\AnsiblePathValidator;
 use yii\db\ActiveRecord;
 
 /**
@@ -62,7 +63,13 @@ class Inventory extends ActiveRecord
             [['content'], 'string', 'max' => 262144],
             [['inventory_type'], 'in', 'range' => [self::TYPE_STATIC, self::TYPE_DYNAMIC, self::TYPE_FILE]],
             [['source_path'], 'string', 'max' => 512],
-            [['source_path'], 'validateSourcePath'],
+            // The source path Ansible reads with -i stays inside the project, on
+            // every validated save (AnsiblePathRules::sourcePathRefusal()). A
+            // static inventory's source path is never read, and its form hides
+            // the field: a stored one does not keep it from saving.
+            [['source_path'], AnsiblePathValidator::class, 'kind' => AnsiblePathValidator::KIND_SOURCE_PATH,
+                'when' => fn (self $m): bool => $m->isProjectBound(),
+            ],
             [['content'], 'required',
                 'when' => fn ($m) => $m->inventory_type === self::TYPE_STATIC,
                 'whenClient' => "function(attr, val) { return $('#inventory-type').val() === 'static'; }",
@@ -197,17 +204,6 @@ class Inventory extends ActiveRecord
         $projectId = (int)$this->project_id;
 
         return $this->isProjectBound() && $projectId > 0 ? $projectId : null;
-    }
-
-    public function validateSourcePath(string $attribute): void
-    {
-        $path = $this->$attribute;
-        if (empty($path)) {
-            return;
-        }
-        if (preg_match('#(?:^|/)\.\.(?:/|$)#', (string)$path)) {
-            $this->addError($attribute, 'Source path must not contain path traversal sequences (..).');
-        }
     }
 
     /**

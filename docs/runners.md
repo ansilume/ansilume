@@ -56,14 +56,21 @@ No other ports or protocols are required. The runner uses:
   out a job of a deleted job template, or of a workflow run that is no
   longer running, and it fails, before it runs, a job of a job template or
   inventory with an approval rule that was not approved, and a job whose
-  inventory is missing or names no hosts, or whose manual project's
+  inventory is missing or names no hosts, or whose project is gone or,
+  when manual, has no directory, or whose manual project's
   directory lies inside the checkout of another project or holds the
-  checkouts of all projects; once such failures have taken 10 seconds, a
-  claim hands out no further job, and the runner asks again at its next
-  poll (see
-  [updating.md](updating.md#after-updating-from-2111-or-older-approval-rules-for-inventories)
-  and
-  [updating.md](updating.md#after-updating-from-2153-or-older-project-files-a-jobs-commit-manual-project-directories))
+  checkouts of all projects, or whose playbook, limit or inventory source
+  path leads out of the project; once such failures have taken 10 seconds,
+  a claim hands out no further job, and the runner asks again at its next
+  poll (see the update notes of
+  [2.12.0](updating.md#after-updating-from-2111-or-older-approval-rules-for-inventories),
+  of
+  [2.16.0](updating.md#after-updating-from-2153-or-older-project-files-a-jobs-commit-manual-project-directories)
+  and of
+  [the update after 2.16.0](updating.md#after-updating-from-2160-or-older-playbooks-inventory-paths-and-limits-stay-inside-the-project)).
+  The source path of a file or dynamic inventory reaches the runner joined
+  onto the job's directory, as the playbook does; runners of every release
+  run the command as they get it.
 - **Heartbeat** every 30 seconds to report liveness
 - **Log streaming** via POST requests during job execution, in whole UTF-8
   characters; bytes that are not UTF-8 arrive as `�` (U+FFFD)
@@ -768,6 +775,23 @@ Two documented limits remain:
   [What playbooks can see](#what-playbooks-can-see)); guard it like the
   credentials of every job, see [Security Considerations](#security-considerations).
 
+A runner is no boundary between the teams of its group. Ansible evaluates
+a job's extra vars on the runner: those of a launch, of a trigger's body,
+of a schedule, survey answers and the job template's own.
+It does the same with the variables of a static inventory. A Jinja lookup
+there (`{{ lookup('file', '/var/www/.env') }}`) reads a file of the runner,
+which a value such as `ansible_host` then prints into the job log, and
+connection variables (`ansible_connection`, `ansible_*_interpreter`,
+`ansible_ssh_common_args`, such as a `ProxyCommand`) run commands on the
+runner. So whoever may launch a job template of the group, hold its
+trigger token or change an inventory its jobs use reaches the runner's
+files and runs commands there, as do the playbooks of a repository
+(`hosts: localhost`), which whoever may create a project chooses. The
+rules for playbooks, inventory source paths and limits of
+[the update after 2.16.0](updating.md#after-updating-from-2160-or-older-playbooks-inventory-paths-and-limits-stay-inside-the-project)
+close only the three values Ansible reads as paths: a documented limit.
+Give teams that must not trust each other runner groups of their own.
+
 ---
 
 ## Verifying Connectivity
@@ -856,5 +880,7 @@ After starting a runner, verify it registered and is online:
   read files of other jobs running at the same time on that runner, including
   their credential temp files and password answer files, and the runner's
   cached token; on runners without `secret_extra_vars` it can also read the
-  password answers of other jobs from the process list. Give teams that must
-  not trust each other their own runner groups.
+  password answers of other jobs from the process list. So can a job's
+  extra vars and the variables of its static inventory, which Ansible
+  evaluates on the runner (see [Who manages runners](#who-manages-runners)).
+  Give teams that must not trust each other their own runner groups.

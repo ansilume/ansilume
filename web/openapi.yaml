@@ -218,12 +218,32 @@ tags:
       `job.finished` audit entry names the reason in `claim_refusal`
       (`not_approved`, `inventory_missing`, `inventory_not_recorded`,
       `inventory_empty` or `inventory_no_source`). Launch it again: a job
-      that needs an approval then waits for it. A job of a manual project
+      that needs an approval then waits for it. A job whose project is
+      gone, or whose launch record names none, fails the same way, with
+      `project_missing`: give the job template another project first. A job
+      of a manual project without a directory (none, empty or only blanks)
+      fails the same way, with `project_directory_missing`: an administrator
+      sets its directory first. A job of a manual project
       whose directory lies inside the checkout of another project, or holds
       the checkouts of all projects, fails the same way, with
       `project_directory_refused`: an administrator sets another directory
       first. A job of a git project runs in the project's checkout
       (`runtime/projects/<id>`), whatever directory the project had stored.
+
+      A job whose playbook, limit or inventory source path leads out of the
+      project fails the same way: `playbook_refused` for a playbook with a
+      `..` segment or a control character, `inventory_source_refused` for
+      the source path of a file or dynamic inventory with a leading `/` or
+      `~`, a `..` segment, a `$`, a `,` or a control character, and
+      `limit_refused` for a limit with `@`, which Ansible reads as a file of
+      host patterns on the runner. The log of a `limit_refused` job says to
+      change the job template's Limit when the job was launched without a
+      limit of its own (a schedule, a workflow job step, a launch that gives
+      none), and to launch again with another limit otherwise. Saves and
+      launches refuse these values with 422 since 2.16.1; the claim catches
+      those stored or launched before. The `-i` of a file or dynamic
+      inventory in `execution_command` names its source path joined onto the
+      job's directory, as the playbook is.
   - name: Schedules
     description: |
       A schedule launches its job template at the times of its cron
@@ -7193,7 +7213,10 @@ components:
                 The inventory file, script or plugin configuration of a file
                 or dynamic inventory, a path in the repository of the job
                 template's project, read when a runner claims a job; null
-                when none was stored.
+                when none was stored. A source path stored before the rules
+                of `InventoryInput.source_path` (2.16.1) may break them; such
+                a file or dynamic inventory then saves again only with a
+                source path that keeps them.
     InventoryView:
       description: |
         What `GET /api/v1/inventories/{id}` answers: the inventory's detail
@@ -7244,6 +7267,30 @@ components:
             rule needs a source path: without one, jobs use the default
             inventory of Ansible or of the repository's ansible.cfg, which no
             rule gates.`).
+
+            The source path of a file or dynamic inventory is a path relative
+            to the root of the project's checkout, which the claim joins onto
+            the job's directory. Only `/` separates its segments (a backslash
+            is a plain character). It must stay inside the project, on every
+            save, also when the request leaves a stored source path as it is;
+            otherwise the save answers 422 with the first that applies, and
+            nothing is written:
+            - a control character: `The path must not contain a control character.`
+            - a leading `/`: `The path must be relative to the project: Ansible reads a path that starts with "/" on the runner, outside the project.`
+            - a leading `~`: `The path must not start with "~": Ansible reads it as the home directory of a user on the runner.`
+            - a `..` segment: `The path must stay inside the project: a ".." segment is not allowed.`
+            - a `$`: `The path must not contain "$": Ansible reads $NAME in an inventory path as an environment variable of the runner.`
+            - a `,`: `The path must not contain ",": Ansible reads it as a list of hosts, not as a file.`
+
+            A `~` further on is part of a name (`inventories/~prod.yml`); a
+            `,` is refused anywhere. Before 2.16.1 a leading `~` named a home
+            directory on the runner and a `,` made the value a list of hosts:
+            such an inventory becomes a file in the repository, or a static
+            inventory.
+
+            A static inventory's hosts are its `content`: its source path is
+            neither read nor checked.
+          example: inventories/prod/hosts.yml
         project_id:
           type: integer
           nullable: true
@@ -7558,13 +7605,26 @@ components:
             admins change what the template runs.
           nullable: true
           allOf: [{ $ref: '#/components/schemas/JobTemplateApprovalGate' }]
-        playbook:        { type: string }
+        playbook:
+          type: string
+          description: |
+            The playbook, a path in the checkout of the template's project.
+            A playbook stored before the rules of `JobTemplateInput.playbook`
+            (2.16.1) may break them; the template then saves again only with
+            a playbook that keeps them.
         verbosity:       { type: integer }
         forks:           { type: integer }
         become:          { type: boolean }
         become_method:   { type: string, nullable: true }
         become_user:     { type: string, nullable: true }
-        limit:           { type: string, nullable: true }
+        limit:
+          type: string
+          nullable: true
+          description: |
+            The host patterns of `--limit` for every launch that brings none.
+            A limit stored before the rule of `JobTemplateInput.limit`
+            (2.16.1) may break it; the template then saves again only with a
+            limit that keeps it.
         tags:            { type: string, nullable: true }
         skip_tags:       { type: string, nullable: true }
         has_survey:
@@ -7804,7 +7864,10 @@ components:
             `/usr/bin/env ANSIBLE_VERBOSITY=0` and has at most `-vvv`, because
             ansible-playbook prints its whole command line from verbosity 4 on.
             Also null for jobs from before that update whose command could not
-            be masked.
+            be masked. The `-i` of a file or dynamic inventory names its
+            source path joined onto the job's directory, as the playbook is
+            (`-i /var/www/runtime/projects/3/inventories/prod/hosts.yml`); a
+            static inventory's is a temporary file (`__INVENTORY_TMP__`).
           example: 'ansible-playbook -i __INVENTORY_TMP__ /var/www/runtime/projects/3/site.yml --forks 5 --extra-vars {"app_env":"production","db_password":"$encrypted$"}'
         artifact_count:  { type: integer }
         queued_at:       { type: integer, nullable: true }
@@ -7908,7 +7971,16 @@ components:
           oneOf:
             - { type: object, additionalProperties: true }
             - { type: string }
-        limit: { type: string, maxLength: 255, description: "Longer text, or a list or an object, also an empty one (`[]` or `{}`), is refused with 422 (error.fields). An empty string or `null` is none: the job runs with the job template's limit, as when the field is left out." }
+        limit:
+          type: string
+          maxLength: 255
+          description: |
+            Longer text, or a list or an object, also an empty one (`[]` or
+            `{}`), is refused with 422 (error.fields). So is a limit with `@`,
+            which Ansible would read as a file of host patterns on the runner:
+            `The limit must not contain "@": Ansible reads a pattern that starts with "@" as a file on the runner.`
+            Nothing is written. An empty string or `null` is none: the job
+            runs with the job template's limit, as when the field is left out.
         verbosity: { type: integer, minimum: 0, maximum: 5, description: "A value below 0 or above 5 is refused with 422 (error.fields), and so are a list or an object, also an empty one (`[]` or `{}`), and a value that is no whole number (a fraction such as 2.5, text that is not a number, true or false, a number beyond the int range such as 1e30 or 1e999), with `Verbosity must be an integer.` An empty string or `null` is none: the job runs at the job template's verbosity, as when the field is left out." }
         check_mode: { type: boolean }
       example:
@@ -8548,7 +8620,18 @@ components:
             credential and duplicates are skipped. Unknown IDs are rejected
             with 422. At most one vault password across the primary and the
             additional credentials; more is rejected with 422.
-        playbook: { type: string }
+        playbook:
+          type: string
+          description: |
+            The playbook, a path in the checkout of the template's project; a
+            leading `/` starts at the project's root. Only `/` separates its
+            segments (a backslash is a plain character). It must stay inside
+            the project, on every save, also when the request leaves a stored
+            playbook as it is; otherwise the save answers 422, and nothing is
+            written:
+            - a `..` segment: `The path must stay inside the project: a ".." segment is not allowed.`
+            - a control character: `The path must not contain a control character.`
+          example: playbooks/site.yml
         extra_vars:
           type: string
           nullable: true
@@ -8584,7 +8667,15 @@ components:
         become: { type: boolean, default: false }
         become_method: { type: string, default: sudo }
         become_user: { type: string, default: root }
-        limit: { type: string, nullable: true }
+        limit:
+          type: string
+          nullable: true
+          description: |
+            The host patterns of `--limit` for every launch that brings none.
+            A limit with `@` is refused on every save, also when the request
+            leaves a stored limit as it is, with 422 `The limit must not contain "@": Ansible reads a pattern that starts with "@" as a file on the runner.`,
+            and nothing is written.
+          example: 'web:!db'
         tags: { type: string, nullable: true }
         skip_tags: { type: string, nullable: true }
         timeout_minutes: { type: integer, default: 120 }
@@ -10559,7 +10650,16 @@ components:
       description: Optional launch overrides for the job template.
       properties:
         extra_vars: { type: object, additionalProperties: true, description: "Merged over the template's extra vars." }
-        limit: { type: string, maxLength: 255, description: "Longer text, or a list or an object, also an empty one (`[]` or `{}`), is refused with 422. An empty string or `null` is none: the job runs with the job template's limit, as when the field is left out." }
+        limit:
+          type: string
+          maxLength: 255
+          description: |
+            Longer text, or a list or an object, also an empty one (`[]` or
+            `{}`), is refused with 422. So is a limit with `@`, which Ansible
+            would read as a file of host patterns on the runner:
+            `The limit must not contain "@": Ansible reads a pattern that starts with "@" as a file on the runner.`
+            Nothing is written. An empty string or `null` is none: the job
+            runs with the job template's limit, as when the field is left out.
         verbosity: { type: integer, minimum: 0, maximum: 5, description: "A value below 0 or above 5 is refused with 422, and so are a list or an object, also an empty one (`[]` or `{}`), and a value that is no whole number (a fraction such as 2.5, text that is not a number, true or false, a number beyond the int range such as 1e30), with `Verbosity must be an integer.` An empty string or `null` is none: the job runs at the job template's verbosity, as when the field is left out." }
     TriggerWorkflowInput:
       type: object
