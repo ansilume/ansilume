@@ -492,9 +492,9 @@ class Php8513UpdateDocsContractTest extends TestCase
             $this->assertMentions($needle, $section, 'the update notes');
         }
         $root = dirname(__DIR__, 3);
-        $this->assertStringContainsString("\nRUN apk upgrade --no-cache\n", (string)file_get_contents($root . '/docker/nginx/Dockerfile.prod'));
+        $this->assertStringContainsString("\nRUN apk upgrade --no-cache --ignore nginx\n", (string)file_get_contents($root . '/docker/nginx/Dockerfile.prod'));
         $this->assertMentions(
-            'so the nginx image installs the updates of its Alpine branch when it is built (`apk upgrade --no-cache`',
+            'so the nginx image installs the updates of its Alpine branch when it is built (`apk upgrade --no-cache --ignore nginx`',
             $this->flat('docs/releasing.md', '### Vulnerability scan'),
             'docs/releasing.md'
         );

@@ -307,13 +307,22 @@ export async function launchTemplate(page: Page, name: string): Promise<string> 
 /**
  * The ID of the approval request of job #`jobId`, from the job page's
  * Approval Request row (#detail-approval), which links the request for a
- * user with approval.view.
+ * user with approval.view. The page is left on about:blank.
+ *
+ * Regression (CI of 2.16.1, approve-reject.spec.ts): the page stayed on the
+ * job page while another browser context decided the request. The job
+ * page's live poll saw the job finish (rejected) and reloaded itself
+ * (views/job/view.php, `window.location.reload()`), and the test's next
+ * `page.goto()` of the same job page was "interrupted by another
+ * navigation". No job page of `page` polls once this returns.
  */
 export async function requestOfJob(page: Page, jobId: string): Promise<string> {
   await page.goto(`/job/view?id=${jobId}`);
   const link = page.locator('#detail-approval a');
   await expect(link, `job #${jobId} links its approval request`).toHaveAttribute('href', /\/approval\/view\?id=\d+$/);
-  return ((await link.getAttribute('href')) ?? '').match(/id=(\d+)$/)?.[1] ?? '';
+  const requestId = ((await link.getAttribute('href')) ?? '').match(/id=(\d+)$/)?.[1] ?? '';
+  await page.goto('about:blank');
+  return requestId;
 }
 
 /** Runs `use` with a page signed in as e2e-operator, in a browser context of its own. */

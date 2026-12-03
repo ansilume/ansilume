@@ -532,6 +532,36 @@ final class AnsiblePathsUpdateDocsContractTest extends TestCase
     }
 
     /**
+     * Regression (release pipeline of 2.16.1): its nginx image did not
+     * build, so 2.16.1 has no release. The section says so, names the fix of
+     * the image and that 2.16.2 has 2.16.1's changes; docs/releasing.md says
+     * why the upgrade leaves nginx alone.
+     */
+    public function testTheSectionSaysThat2161HasNoRelease(): void
+    {
+        $section = $this->flat(self::UPDATING, self::UPDATE_SECTION);
+        foreach (
+            [
+                '**2.16.1 has no release.** Its nginx image did not build: Alpine 3.24 got an nginx package of the same'
+                    . ' version as the one nginx.org builds into `nginx:1.30-alpine-slim` (1.30.8-r1), and the image\'s'
+                    . ' `apk upgrade` replaced nginx.org\'s nginx with Alpine\'s, which reads `/etc/nginx/http.d` instead of'
+                    . ' `/etc/nginx/conf.d`.',
+                'The prebuilt nginx image now upgrades every package of its Alpine branch but nginx'
+                    . ' (`apk upgrade --no-cache --ignore nginx`)',
+                '2.16.1 has no GitHub release and no images, and `latest` stayed on 2.16.0. Do not install or pin 2.16.1;'
+                    . ' 2.16.2 has its changes.',
+            ] as $needle
+        ) {
+            $this->assertMentions($needle, $section, 'the update notes');
+        }
+        $this->assertMentions(
+            'nginx itself stays nginx.org\'s, which no repository of the image has',
+            $this->flat('docs/releasing.md', '### Vulnerability scan'),
+            'docs/releasing.md'
+        );
+    }
+
+    /**
      * troubleshooting.md has an entry for each message of the change that an
      * operator meets, quoting it from its constant, and each says what to
      * do; the update notes link to them, and the older entry of the

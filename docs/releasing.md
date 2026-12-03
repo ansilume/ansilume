@@ -141,10 +141,13 @@ A vulnerability of high or critical severity that has a fix fails the
 release. Fix it in the image (a newer base image, package or dependency)
 and release the next version. A base image can lag behind the fixes of
 its distribution for days, so the nginx image installs the updates of its
-Alpine branch when it is built (`apk upgrade --no-cache`, right after
+Alpine branch when it is built (`apk upgrade --no-cache --ignore nginx`, right after
 `FROM`, `NginxBaseImageTest`): the scan stopped 2.15.2 for OpenSSL
 3.5.9-r0 and zlib 1.3.2-r1 of `nginx:1.30-alpine-slim` of 2026-11-18, which
-Alpine 3.24 had fixed. Scan an image you built yourself before the tag
+Alpine 3.24 had fixed. nginx itself stays nginx.org's, which no repository
+of the image has: once Alpine had an nginx of the same version, the upgrade
+replaced it with Alpine's, which reads `http.d` instead of `conf.d`, and the
+build of 2.16.1 failed. Scan an image you built yourself before the tag
 with the same grype image, through the Docker socket:
 `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src:ro" -w /src <GRYPE_IMAGE of release.yml> docker:<image> --only-fixed --fail-on high`.
 A finding that does not apply to Ansilume

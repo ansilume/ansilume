@@ -505,6 +505,16 @@ of its group (see
 must not trust each other runner groups of their own. This is not new in
 this release, and the update does not change it.
 
+**2.16.1 has no release.** Its nginx image did not build: Alpine 3.24 got
+an nginx package of the same version as the one nginx.org builds into
+`nginx:1.30-alpine-slim` (1.30.8-r1), and the image's `apk upgrade`
+replaced nginx.org's nginx with Alpine's, which reads `/etc/nginx/http.d`
+instead of `/etc/nginx/conf.d`. The prebuilt nginx image now upgrades every
+package of its Alpine branch but nginx (`apk upgrade --no-cache --ignore nginx`);
+a new nginx comes with a new `nginx:1.30-alpine-slim`, as before. 2.16.1 has
+no GitHub release and no images, and `latest` stayed on 2.16.0. Do not
+install or pin 2.16.1; 2.16.2 has its changes.
+
 **Going back.** The update has no migration: pin 2.16.0
 (`ANSILUME_IMAGE_TAG=2.16.0`, see [Rollback](#rollback)); a source
 installation started from `docker-compose.yml` goes back with
