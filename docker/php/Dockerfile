@@ -1,5 +1,11 @@
 FROM php:8.5-fpm
 
+# The fixes of its Debian release, which the PHP image takes only when it is
+# rebuilt: php:8.5 of early December 2026 had OpenSSL 3.5.9-1~deb13u1 while
+# Debian 13 had 3.5.10-1~deb13u1 with fixes of high severity, and the release
+# scan stopped 2.16.3 (tests/unit/docker/DebianPackageUpgradeTest.php).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
+
 ARG USER_ID=1000
 ARG GROUP_ID=1000
 

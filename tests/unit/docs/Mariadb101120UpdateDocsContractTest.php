@@ -192,4 +192,34 @@ final class Mariadb101120UpdateDocsContractTest extends TestCase
 
         return $match[1][0];
     }
+
+    /**
+     * Regression (release pipeline of 2.16.3): the scan stopped its app and
+     * runner images, so 2.16.3 has no release. The section says so, names
+     * the fix of the images and that 2.16.4 has 2.16.3's changes;
+     * docs/releasing.md says why the PHP images upgrade their packages.
+     */
+    public function testTheSectionSaysThat2163HasNoRelease(): void
+    {
+        $section = $this->flat(self::UPDATING, self::UPDATE_SECTION);
+        foreach (
+            [
+                '**2.16.3 has no release.** The release scan stopped its app and runner images: `php:8.5-fpm` and'
+                    . ' `php:8.5-cli` still had OpenSSL 3.5.9-1~deb13u1 while Debian 13 had 3.5.10-1~deb13u1 with fixes of'
+                    . ' high severity.',
+                'The app, runner and development images now install the updates of their Debian release when they are'
+                    . ' built (`apt-get upgrade`), as the nginx image does with those of its Alpine branch.',
+                '2.16.3 has no GitHub release, and `latest` stayed on 2.16.2. Do not install or pin 2.16.3; 2.16.4 has'
+                    . ' its changes.',
+            ] as $needle
+        ) {
+            $this->assertMentions($needle, $section, 'the update notes');
+        }
+        $this->assertMentions(
+            'The images built on `php:8.5` install the updates of their Debian release the same way (`apt-get'
+                . ' upgrade`, right after the `FROM` of the stage that ships, `DebianPackageUpgradeTest`)',
+            $this->flat('docs/releasing.md', '### Vulnerability scan'),
+            'docs/releasing.md'
+        );
+    }
 }

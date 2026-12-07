@@ -147,7 +147,11 @@ Alpine branch when it is built (`apk upgrade --no-cache --ignore nginx`, right a
 Alpine 3.24 had fixed. nginx itself stays nginx.org's, which no repository
 of the image has: once Alpine had an nginx of the same version, the upgrade
 replaced it with Alpine's, which reads `http.d` instead of `conf.d`, and the
-build of 2.16.1 failed. Scan an image you built yourself before the tag
+build of 2.16.1 failed. The images built on `php:8.5` install the updates
+of their Debian release the same way (`apt-get upgrade`, right after the
+`FROM` of the stage that ships, `DebianPackageUpgradeTest`): the scan
+stopped 2.16.3 for OpenSSL 3.5.9-1~deb13u1 of `php:8.5-fpm` and
+`php:8.5-cli`, which Debian 13 had fixed. Scan an image you built yourself before the tag
 with the same grype image, through the Docker socket:
 `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src:ro" -w /src <GRYPE_IMAGE of release.yml> docker:<image> --only-fixed --fail-on high`.
 A finding that does not apply to Ansilume

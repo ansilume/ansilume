@@ -252,6 +252,15 @@ starts anew, a few seconds: update while no job runs, as for every update.
   diagnostics script then says
   `No bundled database (service db): keep your own database on a supported MariaDB or MySQL release with its security fixes`.
 
+**2.16.3 has no release.** The release scan stopped its app and runner
+images: `php:8.5-fpm` and `php:8.5-cli` still had OpenSSL 3.5.9-1~deb13u1
+while Debian 13 had 3.5.10-1~deb13u1 with fixes of high severity. The app,
+runner and development images now install the updates of their Debian
+release when they are built (`apt-get upgrade`), as the nginx image does
+with those of its Alpine branch. 2.16.3 has no GitHub release, and
+`latest` stayed on 2.16.2. Do not install or pin 2.16.3; 2.16.4 has its
+changes.
+
 **Going back.** Nothing to do: this release changes no image tag, no
 compose file and no schema, and going back to 2.16.2 (see
 [Rollback](#rollback)) keeps the database on 10.11.20, on which 2.16.2
