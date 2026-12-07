@@ -232,6 +232,17 @@ summarize_notifications() {
     fi
 }
 
+# Succeeds when the app container ($app_container) loads
+# vendor/autoload.php. The probe's output is captured before grep reads it:
+# under pipefail, `docker exec … | grep -q ok` failed whenever grep had
+# stopped reading before docker exec ended (SIGPIPE, ShellCheck SC2337), and
+# reported an intact vendor/ as broken.
+vendor_loads() {
+    local probe
+    probe=$(docker exec "$app_container" php -r "require '/var/www/vendor/autoload.php'; echo 'ok';" 2>/dev/null || true)
+    grep -q "ok" <<< "$probe"
+}
+
 # The MariaDB release that the output of `mariadbd --version` or
 # `mariadb --version` ($1) names, such as 10.11.20; nothing when it names
 # none.
@@ -691,7 +702,8 @@ if [ -n "$app_container" ]; then
     fi
 
     # App → Redis
-    if docker exec "$app_container" php -r "try { \$r = new Redis(); \$r->connect('${redis_host}', ${redis_port}, 2); echo 'ok'; } catch(Exception \$e) { echo \$e->getMessage(); }" 2>/dev/null | grep -q "ok"; then
+    redis_probe=$(docker exec "$app_container" php -r "try { \$r = new Redis(); \$r->connect('${redis_host}', ${redis_port}, 2); echo 'ok'; } catch(Exception \$e) { echo \$e->getMessage(); }" 2>/dev/null || true)
+    if grep -q "ok" <<< "$redis_probe"; then
         ok "app → redis (${redis_host}:${redis_port}): reachable"
     else
         warn "app → redis (${redis_host}:${redis_port}): may not be reachable"
@@ -930,7 +942,7 @@ section "Application Integrity"
 if [ -n "$app_container" ]; then
     # Vendor autoload
     if docker exec "$app_container" test -f /var/www/vendor/autoload.php 2>/dev/null; then
-        if docker exec "$app_container" php -r "require '/var/www/vendor/autoload.php'; echo 'ok';" 2>/dev/null | grep -q "ok"; then
+        if vendor_loads; then
             ok "vendor/autoload.php: present and loadable"
         else
             fail "vendor/autoload.php: exists but cannot be loaded (corrupted)"
@@ -1122,7 +1134,8 @@ else
     # HTTPS-First mode hang on https:// and the site looks down. A TLS
     # responder only counts if it actually serves the health endpoint —
     # an unrelated service on 443 must not suppress the guidance.
-    if curl -sk -m 4 "https://127.0.0.1/health" 2>/dev/null | grep -q '"status"'; then
+    https_health=$(curl -sk -m 4 "https://127.0.0.1/health" 2>/dev/null || true)
+    if grep -q '"status"' <<< "$https_health"; then
         ok "HTTPS (port 443): answers and serves this install — TLS termination is present"
     else
         if curl -sk -o /dev/null -m 4 "https://127.0.0.1/" 2>/dev/null; then
@@ -1254,7 +1267,7 @@ if [ -n "$app_container" ]; then
     fi
 
     # Re-check vendor for summary
-    if ! docker exec "$app_container" php -r "require '/var/www/vendor/autoload.php'; echo 'ok';" 2>/dev/null | grep -q "ok"; then
+    if ! vendor_loads; then
         fail "vendor: autoload broken"
         all_ok=false
     else

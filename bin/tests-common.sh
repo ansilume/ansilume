@@ -75,8 +75,12 @@ show_output_tail() {
 }
 
 # ─── Docker detection ───────────────────────────────────────────────────────
+# The answer of docker compose is captured before grep reads it: the suites
+# run with pipefail, under which `docker compose ps … | grep -q .` fails when
+# grep stops reading first (SIGPIPE, ShellCheck SC2337), and the suite then
+# ran without the stack.
 DOCKER_AVAILABLE=0
-if command -v docker &>/dev/null && docker compose ps app --quiet 2>/dev/null | grep -q .; then
+if command -v docker &>/dev/null && grep -q . <<< "$(docker compose ps app --quiet 2>/dev/null || true)"; then
     DOCKER_AVAILABLE=1
 fi
 

@@ -105,23 +105,41 @@ for script in $SHELL_SCRIPTS; do
     esac
 done
 
-# ── ShellCheck (optional — skip if not installed) ────────────────────────────
-if command -v shellcheck >/dev/null 2>&1; then
+# ── ShellCheck ───────────────────────────────────────────────────────────────
+# ShellCheck runs on every machine, in the version pinned here: a shellcheck
+# of this version on PATH as it is, anywhere else its image. Up to 2.16.3 the
+# suite skipped it where none was installed (the development machines), and
+# CI ran the version Ubuntu packages (0.9.0), which does not know SC2337: four
+# `docker exec … | grep -q` of bin/diagnose, which fail under pipefail when
+# grep stops reading first, stood there unseen. A run that cannot start the
+# pinned version fails; it never skips (tests/unit/bin/LintSuiteFindingsTest.php).
+SHELLCHECK_VERSION=0.12.0
+SHELLCHECK_IMAGE="koalaman/shellcheck:v${SHELLCHECK_VERSION}@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149"
+SHELLCHECK=()
+if command -v shellcheck >/dev/null 2>&1 \
+    && [[ "$(shellcheck --version 2>/dev/null || true)" == *"version: ${SHELLCHECK_VERSION}"* ]]; then
+    SHELLCHECK=(shellcheck)
+elif docker run --rm "$SHELLCHECK_IMAGE" --version >/dev/null 2>&1; then
+    SHELLCHECK=(docker run --rm -v "$PWD:/mnt:ro" -w /mnt "$SHELLCHECK_IMAGE")
+fi
+
+if [[ ${#SHELLCHECK[@]} -eq 0 ]]; then
+    fail "ShellCheck ${SHELLCHECK_VERSION} could not run: no shellcheck ${SHELLCHECK_VERSION} on PATH, and docker could not run ${SHELLCHECK_IMAGE}"
+    SHELL_ERRORS=$((SHELL_ERRORS+1))
+else
     SC_ERRORS=0
     for script in $SHELL_SCRIPTS; do
-        if ! sc_output=$(shellcheck -S warning "$script" 2>&1); then
+        if ! sc_output=$("${SHELLCHECK[@]}" -S warning "$script" 2>&1); then
             fail "ShellCheck warnings: $script"
             head -20 <<< "$sc_output" | sed 's/^/     /'
             SC_ERRORS=$((SC_ERRORS+1))
         fi
     done
     if [[ $SC_ERRORS -eq 0 ]]; then
-        ok "ShellCheck passed"
+        ok "ShellCheck ${SHELLCHECK_VERSION} passed"
     else
         SHELL_ERRORS=$((SHELL_ERRORS+SC_ERRORS))
     fi
-else
-    skip "ShellCheck (not installed — apt install shellcheck to enable)"
 fi
 
 if [[ $SHELL_ERRORS -eq 0 ]]; then
@@ -494,7 +512,7 @@ done
 section "ansible-lint installed in an isolated virtualenv (not system pip)"
 
 for dockerfile in docker/php/Dockerfile docker/php/Dockerfile.prod docker/runner/Dockerfile; do
-    if grep -v '^\s*#' "$dockerfile" | grep -q -- '--break-system-packages'; then
+    if grep -v '^\s*#' "$dockerfile" | grep -- '--break-system-packages' >/dev/null; then
         fail "$dockerfile installs into the system interpreter (--break-system-packages) — use the /opt/ansible-lint venv"
     elif ! grep -q 'python3 -m venv --system-site-packages /opt/ansible-lint' "$dockerfile"; then
         fail "$dockerfile does not create the /opt/ansible-lint virtualenv"

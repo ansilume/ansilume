@@ -301,7 +301,7 @@ jobs:
         run: |
           curl_status=0
           code=$(curl -sS -o /tmp/openapi.yaml -w '%{http_code}' http://localhost:8080/openapi.yaml) || curl_status=$?
-          if [ "${curl_status}" -ne 0 ] || [ "${code}" != "200" ] || ! head -n 1 /tmp/openapi.yaml | grep -q '^openapi: '; then
+          if [ "${curl_status}" -ne 0 ] || [ "${code}" != "200" ] || ! grep -q '^openapi: ' <<< "$(head -n 1 /tmp/openapi.yaml)"; then
             echo "::error::/openapi.yaml returned HTTP ${code} without the spec (curl exit ${curl_status})"
             head -n 5 /tmp/openapi.yaml || true
             exit 1
@@ -314,7 +314,7 @@ jobs:
         run: |
           compose="docker compose -f docker-compose.prebuilt.yml"
           backends="app redis queue-worker notification-worker schedule-runner"
-          if ${compose} ps --services --status running | grep -qx db; then
+          if grep -qx db <<< "$(${compose} ps --services --status running)"; then
             backends="${backends} db"
           fi
           # Trailing dot: absolute names, so a DNS search domain cannot interfere.

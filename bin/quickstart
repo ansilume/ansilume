@@ -189,10 +189,12 @@ fi
 
 # The tag of the latest GitHub release, such as v2.12.1: the release the
 # :latest images belong to. Prints nothing when GitHub cannot be reached or
-# names no release.
+# names no release. The answer is captured before grep reads it: piped into
+# grep -m1, curl failed under pipefail once grep stopped reading (SC2337).
 latest_release_tag() {
-    curl -fsSL https://api.github.com/repos/ansilume/ansilume/releases/latest 2>/dev/null \
-        | grep -m1 '"tag_name"' | sed 's/.*"tag_name":[^"]*"\([^"]*\)".*/\1/' || true
+    local answer
+    answer=$(curl -fsSL https://api.github.com/repos/ansilume/ansilume/releases/latest 2>/dev/null || true)
+    grep -m1 '"tag_name"' <<< "$answer" | sed 's/.*"tag_name":[^"]*"\([^"]*\)".*/\1/' || true
 }
 
 # The tag ANSILUME_IMAGE_TAG pins the images to, read as Compose reads it:
