@@ -125,14 +125,15 @@ final class AnsiblePathsUpdateDocsContractTest extends TestCase
     private const EXAMPLE_COUNTS = [14, 2];
 
     /**
-     * The section is the newest, the one of the release after 2.15.3
-     * follows it, and the rollback links to it under the anchor GitHub
-     * gives its heading. A failed build of the manual source update goes
-     * back to the release it updated from, 2.16.0 first.
+     * The section of the release after 2.16.2 comes before it, the one of
+     * the release after 2.15.3 follows it, and the rollback links to it
+     * under the anchor GitHub gives its heading. A failed build of the
+     * manual source update goes back to the release it updated from, 2.16.0
+     * first.
      */
-    public function testTheSectionIsTheNewest(): void
+    public function testTheSectionFollowsTheReleaseAfter2162(): void
     {
-        $this->assertUpdateSectionBetween(null, self::UPDATE_SECTION, ProjectFilesUpdateDocsContractTest::UPDATE_SECTION);
+        $this->assertUpdateSectionBetween(Mariadb101120UpdateDocsContractTest::UPDATE_SECTION, self::UPDATE_SECTION, ProjectFilesUpdateDocsContractTest::UPDATE_SECTION);
         $this->assertSame(self::SECTION_ANCHOR, self::anchor(self::UPDATE_SECTION), 'The anchor GitHub gives the heading.');
         $this->assertMentions('(#' . self::SECTION_ANCHOR . ')', $this->flat(self::UPDATING, '## Rollback'), 'the rollback');
 

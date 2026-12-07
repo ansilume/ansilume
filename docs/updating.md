@@ -189,6 +189,77 @@ curl -fsSL https://raw.githubusercontent.com/ansilume/ansilume/main/bin/diagnose
 
 ---
 
+## After updating from 2.16.2 or older: MariaDB 10.11.20
+
+**The bundled database runs MariaDB 10.11.20.** MariaDB 10.11.20 of
+2026-11-16 (in the `mariadb:10.11` image since 2026-11-28) fixes 13 CVEs of
+10.11.19, with CVSS scores from 4.4 to 7.5, such as CVE-2026-101796 and
+CVE-2026-101679 (see the
+[release notes](https://mariadb.com/docs/release-notes/community-server/10.11/10.11.20)).
+Ansilume's compose files and the deploy role name the line, `mariadb:10.11`,
+not a release of it, so every pull brings the newest release of the line,
+and every way of updating pulls it: the quickstart's update (`--update`, or
+**[2] Update**), which pulls every image, the manual update of the prebuilt
+images (`docker compose pull`), step 2 of the manual source update
+(`docker compose pull --ignore-buildable`), and the deploy role, which
+pulls at each run (`pull: always`). A database that was started without a
+pull, as by `docker compose up -d` alone, keeps the release it had: the tag
+`mariadb:10.11` that `docker compose ps` shows does not say which.
+
+Check the release after the update:
+
+```bash
+docker compose exec db mariadb --version    # Distrib 10.11.20-MariaDB, or newer
+```
+
+The diagnostics script says it too, under **Image Versions**:
+`MariaDB 10.11.20 (service db): 10.11.20 or newer, with the security fixes of its line`,
+or, for an older release, a warning with the commands that pull the newest
+10.11, which the **Diagnosis Summary** repeats.
+
+When it still names an older 10.11, pull the database and create its
+container anew:
+
+```bash
+docker compose pull db && docker compose up -d db
+```
+
+An installation the quickstart made from source, which runs
+`docker-compose.prebuilt.yml` and whose `.env` names no compose file, adds
+`-f docker-compose.prebuilt.yml` to both commands, as to each
+`docker compose` command:
+
+```bash
+docker compose -f docker-compose.prebuilt.yml pull db && docker compose -f docker-compose.prebuilt.yml up -d db
+```
+
+Every other installation runs the plain commands in its install directory:
+one the quickstart installed from the prebuilt images, one updated by hand
+with the downloaded `docker-compose.yml`, a source installation started from
+`docker-compose.yml`, and one of the deploy role, whose next run does the
+same. The data stays in the volume `db_data`: the update needs no migration
+of Ansilume, and no `mariadb-upgrade`, as the database stays on its line.
+The app, the workers and the runners lose the database while its container
+starts anew, a few seconds: update while no job runs, as for every update.
+
+- **Your own image or tag:** a compose file or `ansilume_db_image` that
+  names a release, such as `mariadb:10.11.19`, stays on it. Name the line,
+  `mariadb:10.11`, as Ansilume's files do.
+- **An external database** (`DB_HOST` names no bundled `db`, and
+  `COMPOSE_PROFILES` leaves out `internal-db`, or the deploy role with
+  `ansilume_db_local: false`) is yours to update: keep it
+  on a supported MariaDB or MySQL release with its security fixes. The
+  diagnostics script then says
+  `No bundled database (service db): keep your own database on a supported MariaDB or MySQL release with its security fixes`.
+
+**Going back.** Nothing to do: this release changes no image tag, no
+compose file and no schema, and going back to 2.16.2 (see
+[Rollback](#rollback)) keeps the database on 10.11.20, on which 2.16.2
+runs as on every release of the line. Do not go back to an older release
+of MariaDB: it brings back the flaws that 10.11.20 fixes.
+
+---
+
 ## After updating from 2.16.0 or older: playbooks, inventory paths and limits stay inside the project
 
 Three values that a user chooses and that Ansible reads as paths can no
@@ -8623,6 +8694,11 @@ needs nothing else. See **Going back** at the end of
 2.16.0 runs the playbooks of other projects' checkouts and reads files of
 the runners through the source path and the limit again: pin it only for
 as long as you must.
+
+To roll back from the update after 2.16.2 (MariaDB 10.11.20 of the
+bundled database; no migration), pin 2.16.2: it needs nothing else, and
+the database stays on 10.11.20. See **Going back** at the end of
+[After updating from 2.16.2 or older](#after-updating-from-2162-or-older-mariadb-101120).
 
 ---
 

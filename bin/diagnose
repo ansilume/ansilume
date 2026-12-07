@@ -17,6 +17,16 @@
 
 set -euo pipefail
 
+# The oldest MariaDB release the bundled database (the compose service db)
+# may run without a warning. 10.11.20 (2026-11-16) fixes 13 CVEs of 10.11.19,
+# CVSS 4.4 to 7.5, such as CVE-2026-101796 and CVE-2026-101679
+# (https://mariadb.com/docs/release-notes/community-server/10.11/10.11.20).
+# The compose files and the deploy role name the line, mariadb:10.11, so
+# every pull brings its newest release; a database started without a pull
+# keeps the release it had (tests/unit/docker/MariadbImageTest.php). Raise
+# it with the next security release of the line.
+MARIADB_MIN_VERSION=10.11.20
+
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
 RED='\033[0;31m'
@@ -219,6 +229,99 @@ summarize_notifications() {
     fi
     if [ -n "${app_url_problem:-}" ]; then
         warn "notifications: ${app_url_problem} (see Notifications)"
+    fi
+}
+
+# The MariaDB release that the output of `mariadbd --version` or
+# `mariadb --version` ($1) names, such as 10.11.20; nothing when it names
+# none.
+mariadb_version_of() {
+    local pattern='([0-9]+)\.([0-9]+)\.([0-9]+)-MariaDB'
+    if [[ $1 =~ $pattern ]]; then
+        printf '%s' "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+    fi
+}
+
+# Succeeds when the release $1 is $2 or newer, both <major>.<minor>.<patch>.
+version_at_least() {
+    local -a have want
+    local i
+    IFS=. read -r -a have <<< "$1"
+    IFS=. read -r -a want <<< "$2"
+    for i in 0 1 2; do
+        if [ "$((10#${have[i]:-0}))" -gt "$((10#${want[i]:-0}))" ]; then
+            return 0
+        fi
+        if [ "$((10#${have[i]:-0}))" -lt "$((10#${want[i]:-0}))" ]; then
+            return 1
+        fi
+    done
+    return 0
+}
+
+# The compose command that started the container $1, for the commands
+# diagnose names: where docker-compose.prebuilt.yml started it, as in an
+# installation the quickstart made from source, whose .env names no compose
+# file (a plain docker compose there names the development stack of
+# docker-compose.yml), with -f for each file of its label, so that an
+# override listed with it (COMPOSE_FILE in .env) keeps applying, as -f
+# takes precedence over COMPOSE_FILE: a file beside the prebuilt one by its
+# name, any other by its path; plain docker compose otherwise.
+compose_command_of() {
+    local files file dir command
+    local -a config_files
+    files=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "$1" 2>/dev/null || true)
+    case ",${files}," in
+        *,docker-compose.prebuilt.yml,* | */docker-compose.prebuilt.yml,*) ;;
+        *)
+            printf 'docker compose'
+            return 0 ;;
+    esac
+    dir=""
+    IFS=, read -r -a config_files <<< "$files"
+    for file in "${config_files[@]}"; do
+        if [ "${file##*/}" = "docker-compose.prebuilt.yml" ]; then
+            dir=${file%docker-compose.prebuilt.yml}
+        fi
+    done
+    command="docker compose"
+    for file in "${config_files[@]}"; do
+        if [ -n "$dir" ] && [ "${file#"$dir"}" != "$file" ] && [ "${file#"$dir"}" = "${file##*/}" ]; then
+            file=${file##*/}
+        fi
+        command="${command} -f ${file}"
+    done
+    printf '%s' "$command"
+}
+
+# Reports the MariaDB of the bundled database: $1 is the container of the
+# compose service db, empty when none runs; $2 is 1 when the compose
+# configuration has that service; $3 the output of `mariadbd --version` in
+# the container; $4 the compose command that started it. A release older
+# than MARIADB_MIN_VERSION lacks security fixes of its line: every pull of
+# the line's tag brings the newest, and the data stays in its volume.
+# Sets mariadb_problem, which the summary repeats.
+report_mariadb() {
+    local version line fix
+    mariadb_problem=""
+    if [ -z "$1" ]; then
+        if [ "$2" = "1" ]; then
+            warn "The bundled database (service db) is down, so its MariaDB release is unknown"
+        else
+            info "No bundled database (service db): keep your own database on a supported MariaDB or MySQL release with its security fixes"
+        fi
+        return 0
+    fi
+    line=${MARIADB_MIN_VERSION%.*}
+    fix="${4} pull db && ${4} up -d db (the data stays in its volume)"
+    version=$(mariadb_version_of "$3")
+    if [ -z "$version" ]; then
+        warn "Could not read the MariaDB release of the bundled database (service db), see it with: ${4} exec db mariadb --version. Older than ${MARIADB_MIN_VERSION} lacks security fixes; the newest ${line} comes with: ${fix}"
+    elif ! version_at_least "$version" "$MARIADB_MIN_VERSION"; then
+        mariadb_problem="MariaDB ${version} of the bundled database is older than ${MARIADB_MIN_VERSION} and lacks its security fixes"
+        warn "${mariadb_problem}: pull the newest ${line} with: ${fix}"
+    else
+        ok "MariaDB ${version} (service db): ${MARIADB_MIN_VERSION} or newer, with the security fixes of its line"
     fi
 }
 
@@ -538,6 +641,27 @@ for container in $(docker compose ps -q 2>/dev/null); do
     created=$(docker inspect --format '{{.Created}}' "$container" 2>/dev/null | cut -d. -f1 || true)
     info "$(printf '%-30s %s  (created: %s)' "$name" "$image" "$created")"
 done
+
+# The release of the bundled MariaDB, which the image's line tag does not
+# name: a database started without a pull keeps the release it had. Where
+# compose loads no configuration the sections below say so.
+mariadb_problem=""
+if [ "$compose_loads" = true ]; then
+    db_container=$(docker compose ps -q db 2>/dev/null | head -1 || true)
+    db_defined=0
+    if grep -qx 'db' <<< "$services"; then
+        db_defined=1
+    fi
+    db_version_output=""
+    db_compose="docker compose"
+    if [ -n "$db_container" ]; then
+        db_version_output=$(docker exec "$db_container" mariadbd --version 2>/dev/null \
+            || docker exec "$db_container" mariadb --version 2>/dev/null || true)
+        db_compose=$(compose_command_of "$db_container")
+    fi
+    info ""
+    report_mariadb "$db_container" "$db_defined" "$db_version_output" "$db_compose"
+fi
 
 # ── 7. Network connectivity ─────────────────────────────────────────────────
 
@@ -1139,6 +1263,12 @@ if [ -n "$app_container" ]; then
 
     # What the Notifications section found
     summarize_notifications
+fi
+
+# What Image Versions found about the bundled MariaDB: a warning, as the
+# stack itself may be healthy.
+if [ -n "$mariadb_problem" ]; then
+    warn "database: ${mariadb_problem} (see Image Versions)"
 fi
 
 # Host-side HTTP reachability in summary
