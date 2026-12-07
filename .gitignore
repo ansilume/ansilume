@@ -20,3 +20,6 @@ __pycache__/
 .phpmd.result-cache.php
 # Local Compose overrides, such as nginx on loopback for a dev stack (.env.example)
 /docker-compose.override.yml
+# The local knowledge graph of graphify (graphify-out/GRAPH_REPORT.md, graph.json),
+# rebuilt by its git hooks (`graphify hook install`); see CLAUDE.md, "graphify"
+/graphify-out/

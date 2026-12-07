@@ -34,6 +34,9 @@ release.tar.gz
 docker/adminer
 docker/mysql
 
+# The local knowledge graph of graphify (CLAUDE.md, "graphify"): never part of an image
+graphify-out
+
 # IDE / OS
 .idea
 .vscode

@@ -708,3 +708,15 @@ Every change should move toward:
 - more predictable operations
 
 When in doubt, build the thing an infrastructure team would trust to use.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- The graph is local: `graphify-out/` is git-ignored (`.gitignore`) and kept out of every image (`.dockerignore`), so a fresh clone has none until it is built. Set it up once per clone: `uv tool install graphifyy`, then `/graphify .` in Claude Code for the full graph (code by its syntax tree, docs, plans and screenshots by subagents), and `graphify hook install` for the git hooks that rebuild the code part in the background after each commit, checkout, merge and rebase. The hooks never read docs: after a change to `docs/`, `CLAUDE.md` or `README.md`, run `/graphify . --update`.
+- The hooks of `.claude/settings.json` (`graphify hook-guard`) do nothing where graphify is not installed. The graph only points to the code: CLAUDE.md, the tests and the code itself stay the authority, and the Push Workflow's suites decide what passes.
