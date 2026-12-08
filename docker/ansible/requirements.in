@@ -17,4 +17,4 @@ pip
 # ansible command, every job log included, then started with a
 # CryptographyDeprecationWarning. Lift once ansible-core no longer imports it
 # (AnsibleToolchainRunTest fails on any warning at the start).
-cryptography<51
+cryptography<52
