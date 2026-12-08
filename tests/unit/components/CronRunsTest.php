@@ -159,6 +159,14 @@ class CronRunsTest extends TestCase
      * looked for from 30 seconds after the one before, or the exception. If
      * this changes, the library was fixed.
      *
+     * dragonmantank/cron-expression 3.6.1 fixed the changes by less than an
+     * hour ("Fix run dates around DST transitions shorter than an hour"): up
+     * to 3.6.0 it found no run of 1:00 on Lord Howe Island on the night the
+     * clocks go forward by 30 minutes ("Impossible CRON expression"), and on
+     * the night they go back it went from 1:45 back to 1:30 again and again.
+     * The changes by an hour still run a time twice or an hour early, and
+     * Casablanca still loses a run.
+     *
      * @return array<string, array{0: string, 1: string, 2: string, 3: list<string>|string}>
      */
     public static function libraryProvider(): array
@@ -168,8 +176,8 @@ class CronRunsTest extends TestCase
             'runs 3:00 an hour early as well' => ['Europe/Berlin', '2026-10-24 22:30', '0 3 * * *', ['10-25 02:00 CET', '10-25 03:00 CET', '10-26 03:00 CET']],
             'runs 2:00 in the USA an hour early as well' => ['America/New_York', '2026-10-31 22:00', '0 2 * * *', ['11-01 01:00 EST', '11-01 02:00 EST', '11-02 02:00 EST']],
             'skips 3:00 in Casablanca on the night the clocks go forward' => ['Africa/Casablanca', '2026-03-21 22:00', '0 3 * * *', ['03-23 03:00 +01', '03-24 03:00 +01', '03-25 03:00 +01']],
-            'finds no run of 1:00 on Lord Howe Island' => ['Australia/Lord_Howe', '2026-10-03 12:00', '0 1 * * *', 'Impossible CRON expression'],
-            'goes back from 1:45 to 1:30 on Lord Howe Island, again and again' => ['Australia/Lord_Howe', '2027-04-03 14:40', '*/15 1 * * *', ['04-04 01:45 +11', '04-04 01:30 +11', '04-04 01:45 +11']],
+            'finds 1:00 on Lord Howe Island since 3.6.1' => ['Australia/Lord_Howe', '2026-10-03 12:00', '0 1 * * *', ['10-04 01:00 +1030', '10-05 01:00 +11', '10-06 01:00 +11']],
+            'goes on from 1:45 to the second 1:30 on Lord Howe Island since 3.6.1' => ['Australia/Lord_Howe', '2027-04-03 14:40', '*/15 1 * * *', ['04-04 01:45 +11', '04-04 01:30 +1030', '04-04 01:45 +1030']],
         ];
     }
 

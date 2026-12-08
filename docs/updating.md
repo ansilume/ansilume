@@ -129,7 +129,7 @@ Every build pulls its base image (`pull: true` in `docker-compose.yml`), so
 a base image rebuilt with security fixes, such as `php:8.2-fpm` with PHP
 8.2.35 for 2.12.1, arrives with the update. Up to 2.12.1 it did not, see
 [After updating from 2.12.1 or older](#after-updating-from-2121-or-older-base-images-the-deploy-role-nginx-130).
-The builds need Docker Hub (`php:8.5-fpm`, `composer:2.10`), which limits
+The builds need Docker Hub (`php:8.5-fpm`, `composer:2.11`), which limits
 anonymous pulls: `docker login` lifts the limit. When a build fails after
 `git pull`, the running containers already serve the new code without its
 migrations: fix the cause and run step 3 again, or go back to the release
@@ -186,6 +186,84 @@ Run the diagnostics script if anything looks wrong:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ansilume/ansilume/main/bin/diagnose | bash
 ```
+
+---
+
+## After updating from 2.16.4 or older: Composer 2.11, dependency fixes, queue jobs of a worker that stopped
+
+**The images are built with Composer 2.11.** Up to 2.16.4 they took the
+Composer binary from `composer:2.10`, a line that gets no fixes since
+Composer 2.11.0 (2026-10-29). Composer 2.10.3 is affected by
+GHSA-jhfp-4ppm-crmm (High, 8.8), which `--no-scripts` and `--no-plugins` do
+not prevent, and by four more advisories, fixed in 2.11.0, 2.11.2 and
+2.11.3. The
+prebuilt images run `composer install` in their build only; a source
+installation now pulls `composer:2.11` from Docker Hub when it builds (see
+[Manual update — source](#manual-update--source-git)).
+
+**Dependency fixes.** The release updates the PHP packages within their
+lines, among them these with advisories:
+
+- vlucas/phpdotenv 5.8.1 (GHSA-9wq6-fmxc-f5rf, GHSA-cj75-hrg2-rf88,
+  GHSA-v37r-475v-c294, GHSA-3jfq-76j9-qmgg: a crafted `.env` could crash
+  PHP or take long to parse),
+- egulias/email-validator 4.0.5 (GHSA-9h5m-6mj8-8r36: bytes after a domain
+  literal; Ansilume's mailer refused the control characters before it),
+- predis/predis 3.8.0 (GHSA-8hxw-46gv-qcm9; Ansilume does not use predis),
+- pdepend/pdepend 3.1.0 (GHSA-3v6p-9fw4-w68r; development only),
+- symfony/yaml 7.4.25 (parse times of deeply nested or aliased YAML, as in
+  a static inventory).
+
+`composer audit` reports none of these: they are advisories of the
+packages' repositories, outside the database it reads.
+
+**A runner without Docker stops on a `.env` with an unclosed quote.** A
+value that opens a double quote and does not close it, as
+`RUNNER_NAME="bare-runner-1`, made phpdotenv 5.6.3 drop that line and every
+line after it without a word, as long as no later line held a double
+quote: the runner ran without those settings. It now stops at its start
+with:
+
+```text
+Failed to parse dotenv file. Encountered a missing closing quote at ["bare-runner-1].
+```
+
+The message quotes the value, at most its first 80 bytes: when it is a
+secret, treat the output as one. (With a double quote on a later line,
+both releases stop, with `Encountered unexpected whitespace at […]`.)
+Close the quote, or remove it, and start the runner again. Docker Compose
+has always refused such a `.env` itself (`unterminated quoted value`), so
+this changes nothing for the containers of the compose files and the
+deploy role: only a runner installed without Docker (see
+[Running Without Docker](runners.md#running-without-docker)) reads its
+`.env` with phpdotenv alone. One more change of phpdotenv reaches the same
+runners: a comment with `="` in it, such as `# set X="y` or
+`A=1 # x="y`, made 5.6.3 drop the lines after it, which now take effect.
+Settings that were dropped before take effect now: check them.
+
+**A project sync or a lint run whose worker stopped runs again.** When
+the queue-worker stopped while it ran a job (a restart, an update, the
+kernel's OOM killer), the queue hands the job out again once the job's
+time limit has passed since a worker took it (3600 seconds for a project
+sync and a lint run). yii2-queue 2.3.8, up to 2.16.4, dropped it then
+without running it: a project stayed **Syncing** until the maintenance run
+reset it, and a lint run stayed queued on its page until the next save,
+Run Lint or sync of its project. yii2-queue 2.3.9 runs it again, as
+releases before 2.3.8 did; a sync and a lint run start anew. A
+notification delivery whose worker stopped is no different from before:
+its delivery stays claimed until the notification sweep gives it back,
+after 3 minutes, and the job that the queue hands out again (after 120
+seconds) finds it claimed and sends nothing.
+
+**Schedules: nothing changes.** The cron library (3.6.1) now finds the
+runs around the clock changes of Lord Howe Island, which change by 30
+minutes; Ansilume asks it only in UTC (`CronRuns`), so no stored next run
+moves.
+
+**Going back.** Nothing to do: this release changes no schema and no
+setting. Going back to 2.16.4 (see [Rollback](#rollback)) brings back the
+dependencies and the Composer 2.10 builds with their advisories, and the
+dropped queue jobs.
 
 ---
 
@@ -8708,6 +8786,13 @@ To roll back from the update after 2.16.2 (MariaDB 10.11.20 of the
 bundled database; no migration), pin 2.16.2: it needs nothing else, and
 the database stays on 10.11.20. See **Going back** at the end of
 [After updating from 2.16.2 or older](#after-updating-from-2162-or-older-mariadb-101120).
+
+To roll back from the update after 2.16.4 (Composer 2.11 and dependency
+fixes; no migration), pin 2.16.4: it needs nothing else. See **Going back**
+at the end of
+[After updating from 2.16.4 or older](#after-updating-from-2164-or-older-composer-211-dependency-fixes-queue-jobs-of-a-worker-that-stopped).
+2.16.4 brings back the dependencies with their advisories and drops the
+queue jobs of a worker that stopped: pin it only for as long as you must.
 
 ---
 

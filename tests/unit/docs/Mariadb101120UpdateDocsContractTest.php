@@ -43,13 +43,13 @@ final class Mariadb101120UpdateDocsContractTest extends TestCase
     private const PULL_QUICKSTART_SOURCE = "```bash\ndocker compose -f docker-compose.prebuilt.yml pull db && docker compose -f docker-compose.prebuilt.yml up -d db\n```";
 
     /**
-     * The section is the newest, the one of the release after 2.16.0
-     * follows it, and the rollback links to it under the anchor GitHub
-     * gives its heading.
+     * The section follows the one of the release after 2.16.4, the one of
+     * the release after 2.16.0 follows it, and the rollback links to it
+     * under the anchor GitHub gives its heading.
      */
-    public function testTheSectionIsTheNewest(): void
+    public function testTheSectionFollowsTheReleaseAfter2164(): void
     {
-        $this->assertUpdateSectionBetween(null, self::UPDATE_SECTION, AnsiblePathsUpdateDocsContractTest::UPDATE_SECTION);
+        $this->assertUpdateSectionBetween(Composer211UpdateDocsContractTest::UPDATE_SECTION, self::UPDATE_SECTION, AnsiblePathsUpdateDocsContractTest::UPDATE_SECTION);
         $this->assertSame(self::SECTION_ANCHOR, str_replace(' ', '-', (string)preg_replace('/[^a-z0-9 -]/', '', strtolower(ltrim(self::UPDATE_SECTION, '# ')))));
         $this->assertMentions(
             'To roll back from the update after 2.16.2 (MariaDB 10.11.20 of the bundled database; no migration), pin 2.16.2: it needs nothing else, and the database stays on 10.11.20. See **Going back** at the end of [After updating from 2.16.2 or older](#' . self::SECTION_ANCHOR . ').',

@@ -14,10 +14,10 @@ use Cron\CronExpression;
  * twice, as 2:00 to 2:59 does in Central Europe on the night the clocks go
  * back, at both, and a schedule at the hour after it at the second 2:00 as
  * well, an hour early; where the clocks change otherwise than by an hour or
- * by its rules for the change (Africa/Casablanca, Antarctica/Troll,
- * Australia/Lord_Howe) it also skips runs, runs at other times, finds no run
- * at all, so that the schedule shows no next run, or finds an earlier one
- * again (CronRunsTest pins each). Here:
+ * by its rules for the change (Africa/Casablanca, Antarctica/Troll) it also
+ * skips runs or runs at other times, and up to its 3.6.0 it found no run at
+ * all on Australia/Lord_Howe, so that the schedule showed no next run, or
+ * an earlier one again (CronRunsTest pins each). Here:
  * - a time that comes twice runs once, the first time, unless the minute or
  *   the hour field starts with an asterisk, as cron decides it: a schedule
  *   that runs every few minutes or every hour runs at each time that comes,

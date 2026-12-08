@@ -66,7 +66,7 @@ RUN pecl install redis && docker-php-ext-enable redis
 RUN pecl install pcov && docker-php-ext-enable pcov
 
 # Composer 2.6 printed dozens of deprecations on every install with PHP 8.5.
-COPY --from=composer:2.10 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.11 /usr/bin/composer /usr/bin/composer
 
 RUN if [ "${USER_ID}" != "0" ]; then \
         groupmod -g ${GROUP_ID} www-data && \

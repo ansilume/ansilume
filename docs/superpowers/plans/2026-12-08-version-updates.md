@@ -1,0 +1,188 @@
+# Version updates after 2.16.4: plan
+
+> Source: the version audit of 2026-12-08 (each component researched on primary
+> sources and verified by a second agent). Steps use checkbox (`- [ ]`) syntax;
+> tick them off as they land. Dates and versions are as checked on 2026-12-08:
+> check them again before a package starts.
+
+## Order
+
+| Package | What | Release |
+|---|---|---|
+| 1 | Composer 2.11 and the patch batch of the Composer packages | PATCH (2.16.5) with notes |
+| 2 | The Ansible toolchain: a supported ansible-core, collections jobs really use | MINOR (2.17.0) with notes |
+| 3 | Development images: Swagger UI, Adminer, Playwright, MailHog, dev-stack exposure | PLAIN |
+| 4 | Advisories that `composer audit` does not report | with package 1 or after it |
+| 5 | Planned moves with a date: MariaDB, Redis, Yii, PHP 8.6, dev-tool majors | each its own release |
+
+## Package 1: Composer 2.11 and the patch batch (PATCH)
+
+Why: `composer:2.10` gets no fixes since 2.11.0 (2026-10-29); 2.10.3 is
+affected by GHSA-jhfp-4ppm-crmm (High 8.8, `--no-scripts`/`--no-plugins` do not
+prevent it; the build stages run `composer install`), GHSA-374h-4mh9-7rpm,
+GHSA-w6hj-6587-3jh5, GHSA-c968-33g3-wh7p and GHSA-fm2w-xgf2-f9fh. Locked
+packages carry advisories that `composer audit` does not report (repository
+advisories outside the reviewed database).
+
+Status (2026-12-08): implemented, pending PUSH IT.
+
+- [x] `composer:2.10` → `composer:2.11` in the three Dockerfiles and the
+      manual source update; guard `tests/unit/docker/ComposerImageTest.php`
+      (one line tag for every image, at least `OLDEST_LINE` 2.11; fails on
+      2.10). The prebuilt composer stage builds with Composer 2.11.3.
+- [x] Named updates (`docker compose exec -T app composer update <names>
+      --with symfony/<pkg>:^7.4 … --optimize-autoloader`): phpdotenv 5.8.1
+      (phpoption 1.10, result-type 1.2), egulias 4.0.5, predis 3.8.0,
+      yii2-redis 2.1.3, yii2-queue 2.3.9, symfony/yaml 7.4.25, every other
+      symfony package to its newest 7.4 (process 7.4.24; a first run without
+      `--with` moved event-dispatcher to 8.1, taken back), symfony contracts
+      3.8.1 and polyfills, cron-expression 3.6.1, bacon-qr-code 3.1.1,
+      paragonie 3.1.5, doctrine/lexer 3.0.3, inputmask 5.0.10; dev: pdepend
+      3.1.0, php-cs-fixer 3.95.33 (no new fixes needed), phpunit 10.5.67,
+      nikic/php-parser 5.10, composer/semver 3.6, xdebug-handler 3.1,
+      cpu-core-counter 1.5. Stayed: otphp 11.5.2, phpstan 1.12.33,
+      composer/pcre 3.3.2 (held by its dependants).
+- [x] Floors: `vlucas/phpdotenv` `^5.8.1`, `yiisoft/yii2-queue` `~2.3.9`.
+- [x] Tests: `tests/unit/EnvFilesLoadTest.php` (.env.example, the
+      quickstart's .env, the runner's .env of docs/runners.md; regression:
+      an unclosed quote stops the load, 5.6.3 dropped the rest silently,
+      verified); `tests/integration/commands/RedeliveredQueueJobTest.php`
+      (a job whose worker died runs again, both queues; fails with 2.3.8's
+      Queue.php, verified); `CronRunsTest::libraryProvider` — 3.6.1 fixed
+      the Lord Howe cases (CronRuns unchanged, `CronRuns` docblock and
+      CLAUDE.md updated); `schedule/check` clean.
+- [x] Update notes `## After updating from 2.16.4 or older: Composer 2.11,
+      dependency fixes, queue jobs of a worker that stopped`, Rollback
+      paragraph, `Composer211UpdateDocsContractTest`; the MariaDB section's
+      test now names it as its newer neighbour.
+- [ ] PUSH IT: all five suites, commit, `./bin/release patch --notes` (why:
+      Composer 2.10 advisories, phpdotenv/egulias/predis advisories; what
+      operators do: nothing, a runner without Docker checks its .env for an
+      unclosed quote).
+
+Found on the way: Docker Compose refuses a `.env` with an unclosed quote
+itself (`unterminated quoted value`), so the stricter phpdotenv only
+reaches runners installed without Docker. Review (2026-12-08, 7 findings,
+all fixed in the notes): a BOM was already stripped by 5.6.3 (no change);
+a notification delivery gains nothing from yii2-queue 2.3.9 (its claim
+stays until the notification sweep, `STALE_SENDING_SECONDS`), only syncs
+and lint runs run again; Compose's message names the path and the last
+line; with a later `"` both phpdotenv releases stop with "unexpected
+whitespace"; the message quotes at most 80 bytes; a project sync also
+clears a lint mark. Checked and fine: `composer audit` exit codes are the
+same on 2.11.3 (bin/tests-lint.sh, LintSuiteComposerAuditTest and
+docs/ci.md still name 2.10 in prose).
+
+## Package 2: the Ansible toolchain (MINOR)
+
+Why: the images install Debian trixie's `ansible` (ansible-core 2.19.11). 2.19 is
+past its end of life (Nov 2026); 2.19.11 lacks CVE-2026-89091, CVE-2026-105929,
+CVE-2026-84503 (fixed in 2.19.15) and CVE-2026-130644 (fixed only in 2.20.12,
+2.21.7, 2.22.1). The images' `ansible-galaxy collection install --force
+--ignore-certs community.general ansible.posix community.crypto` installs into
+`/root/.ansible`, which no job reads: jobs run Debian's bundle `ansible`
+12.0.0 (ansible.posix 2.1.0 with CVE-2026-11837 in `authorized_key`,
+community.general 11.2.1 unmaintained, community.crypto 3.0.3), and
+`--ignore-certs` downloads without TLS verification.
+
+- [ ] ansible-core from PyPI in its own venv (`/opt/ansible`, no
+      `--system-site-packages`), pinned exactly: 2.22.1 (EOL May 2028) or, if
+      2.22's callback/masking changes break the callback plugin, 2.21.7 (EOL
+      Nov 2027). ansible-lint and ansible-compat pinned in the same venv.
+      Symlink `ansible*` and `ansible-lint` into `/usr/local/bin`. All three
+      Dockerfiles.
+- [ ] Keep the libraries playbooks rely on (dnspython, httplib2, jinja2,
+      netaddr, jmespath, passlib, pywinrm with pyspnego/requests-ntlm/gssapi,
+      xmltodict, kerberos, legacycrypt, cryptography, PyYAML …): pinned in a
+      requirements file; paramiko is not installed today.
+- [ ] Decide: the full community bundle (pip `ansible==15.1.0` / `14.7.0`) or
+      only named collections. Removing apt `ansible` drops about 100 bundled
+      collections that customers' playbooks may use silently.
+- [ ] Collections pinned, installed into `/usr/share/ansible/collections`,
+      without `--ignore-certs`; check as www-data with
+      `ansible-galaxy collection list` that jobs see them.
+- [ ] Callback plugin (`ansible/callback_plugins/ansilume_callback.py`): 2.22
+      hands results already masked (`$REDACTED$`), no
+      `VALUE_SPECIFIED_IN_NO_LOG_PARAMETER`. Job log tests.
+- [ ] Re-test SSH password credentials (`CredentialInjector`, SSH_ASKPASS,
+      docs/credentials.md), vault (`tests/fixtures/vault/README.md` names 2.19.11),
+      lint (`LintService::SKIP_VERSION_CHECK`), inventory parsing, selftest.
+- [ ] Guard test (e.g. `AnsibleToolchainTest`): the same pins in all three
+      Dockerfiles, a supported ansible-core line, no `--ignore-certs`,
+      collections into a system path, update notes when the line moves.
+- [ ] `docs/runners.md` "Requirements": "Ansible 2.14+" → the supported floor.
+- [ ] Update notes: collection versions jobs use change (community.general
+      11 → 14 removes modules and options; list them), bundled collections
+      that are gone, old runner images keep the old toolchain until pulled
+      (one runner group can behave differently per runner).
+- [ ] Dependabot: a `pip` entry for the requirements file.
+
+## Package 3: development images (PLAIN)
+
+- [ ] `swaggerapi/swagger-ui:v5.17.14` (Alpine 3.19 EOL, nginx 1.26) →
+      `v5.36.0`, pinned with digest; check `SWAGGER_JSON_URL` and that the
+      OpenAPI 3.1 spec renders.
+- [ ] `adminer:4-standalone` (no longer built; CVE-2026-25892 and four more) →
+      `adminer:6.3.x-standalone` with digest. `docker/adminer/index.php` breaks
+      (namespace `Adminer\Adminer` since 5.0, CSRF token on login since 6.x):
+      drop the auto-login, credentials are typed.
+- [ ] Playwright: `mcr.microsoft.com/playwright:v1.52.0-noble` vs
+      `"@playwright/test": "^1.55.1"` without a lockfile → image, package and a
+      committed `package-lock.json` on the same version (1.65.2), `npm ci`.
+- [ ] MailHog (unmaintained since 2020, CVE-2022-50908, amd64 only) → Mailpit
+      `axllent/mailpit` pinned, keep the service name `mailhog`; the E2E specs
+      use `/api/v2` (Mailpit `/api/v1`); `secrets.spec.ts:23` relies on
+      MailHog's 404 answer.
+- [ ] Dev-stack exposure: gii (`config/web.php`) and debug (`config/debug.php`)
+      allow every IP and nginx listens on every address
+      (`${NGINX_PORT:-8080}:80`): whoever reaches a dev stack can write and
+      run code through gii. At least a `bin/diagnose` warning; binding to
+      loopback by default needs update notes and `ComposeIsolationTest`.
+- [ ] Dependabot: `composer`, `npm` (tests/e2e), `docker`, `docker-compose`,
+      ignoring minor/major of the guarded images (mariadb, redis, nginx, php).
+
+## Package 4: advisories that `composer audit` misses
+
+`composer audit` found none of the advisories of phpdotenv, egulias, predis and
+pdepend (repository advisories, not in the reviewed database). A check of the
+locked packages against OSV (or the repositories' advisories) in the lint
+suite, judged by exit code as the suites require, so that the next one is
+found the day it is published.
+
+- [ ] Design the check (network source, offline behaviour, allow-list with reasons).
+- [ ] Guard test in the style of `LintSuiteComposerAuditTest`.
+
+## Package 5: planned moves
+
+- [ ] **MariaDB line** (10.11 supported until 2028-02-16): in 2027, target
+      **12.3** (until 2029-06-12), not 11.8 (until 2028-06-04, only four months
+      longer); re-check whether 13.3 is GA. Before or with it: the db health
+      check `mysqladmin ping` (docker-compose.yml, docker-compose.prebuilt.yml,
+      deploy template) → `healthcheck.sh --connect --innodb_initialized`;
+      `mysqldump` → `mariadb-dump` (bin/quickstart, docs/updating.md,
+      docs/deployment.md) — both can change already on 10.11;
+      `MARIADB_AUTO_UPGRADE`; `MariadbImageTest::OLDEST_LINE`, the three places,
+      `MARIADB_MIN_VERSION`, README badge, update notes with backup first.
+      Watch for 10.11.21 (expected ~February 2027): raise `MARIADB_MIN_VERSION`
+      with notes.
+- [ ] **Redis 8.12** (8.10 security-only since 2026-11-22, probably until
+      ~2027-05-22): RDB 15 → 17, way back only with the volume removed; README
+      badge, CLAUDE.md, `RedisImageTest::testAMoveOfTheLineWithoutUpdateNotesIsFound`
+      must be adapted; go straight to 8.12.2 or later.
+- [ ] **Yii 2.0.56** when released (DateValidator fix for PHP 8.5.12+), together
+      with yii2-redis. **Yii 2.0 ends 2027-11-23** (security only since
+      2026-11-23): put it on the roadmap.
+- [ ] **PHP 8.6**: blocked until ezyang/htmlpurifier releases `~8.6.0`; then
+      phpredis/pcov through PIE or phpize (fpm images are ZTS, no PECL).
+- [ ] **Dev-tool majors**: PHPStan 2 (also fix `bin/tests-phpstan.sh`, which
+      uses `|| true` and a marker instead of the exit code), PHPUnit 12.5/13.x
+      (1,198 `@dataProvider` doc comments, 40 stub helpers), phpcs 4 (exit
+      codes, STDERR), phpcpd 9 (PHP 8.4, new findings); unlocks PHP 8.4 syntax.
+- [ ] **Symfony stays on 7.4 LTS only by hand**: composer.json names only
+      symfony/yaml; php-cs-fixer, phpmd, pdepend, symfony/mailer and
+      yii2-queue 2.3.9 allow 8.x of the others, so a plain `composer update`
+      moves them to a non-LTS line. Add a guard (every symfony/* of the lock,
+      contracts and polyfills aside, on 7.4) or document
+      `--with symfony/<pkg>:^7.4`; plan the move to Symfony 8.4 LTS.
+- [ ] **CLAUDE.md roadmap**: MariaDB item names 12.3; Yii 2.0 EOL; Redis item
+      with the 8.12 GA date.
