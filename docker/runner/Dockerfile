@@ -33,28 +33,62 @@ FROM php:8.5-cli
 # scan stopped 2.16.3 (tests/unit/docker/DebianPackageUpgradeTest.php).
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 
-# ansible-lint lives in its own virtualenv. Installing it into the system
-# interpreter (pip --break-system-packages) collides with the Debian-managed
-# python3-cryptography that the apt `ansible` package depends on: pip tries
-# to uninstall the Debian package and the image build fails. Inside a venv
-# pip installs newer dependencies next to (shadowing) the system ones instead.
-# --system-site-packages lets ansible-lint reuse the apt ansible-core, so it
-# lints with the exact Ansible version that executes the playbooks and does
-# not warn about a second `ansible` binary on PATH.
+# Debian's Python libraries that modules and plugins of playbooks use; Ansible
+# itself comes from PyPI below.
 RUN apt-get update && apt-get install -y \
     curl \
     git \
     openssh-client \
     sudo \
-    ansible \
+    python3-cryptography \
+    python3-dnspython \
+    python3-httplib2 \
+    python3-jinja2 \
+    python3-jmespath \
+    python3-kerberos \
+    python3-libcloud \
+    python3-netaddr \
+    python3-packaging \
+    python3-passlib \
+    python3-selinux \
+    python3-winrm \
+    python3-xmltodict \
+    python3-yaml \
     python3-pip \
     python3-venv \
     libzip-dev \
     libffi-dev \
-    && apt-get clean && rm -rf /var/lib/apt/lists/* \
-    && python3 -m venv --system-site-packages /opt/ansible-lint \
-    && /opt/ansible-lint/bin/pip install --no-cache-dir ansible-lint \
-    && ln -s /opt/ansible-lint/bin/ansible-lint /usr/local/bin/ansible-lint
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Ansible from PyPI, in one virtualenv (/opt/ansible): the community package
+# `ansible` with its collections, the ansible-core it was released with, and
+# ansible-lint, which so lints with the Ansible that runs the playbooks. Every
+# package is pinned with its hash in docker/ansible/requirements.txt
+# (tests/unit/docker/AnsibleToolchainTest.php). Up to 2.16.5 the images ran
+# Debian's `ansible` (ansible-core 2.19, past its end of life in November
+# 2026), and the collections an extra ansible-galaxy step installed, without
+# TLS verification, landed in /root/.ansible, which no job read.
+# --system-site-packages keeps the Python libraries of the Debian packages
+# above (pywinrm, kerberos, selinux, jmespath, netaddr ...) in reach of
+# Ansible; --ignore-installed installs every pinned package into the venv,
+# whether Debian has it or not. The commands are linked into /usr/local/bin.
+# The venv is on PATH, last, for ansible-lint, which otherwise warns "PATH
+# altered" on every run: first, interpreter discovery would pick its
+# python3.13 for a localhost that the inventory names, which keeps running
+# on /usr/bin/python3.13. Ansible's implicit localhost (no such entry) runs
+# on the venv's Python, the one that runs ansible-playbook.
+COPY docker/ansible/requirements.txt /tmp/ansible-requirements.txt
+# pip first, on its own and without --ignore-installed, so that it replaces
+# the pip venv takes from Debian: laid over it, that pip's metadata stayed
+# (AnsibleToolchainRunTest).
+RUN python3 -m venv --system-site-packages /opt/ansible \
+    && awk '/^[a-z]/ { p = /^pip==/ } p' /tmp/ansible-requirements.txt > /tmp/pip-requirements.txt \
+    && /opt/ansible/bin/pip install --no-cache-dir --require-hashes -r /tmp/pip-requirements.txt \
+    && /opt/ansible/bin/pip install --no-cache-dir --require-hashes --ignore-installed \
+        -r /tmp/ansible-requirements.txt \
+    && rm /tmp/ansible-requirements.txt /tmp/pip-requirements.txt \
+    && ln -s /opt/ansible/bin/ansible* /usr/local/bin/
+ENV PATH="${PATH}:/opt/ansible/bin"
 
 # Only the extensions the runner actually needs. ffi lets the runner process
 # mark itself non-dumpable, so playbooks cannot read its environment through
@@ -62,15 +96,6 @@ RUN apt-get update && apt-get install -y \
 # environment; see docs/runners.md ("What playbooks can see").
 RUN docker-php-ext-install pcntl zip ffi
 
-# Pre-install Ansible collections that Ansilume playbooks commonly
-# rely on. community.general carries the `onepassword` / `hashi_vault`
-# lookups, posix the `ansible.posix.*` modules — pulling them into the
-# image means operators don't have to bake their own runner just to use
-# a 1Password service-account token in an extra_var.
-RUN ansible-galaxy collection install --force --ignore-certs \
-        community.general \
-        ansible.posix \
-        community.crypto
 
 # Application source
 WORKDIR /var/www

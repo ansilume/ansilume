@@ -60,7 +60,12 @@ class RunnerVaultModeAnsibleTest extends TestCase
         file_put_contents(
             $this->project . '/site.yml',
             "---\n- name: Read a vaulted variable\n  hosts: localhost\n  gather_facts: false\n  vars_files:\n    - vault.yml\n"
-            . "  tasks:\n    - name: Show it\n      ansible.builtin.debug:\n        msg: \"secret={{ secret_var }}\"\n"
+            . "  tasks:\n    - name: Show it\n      ansible.builtin.debug:\n        msg: \"secret={{ secret_var | hash('sha1') }}\"\n"
+        );
+        file_put_contents(
+            $this->project . '/named.yml',
+            "---\n- name: Name a task after a vaulted variable\n  hosts: localhost\n  gather_facts: false\n  vars_files:\n    - vault.yml\n"
+            . "  tasks:\n    - name: \"Deploy {{ secret_var }}\"\n      ansible.builtin.debug:\n        msg: named\n"
         );
         file_put_contents(
             $this->project . '/plain.yml',
@@ -86,9 +91,27 @@ class RunnerVaultModeAnsibleTest extends TestCase
         [$exitCode, $output] = $this->runPlaybook(['vault_password_source' => 'ansilume'], self::ANSILUME_PASSWORD);
 
         $this->assertSame(0, $exitCode, $output);
-        $this->assertStringContainsString('secret=' . self::PLAINTEXT, $output);
+        $this->assertStringContainsString(self::decrypted(), $output);
         $this->assertScriptNeverRan();
         $this->assertStringNotContainsStringIgnoringCase('prompt', $output);
+    }
+
+    /**
+     * Regression: ansible-core 2.22 masks a vaulted value in the job log, but
+     * the callback plugin wrote the task names to the task records itself,
+     * unmasked, so the job's task list showed the plaintext.
+     */
+    public function testRegressionTheTaskRecordsMaskAVaultedTaskName(): void
+    {
+        $this->cfg('');
+
+        [$exitCode, $output] = $this->runPlaybook(['vault_password_source' => 'ansilume'], self::ANSILUME_PASSWORD, 'named.yml');
+
+        $this->assertSame(0, $exitCode, $output);
+        $records = (string)file_get_contents($this->dir . '/tasks.ndjson');
+        $this->assertStringContainsString('"name": "Deploy $REDACTED$"', $records);
+        $this->assertStringNotContainsString(self::PLAINTEXT, $records);
+        $this->assertStringNotContainsString(self::PLAINTEXT, $output);
     }
 
     /**
@@ -146,7 +169,7 @@ class RunnerVaultModeAnsibleTest extends TestCase
         [$exitCode, $output] = $this->runPlaybook($payload, self::ANSILUME_PASSWORD);
 
         $this->assertSame(0, $exitCode, $output);
-        $this->assertStringContainsString('secret=' . self::PLAINTEXT, $output);
+        $this->assertStringContainsString(self::decrypted(), $output);
         $this->assertFileExists($this->dir . '/SCRIPT-RAN', "the repository's vault settings apply as before");
     }
 
@@ -180,6 +203,17 @@ class RunnerVaultModeAnsibleTest extends TestCase
     }
 
     // -- Helpers ------------------------------------------------------------------
+
+    /**
+     * What the playbook prints once it decrypted the variable: its SHA-1.
+     * ansible-core 2.22 prints a vaulted value, and text made from it, as
+     * $REDACTED$; up to 2.16.5 the playbook printed the plaintext, which the
+     * images' ansible-core 2.19 showed.
+     */
+    private static function decrypted(): string
+    {
+        return 'secret=' . sha1(self::PLAINTEXT);
+    }
 
     /**
      * Builds and runs the command exactly like RunnerController::executeJob:

@@ -17,6 +17,17 @@ import time
 
 from ansible.plugins.callback import CallbackBase
 
+try:
+    # ansible-core 2.22 masks registered secrets (vault values, no_log
+    # options, passwords) as $REDACTED$ in what it prints and in result._result,
+    # but not in what a callback writes itself: a task named after a vaulted
+    # variable showed it in plain text on the job's task list while the job
+    # log masked it.
+    from ansible.module_utils.secrets import mask_secrets
+except ImportError:  # ansible-core before 2.22 registers no secrets
+    def mask_secrets(value):
+        return value
+
 
 class CallbackModule(CallbackBase):
     CALLBACK_VERSION = 2.0
@@ -52,9 +63,9 @@ class CallbackModule(CallbackBase):
         raw   = result._result or {}
         self._write({
             'seq':         self._seq,
-            'name':        task.get_name(),
-            'action':      task.action,
-            'host':        result._host.get_name(),
+            'name':        mask_secrets(str(task.get_name())),
+            'action':      mask_secrets(str(task.action)),
+            'host':        mask_secrets(str(result._host.get_name())),
             'status':      status,
             'changed':     bool(raw.get('changed', False)),
             'duration_ms': int((time.time() - start) * 1000),

@@ -173,8 +173,9 @@ class LintService extends Component
      * end of every run, caches only an answer that came, and without
      * internet access every run waited for the check's timeout of 10 seconds
      * (12.1 seconds per run instead of 2.0 with outbound traffic dropped).
-     * In ansible-lint 26.10 PRE_COMMIT=1 has exactly that one effect (its
-     * only use in ansiblelint). Never --offline instead: it would also skip
+     * In ansible-lint 26.10 and 26.11.1 (docker/ansible/requirements.txt)
+     * PRE_COMMIT=1 has exactly that one effect (its only use in
+     * ansiblelint). Never --offline instead: it would also skip
      * installing the roles and collections of a project's requirements.yml
      * and drop the lock of the checkout's cache, and so change the results.
      * Not taken from the server's environment: SubprocessEnvironment does

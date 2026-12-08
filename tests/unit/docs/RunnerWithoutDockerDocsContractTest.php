@@ -9,6 +9,7 @@ use app\components\PlaybookEnvironment;
 use app\components\RunnerHttpClient;
 use app\components\RunnerTokenResolver;
 use app\tests\unit\components\SilentController;
+use app\tests\unit\docker\AnsibleToolchainTest;
 use PHPUnit\Framework\TestCase;
 use yii\console\ExitCode;
 
@@ -208,7 +209,7 @@ class RunnerWithoutDockerDocsContractTest extends TestCase
                 'the `composer` package of Alpine 3.24 or later works too',
                 'The `composer` package of Debian 12 does not: it installs its PHP extensions for PHP 8.4, the default of packages.sury.org',
                 '`' . self::DEBIAN_COMPOSER_FAILED . '`',
-                'sudo apt-get install php8.5-cli php8.5-curl php8.5-zip git ansible openssh-client',
+                'sudo apt-get install php8.5-cli php8.5-curl php8.5-zip git openssh-client',
                 'curl -fsSLO https://getcomposer.org/download/latest-2.x/composer.phar',
                 'curl -fsSLO https://getcomposer.org/download/latest-2.x/composer.phar.sha256sum',
                 'sha256sum -c composer.phar.sha256sum',
@@ -217,6 +218,47 @@ class RunnerWithoutDockerDocsContractTest extends TestCase
         ) {
             $this->assertMentions($needle, $prerequisites, 'The prerequisites of runners.md');
         }
+    }
+
+    /**
+     * Review finding: the runner without Docker installed no Python
+     * libraries of the images once Debian's `ansible`, which brought them
+     * along, was gone: the prerequisites install the same ones as
+     * docker/runner/Dockerfile, with python3-venv, in one line, which the
+     * update notes of the release after 2.16.5 repeat.
+     */
+    public function testRegressionTheRunnerGetsThePythonLibrariesOfTheImages(): void
+    {
+        $prerequisites = $this->section(self::RUNNERS, '### Prerequisites');
+        $this->assertSame(1, preg_match('/^sudo apt-get install (python3-venv python3-\S.*)$/m', $prerequisites, $line), 'The prerequisites install the Python libraries.');
+        $packages = explode(' ', $line[1]);
+        $this->assertSame('python3-venv', array_shift($packages));
+        $this->assertSame(AnsibleToolchainTest::debianPythonLibrariesOf(), $packages);
+        $this->assertStringContainsString("\n{$line[0]}\n", $this->section('docs/updating.md', AnsibleToolchainUpdateDocsContractTest::UPDATE_SECTION));
+    }
+
+    /**
+     * The runner runs the Ansible of the images: the toolchain that
+     * docker/ansible/requirements.txt of the checkout pins with hashes, in
+     * /opt/ansible, with its commands in /usr/local/bin, where the runner
+     * and systemd find them; every update installs it again. Up to 2.16.5
+     * the docs installed the distribution's `ansible` (Debian 13: ansible-core
+     * 2.19, past its end of life in November 2026).
+     */
+    public function testRegressionAnsibleComesFromThePinnedRequirementsOfTheCheckout(): void
+    {
+        $install = 'sudo /opt/ansible/bin/pip install --require-hashes -r docker/ansible/requirements.txt';
+        $setup = $this->flat(self::RUNNERS, self::SETUP);
+        foreach (['sudo python3 -m venv --system-site-packages /opt/ansible', $install, 'sudo ln -sf /opt/ansible/bin/ansible* /usr/local/bin/'] as $needle) {
+            $this->assertMentions($needle, $setup, 'The setup of runners.md');
+        }
+        $this->assertMentions("and `{$install}` there for the Ansible of the release", $setup, 'The update of runners.md');
+
+        preg_match('/^ansible==(\S+)$/m', $this->read('docker/ansible/requirements.in'), $ansible);
+        $prerequisites = $this->flat(self::RUNNERS, '### Prerequisites');
+        $this->assertMentions('Python 3.13 or later', $prerequisites, 'The prerequisites of runners.md');
+        $this->assertMentions("`ERROR: No matching distribution found for ansible=={$ansible[1]}`", $prerequisites, 'The prerequisites of runners.md');
+        $this->assertStringNotContainsString(' ansible openssh-client', $prerequisites, 'The distribution\'s ansible is not the one of the images.');
     }
 
     /**

@@ -419,8 +419,14 @@ If you prefer to run the runner directly on a host:
   traces of errors, which could otherwise show the first 15 characters of a
   password, a token or a survey answer in the runner's logs
 - Composer 2, run with that PHP (see below)
-- Ansible 2.14+
-- `ansible-lint` (optional, for linting jobs)
+- Python 3.13 or later (`python3 --version`), for the Ansible of the images:
+  the community package `ansible` with its collections, ansible-core and
+  ansible-lint at the versions that `docker/ansible/requirements.txt` of
+  the checkout pins, installed into `/opt/ansible` (see [Setup](#setup)).
+  On an older Python, pip stops with
+  `ERROR: No matching distribution found for ansible==15.1.0`: create the
+  venv with a newer Python of the host, such as `python3.13` of the
+  deadsnakes PPA on Ubuntu 24.04
 - OpenSSH client (for SSH-based connections)
 - Git (for project sync)
 
@@ -431,8 +437,11 @@ vault password source is "Ansilume only", the runner starts
 environment, whose `PATH` is the runner's unless a Token credential sets
 `PATH`. systemd gives a service its own default `PATH` without your
 shell's additions, such as the `bin` directory of a pipx or virtualenv
-Ansible; name it in the unit
-(`Environment=PATH=/opt/ansible/bin:/usr/local/bin:/usr/bin:/bin`). A
+Ansible: link its commands into `/usr/local/bin`, as [Setup](#setup)
+does, or name the directory in the unit, last
+(`Environment=PATH=/usr/local/bin:/usr/bin:/bin:/opt/ansible/bin`), so
+that interpreter discovery keeps picking the system's Python for a
+localhost the inventory names, as in the images. A
 wrapper script needs the interpreter it names; one that PHP starts itself
 (`git`, and `ansible-playbook` for projects whose vault password source is
 "Ansilume and repository") also needs a `#!` line, or it does not start.
@@ -475,7 +484,8 @@ for PHP 8.4, the default of packages.sury.org, and on PHP 8.5 stops with
 Debian and Ubuntu, once packages.sury.org or `ppa:ondrej/php` is set up:
 
 ```bash
-sudo apt-get install php8.5-cli php8.5-curl php8.5-zip git ansible openssh-client
+sudo apt-get install php8.5-cli php8.5-curl php8.5-zip git openssh-client
+sudo apt-get install python3-venv python3-cryptography python3-dnspython python3-httplib2 python3-jinja2 python3-jmespath python3-kerberos python3-libcloud python3-netaddr python3-packaging python3-passlib python3-selinux python3-winrm python3-xmltodict python3-yaml
 curl -fsSLO https://getcomposer.org/download/latest-2.x/composer.phar
 curl -fsSLO https://getcomposer.org/download/latest-2.x/composer.phar.sha256sum
 sha256sum -c composer.phar.sha256sum                      # composer.phar: OK
@@ -505,6 +515,12 @@ cd /var/www
 
 # PHP dependencies (no dev), with Composer on PHP 8.5
 composer install --no-dev
+
+# Ansible as in the images: the pinned toolchain of the checkout, with its
+# commands in /usr/local/bin, where the runner and systemd find them
+sudo python3 -m venv --system-site-packages /opt/ansible
+sudo /opt/ansible/bin/pip install --require-hashes -r docker/ansible/requirements.txt
+sudo ln -sf /opt/ansible/bin/ansible* /usr/local/bin/
 
 # The runtime directories, which only the runner's user may enter
 sudo install -d -o ansilume -g ansilume -m 0750 runtime runtime/projects \
@@ -542,7 +558,9 @@ update: with it, Composer reads every directory of `/var/www` and stops
 at `runtime/`, which only the runner's user may enter, with
 `RecursiveDirectoryIterator::__construct(/var/www/runtime): Failed to open directory: Permission denied`.
 To update the runner, run `git pull` and `composer install --no-dev` in
-`/var/www` as the account that owns the code, then restart the runner
+`/var/www` as the account that owns the code, and
+`sudo /opt/ansible/bin/pip install --require-hashes -r docker/ansible/requirements.txt`
+there for the Ansible of the release, then restart the runner
 (`sudo systemctl restart ansilume-runner`); what a release needs besides
 is in [updating.md](updating.md).
 

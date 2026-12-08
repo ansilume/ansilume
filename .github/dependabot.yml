@@ -1,7 +1,11 @@
 # Dependabot proposes updates of the actions the workflows use. They are
 # pinned to the commit of their release, with the release in a comment
 # (tests/unit/config/WorkflowActionPinTest.php), and Dependabot updates both:
-# one pull request a month for all of them.
+# one pull request a month for all of them. It also proposes updates of the
+# Ansible toolchain of the images (docker/ansible: requirements.in and the
+# lock pip-compile makes of it, with hashes; AnsibleToolchainTest), one pull
+# request a week: a new ansible-core line needs update notes, which the
+# tests require before such a pull request passes.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -10,5 +14,13 @@ updates:
       interval: monthly
     groups:
       actions:
+        patterns:
+          - "*"
+  - package-ecosystem: pip
+    directory: /docker/ansible
+    schedule:
+      interval: weekly
+    groups:
+      ansible-toolchain:
         patterns:
           - "*"

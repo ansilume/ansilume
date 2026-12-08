@@ -59,9 +59,9 @@ final class Composer211UpdateDocsContractTest extends TestCase
      */
     private const COMPOSE_REFUSAL = 'Docker Compose has always refused such a `.env` itself (`unterminated quoted value`)';
 
-    public function testTheSectionIsTheNewest(): void
+    public function testTheSectionFollowsTheReleaseAfter2165(): void
     {
-        $this->assertUpdateSectionBetween(null, self::UPDATE_SECTION, Mariadb101120UpdateDocsContractTest::UPDATE_SECTION);
+        $this->assertUpdateSectionBetween(AnsibleToolchainUpdateDocsContractTest::UPDATE_SECTION, self::UPDATE_SECTION, Mariadb101120UpdateDocsContractTest::UPDATE_SECTION);
         $this->assertSame(self::SECTION_ANCHOR, str_replace(' ', '-', (string)preg_replace('/[^a-z0-9 -]/', '', strtolower(ltrim(self::UPDATE_SECTION, '# ')))));
         $this->assertMentions(
             'To roll back from the update after 2.16.4 (Composer 2.11 and dependency fixes; no migration), pin 2.16.4: it needs nothing else. See **Going back** at the end of [After updating from 2.16.4 or older](#' . self::SECTION_ANCHOR . ').',

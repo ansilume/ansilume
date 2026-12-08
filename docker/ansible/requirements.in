@@ -1,0 +1,20 @@
+# The Ansible toolchain of the images (docker/php/Dockerfile,
+# docker/php/Dockerfile.prod, docker/runner/Dockerfile): the community package
+# `ansible` (its collections), the ansible-core it was released with, and
+# ansible-lint. requirements.txt pins them and every dependency with hashes;
+# make it anew after a change here, from the root of the checkout (one line:
+# pip joins a line that ends with a backslash with the next, comments too):
+#
+#   docker run --rm -v "$PWD/docker/ansible":/work -w /work php:8.5-cli sh -c 'apt-get update -qq && apt-get install -y -qq python3-venv && python3 -m venv /tmp/pt && /tmp/pt/bin/pip install -q pip-tools && /tmp/pt/bin/pip-compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --output-file=requirements.txt requirements.in && chown "$(stat -c %u:%g requirements.in)" requirements.txt'
+ansible==15.1.0
+ansible-core==2.22.1
+ansible-lint==26.11.1
+# The venv's own pip, which python3 -m venv takes from Debian (25.1.1 in
+# December 2026, with six advisories that the release scan lists): the
+# install of the lock moves it to the pinned release.
+pip
+# cryptography 51 deprecates DSA, which ansible-core 2.22.1 imports: every
+# ansible command, every job log included, then started with a
+# CryptographyDeprecationWarning. Lift once ansible-core no longer imports it
+# (AnsibleToolchainRunTest fails on any warning at the start).
+cryptography<51

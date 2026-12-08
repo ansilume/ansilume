@@ -148,7 +148,7 @@ class LintServiceEnvironmentTest extends TestCase
      * itself after every run and cached only an answer that came, so without
      * internet access every run waited for the check's timeout of 10
      * seconds (12.1 seconds instead of 2.0). PRE_COMMIT=1 makes ansible-lint
-     * 26.10 skip exactly that check, and it reaches the process, whatever
+     * 26.10 and 26.11.1 skip exactly that check, and it reaches the process, whatever
      * the server's environment says: SubprocessEnvironment does not forward
      * it (here the server has PRE_COMMIT=0).
      */

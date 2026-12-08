@@ -189,6 +189,182 @@ curl -fsSL https://raw.githubusercontent.com/ansilume/ansilume/main/bin/diagnose
 
 ---
 
+## After updating from 2.16.5 or older: Ansible 15 on ansible-core 2.22
+
+**The images run Ansible 15.1.0 on ansible-core 2.22.1.** Up to 2.16.5
+the app and runner images installed Debian 13's `ansible` 12.0.0 on
+ansible-core 2.19.11. ansible-core 2.19 reached its end of life in
+November 2026, and 2.19.11 lacks the fixes of CVE-2026-89091,
+CVE-2026-105929 and CVE-2026-84503 (2.19.15) and of CVE-2026-130644
+(2.20.12, 2.21.7, 2.22.1): `ansible-galaxy`, which ansible-lint runs for
+the `requirements.yml` of a project, could write outside its directories,
+and the `git` module could read wrong parameters from a repository. Its
+ansible.posix 2.1.0 had CVE-2026-11837 (`authorized_key` run as root
+followed symlinks; fixed in 2.2.1). The images now install from PyPI,
+into `/opt/ansible`, the community package `ansible` 15.1.0 with its 92
+collections, ansible-core 2.22.1 and ansible-lint 26.11.1, every package
+pinned with its hash in `docker/ansible/requirements.txt`. ansible-core
+2.22 gets fixes until its end of life in May 2028. The modules of a job on
+a localhost that its inventory names, as the Selftest's does, still run on
+the image's `/usr/bin/python3.13`, with the same Python libraries as
+before (pywinrm, kerberos, selinux, jmespath, netaddr …). A play on
+`hosts: localhost` whose inventory does not name localhost (Ansible's
+implicit localhost) runs its modules on the Python that runs
+`ansible-playbook`, as before: that is now the one of `/opt/ansible`
+instead of `/usr/bin/python3`. It sees the same libraries, but takes the
+venv's newer copies of those the venv has (cryptography 50 instead of 43,
+PyYAML 6.0.4 instead of 6.0.2); set `ansible_python_interpreter:
+/usr/bin/python3` for localhost to keep the old one. SDKs that collections need, such as boto3, proxmoxer or pyVmomi, were
+never part of the images.
+
+**The collections that jobs run change.** Jobs ran the collections of
+Debian's `ansible` 12.0.0 (community.general 11.2.1, ansible.posix 2.1.0).
+The newer copies of community.general, ansible.posix and community.crypto
+that the images also downloaded, without TLS verification, lay in
+`/root/.ansible`, where no job looked. Jobs now run the collections of
+`ansible` 15.1.0 (community.general 14.1.0, ansible.posix 2.2.2,
+community.crypto 3.6.0; `ansible-galaxy collection list` in a runner's
+container lists them all). The package no longer has:
+
+- `awx.awx`, `cisco.dnac` (successor `cisco.catalystcenter`, not
+  compatible) and `junipernetworks.junos` (successor `juniper.device`),
+  removed in Ansible 14;
+- `community.digitalocean` (archived; `digitalocean.cloud`) and
+  `ibm.qradar` (unmaintained), removed in Ansible 13;
+- `cyberark.pas` and `netapp.cloudmanager`, removed in Ansible 15.
+
+A playbook that uses such a collection stops at its start with
+`couldn't resolve module/action '<name>'`. Collections with a new major version remove modules and options; among
+those playbooks use most:
+
+- community.general 14: the `keycloak_*` modules now redirect to
+  `middleware_automation.keycloak`, which the package does not have; the
+  `yaml` callback is gone, so an `ansible.cfg` with
+  `stdout_callback = community.general.yaml` stops every job at its start
+  (use `callback_result_format = yaml`); the `hiera` lookup and the
+  `facter`, `sensu_*`, `atomic_*`, `oneandone_*`, `jboss`, `layman` and
+  `linode` modules are gone;
+- community.postgresql 5: the aliases `login`, `db`, `host`, `port` and
+  `unix_socket` are gone (use `login_user`, `login_db`, `login_host`,
+  `login_port`, `login_unix_socket`), and so is `postgresql_set`;
+- community.vmware 7: the cluster and content library modules moved to
+  `vmware.vmware`; hetzner.hcloud 7: `datacenter` and `hcloud_datacenter`
+  are gone (use `location`, `hcloud_location`); community.proxmox 2:
+  `validate_certs` is true by default; amazon.aws and community.aws 12
+  need boto3 and botocore 1.38.23 or later; community.mysql only
+  redirects to `ansible.mysql`; azure.azcollection 4 removed the modules
+  of retired Azure services.
+
+The porting guides of Ansible 13, 14 and 15
+(docs.ansible.com, "Porting guides") list every change. To get a removed
+collection or another version back, build a runner image of your own on
+Ansilume's (see
+[Bundled Ansible collections](credentials.md#bundled-ansible-collections)),
+or commit the collection into the project, in `collections/` next to the
+playbook, where ansible-core looks first. A job still does not install
+the `collections/requirements.yml` of a project; lint does.
+
+**Vault values and passwords show as `$REDACTED$`.** ansible-core 2.22
+masks every value of a vault-encrypted file or variable, the vault
+password, and the passwords and keys of the connection and of become,
+wherever they appear in the job log, inside other text too. A short value
+masks every occurrence of its characters: with `db_port: "22"` in a vault
+file, a task that prints `connect to 10.22.1.1 on port {{ db_port }}`
+shows
+
+```text
+connect to 10.$REDACTED$.1.1 on port $REDACTED$
+```
+
+and an SSH password `root` masks the word `root` everywhere. Keep values
+that are no secret out of vault files. The values themselves work as
+before; only the output changes. `debug` no longer shows a vaulted value,
+at any verbosity: write it to a file with `copy` (mode `0600`) to check
+it. The task list of a job masks them too (its task names, from the
+callback plugin). Results no longer carry
+`VALUE_SPECIFIED_IN_NO_LOG_PARAMETER` for a `no_log` option: they keep
+the value, masked.
+
+**What else ansible-core 2.20 to 2.22 change for playbooks.** The porting
+guides of ansible-core 2.20, 2.21 and 2.22 list every change; these stop
+jobs:
+
+- A managed host needs Python 3.9 or later. On Python 3.8, such as that of
+  Ubuntu 20.04, every module fails with
+  `Ansible requires Python 3.9 or newer on the target.`: install a newer
+  Python there and name it in `ansible_python_interpreter`.
+- The `paramiko` connection is gone (`ansible_connection=paramiko`: `the
+  connection plugin 'paramiko' was not found`); `smart` uses `ssh`.
+- `interpreter_python` and `ansible_python_interpreter` no longer take
+  `auto_legacy` or `auto_legacy_silent`: use `auto_silent`.
+- `uri` takes only `all`, `safe`, `none` or `urllib2` for
+  `follow_redirects`, no longer `yes`, `no`, `true` or `false`.
+- `include_vars` needs a list for `extensions` and `ignore_files`, and
+  `yum_repository` lost options such as `keepcache`.
+- `password_hash` and the `password` lookup hash with the system's crypt
+  instead of passlib: a `user` task with a hashed password may report a
+  change once.
+
+Job logs get deprecation warnings for what ansible-core 2.24 removes: a
+fact used as a top-level variable (`ansible_distribution` instead of
+`ansible_facts['distribution']`; `inject_facts_as_vars = True` in
+`ansible.cfg` silences it), the `vars` dictionary
+(`vars['name_' + x]`), a failure that a module signals only by its `rc`,
+and `apt_key` and `apt_repository` (2.25, use `deb822_repository`). The
+Selftest uses `ansible_facts['hostname']` now and runs without one. At
+`-vvv` the job log no longer shows the raw output of `ssh`.
+
+**Lint.** The lint output of every job template and project starts with
+two deprecation warnings of ansible-core 2.22 (`oneline` and `tree`
+callbacks, removed in 2.23), where it started with warnings of the
+`cryptography` library before; the verdict is unchanged. ansible-lint runs
+the same ansible-core and collections as jobs, as before.
+
+**Update every runner.** The server works with runners of older images,
+which keep their Ansible: Debian's 2.19.11 up to 2.16.5. Until every
+runner of a group runs the new image, its jobs behave differently by
+runner (vault values in plain text on the old ones). The update recreates
+the bundled runners: the quickstart's update and the manual update of the
+prebuilt images pull their image (an installation the quickstart made from
+source too: it runs `docker-compose.prebuilt.yml`), step 3 of
+[Manual update — source (git)](#manual-update--source-git) builds it, and
+the deploy role builds or pulls it. Update the runner on every other host
+too, with `docker compose pull` and `docker compose up -d` there: a pulled
+image takes effect only once the container is created anew. A runner
+installed without Docker (see
+[Running Without Docker](runners.md#running-without-docker)) needs Python
+3.13 or later. After its update in `/var/www` it installs the Python
+libraries of the images and the toolchain, and removes the distribution's
+`ansible`: the venv sees the system's Python packages, and ansible-core
+would still find that package's collections, those of Ansible 12 with the
+ones Ansible 15 removed:
+
+```bash
+sudo apt-get install python3-venv python3-cryptography python3-dnspython python3-httplib2 python3-jinja2 python3-jmespath python3-kerberos python3-libcloud python3-netaddr python3-packaging python3-passlib python3-selinux python3-winrm python3-xmltodict python3-yaml
+sudo python3 -m venv --system-site-packages /opt/ansible
+sudo /opt/ansible/bin/pip install --require-hashes -r docker/ansible/requirements.txt
+sudo ln -sf /opt/ansible/bin/ansible* /usr/local/bin/
+sudo apt-get remove ansible
+```
+
+`ansible-playbook --version`, run as the runner's user, then prints
+`ansible-playbook [core 2.22.1]`; until then it runs the distribution's
+Ansible.
+
+**Going back.** Nothing to do for the database: this release changes no
+schema and no setting. Going back to 2.16.5 (see [Rollback](#rollback))
+brings back ansible-core 2.19.11 with its end of life and the advisories
+above, and the collections of Ansible 12; playbooks changed for 2.22, such
+as `ansible_facts['…']` for top-level facts, still run on it. A runner
+without Docker goes back to the distribution's Ansible:
+`sudo rm /usr/local/bin/ansible*` and `sudo apt-get install ansible`
+(removed by this update, or never installed on a runner set up with its
+steps); `command -v ansible-playbook` then names
+`/usr/bin/ansible-playbook`. Without the package `ansible-playbook` is no
+longer found, and every job there fails.
+
+---
+
 ## After updating from 2.16.4 or older: Composer 2.11, dependency fixes, queue jobs of a worker that stopped
 
 **The images are built with Composer 2.11.** Up to 2.16.4 they took the
@@ -8786,6 +8962,11 @@ To roll back from the update after 2.16.2 (MariaDB 10.11.20 of the
 bundled database; no migration), pin 2.16.2: it needs nothing else, and
 the database stays on 10.11.20. See **Going back** at the end of
 [After updating from 2.16.2 or older](#after-updating-from-2162-or-older-mariadb-101120).
+
+To roll back from the update to Ansible 15 on ansible-core 2.22 (no
+migration), pin 2.16.5: it needs nothing else; runners without Docker go
+back to the distribution's Ansible. See **Going back** at the end of
+[After updating from 2.16.5 or older](#after-updating-from-2165-or-older-ansible-15-on-ansible-core-222).
 
 To roll back from the update after 2.16.4 (Composer 2.11 and dependency
 fixes; no migration), pin 2.16.4: it needs nothing else. See **Going back**

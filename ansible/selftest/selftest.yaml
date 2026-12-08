@@ -48,7 +48,7 @@
 
     - name: Gather hostname
       ansible.builtin.debug:
-        msg: "Running on host: {{ ansible_hostname }}"
+        msg: "Running on host: {{ ansible_facts['hostname'] }}"
 
     # ==================================================================
     # Path existence checks

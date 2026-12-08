@@ -24,7 +24,7 @@ GHSA-w6hj-6587-3jh5, GHSA-c968-33g3-wh7p and GHSA-fm2w-xgf2-f9fh. Locked
 packages carry advisories that `composer audit` does not report (repository
 advisories outside the reviewed database).
 
-Status (2026-12-08): implemented, pending PUSH IT.
+Status: released as 2.16.5 on 2026-12-08 (aa85479 + 8573db8).
 
 - [x] `composer:2.10` → `composer:2.11` in the three Dockerfiles and the
       manual source update; guard `tests/unit/docker/ComposerImageTest.php`
@@ -55,7 +55,7 @@ Status (2026-12-08): implemented, pending PUSH IT.
       dependency fixes, queue jobs of a worker that stopped`, Rollback
       paragraph, `Composer211UpdateDocsContractTest`; the MariaDB section's
       test now names it as its newer neighbour.
-- [ ] PUSH IT: all five suites, commit, `./bin/release patch --notes` (why:
+- [x] PUSH IT: all five suites green (PHPUnit 18187 tests, 96.75 % lines; E2E 973 passed), commit, `./bin/release patch --notes` (why:
       Composer 2.10 advisories, phpdotenv/egulias/predis advisories; what
       operators do: nothing, a runner without Docker checks its .env for an
       unclosed quote).
@@ -85,37 +85,56 @@ CVE-2026-84503 (fixed in 2.19.15) and CVE-2026-130644 (fixed only in 2.20.12,
 community.general 11.2.1 unmaintained, community.crypto 3.0.3), and
 `--ignore-certs` downloads without TLS verification.
 
-- [ ] ansible-core from PyPI in its own venv (`/opt/ansible`, no
-      `--system-site-packages`), pinned exactly: 2.22.1 (EOL May 2028) or, if
-      2.22's callback/masking changes break the callback plugin, 2.21.7 (EOL
-      Nov 2027). ansible-lint and ansible-compat pinned in the same venv.
-      Symlink `ansible*` and `ansible-lint` into `/usr/local/bin`. All three
-      Dockerfiles.
-- [ ] Keep the libraries playbooks rely on (dnspython, httplib2, jinja2,
-      netaddr, jmespath, passlib, pywinrm with pyspnego/requests-ntlm/gssapi,
-      xmltodict, kerberos, legacycrypt, cryptography, PyYAML …): pinned in a
-      requirements file; paramiko is not installed today.
-- [ ] Decide: the full community bundle (pip `ansible==15.1.0` / `14.7.0`) or
-      only named collections. Removing apt `ansible` drops about 100 bundled
-      collections that customers' playbooks may use silently.
-- [ ] Collections pinned, installed into `/usr/share/ansible/collections`,
-      without `--ignore-certs`; check as www-data with
-      `ansible-galaxy collection list` that jobs see them.
-- [ ] Callback plugin (`ansible/callback_plugins/ansilume_callback.py`): 2.22
-      hands results already masked (`$REDACTED$`), no
-      `VALUE_SPECIFIED_IN_NO_LOG_PARAMETER`. Job log tests.
-- [ ] Re-test SSH password credentials (`CredentialInjector`, SSH_ASKPASS,
-      docs/credentials.md), vault (`tests/fixtures/vault/README.md` names 2.19.11),
-      lint (`LintService::SKIP_VERSION_CHECK`), inventory parsing, selftest.
-- [ ] Guard test (e.g. `AnsibleToolchainTest`): the same pins in all three
-      Dockerfiles, a supported ansible-core line, no `--ignore-certs`,
-      collections into a system path, update notes when the line moves.
-- [ ] `docs/runners.md` "Requirements": "Ansible 2.14+" → the supported floor.
-- [ ] Update notes: collection versions jobs use change (community.general
-      11 → 14 removes modules and options; list them), bundled collections
-      that are gone, old runner images keep the old toolchain until pulled
-      (one runner group can behave differently per runner).
-- [ ] Dependabot: a `pip` entry for the requirements file.
+Status: implemented 2026-12-08, uncommitted, pending review and PUSH IT
+(MINOR with notes).
+
+- [x] `ansible` 15.1.0, ansible-core 2.22.1, ansible-lint 26.11.1 from PyPI in
+      `/opt/ansible` (`--system-site-packages`, `--ignore-installed`), every
+      package pinned with hashes: `docker/ansible/requirements.in` →
+      pip-compile → `requirements.txt` (command in the .in file).
+      `cryptography<51`: 51 deprecates DSA, which 2.22.1 imports, and every
+      ansible command printed a warning. Commands linked into
+      `/usr/local/bin`; the venv LAST on PATH (first, its python3.13 ran the
+      modules of localhost; missing, ansible-lint warned "PATH altered").
+      Apt `ansible` replaced by its Python libraries (python3-winrm,
+      -kerberos, -selinux …). The `ansible-galaxy --ignore-certs` step is gone.
+- [x] Decided: the full bundle (see above).
+- [x] Guards: `AnsibleToolchainTest` (pins with hashes, lock made from the
+      .in, the same install in all three Dockerfiles, no galaxy/ignore-certs,
+      same Debian libs, END_OF_LIFE 2.22 → 2028-05-01, update notes,
+      Dependabot pip entry), `AnsibleToolchainRunTest` (versions = pins, no
+      stderr on start, www-data sees the collections in the venv, localhost
+      modules on /usr/bin/python3); lint suite guard moved to /opt/ansible.
+      Each verified to fail on the broken state.
+- [x] 2.22 masks vault values: `RunnerVaultModeAnsibleTest` proves
+      decryption by SHA-1; the callback plugin masks what it writes itself
+      (`mask_secrets`, fallback before 2.22), regression test with a vaulted
+      task name (fails on the old callback).
+- [x] Selftest: `ansible_facts['hostname']` (INJECT_FACTS_AS_VARS warning).
+      `RendersDeployRole` runs the Python of ansible-playbook.
+- [x] Docs: credentials.md "Bundled Ansible collections", runners.md
+      (Python 3.13+, venv from the lock, links, PATH advice venv last,
+      `RunnerWithoutDockerDocsContractTest`), CLAUDE.md, update notes
+      `## After updating from 2.16.5 or older: Ansible 15 on ansible-core
+      2.22` + Rollback (`AnsibleToolchainUpdateDocsContractTest`, which runs
+      the masking example and checks the quoted messages in ansible-core).
+- [x] Dependabot: pip, /docker/ansible, weekly.
+- [x] Review (workflow, 3 lenses + adversarial verify, 2026-12-08): 8 real
+      findings fixed. The implicit localhost runs on the venv's Python
+      (notes, runners.md, Dockerfile comments, CLAUDE.md;
+      run test pins it); the conditional-error bullet removed (2.19
+      already failed); the runner update paragraph covers quickstart from
+      source, source builds and other hosts; runners without Docker install the
+      images' Python libraries (docs = runner Dockerfile, tested), remove
+      Debian's `ansible` (its Ansible 12 collections stayed in reach) and
+      go back with `apt-get install ansible`; requirementsOf() fails on a line
+      that is no requirement. Also pip pinned in the lock and upgraded
+      on its own first (stale pip 25.1.1 metadata; grype: no findings).
+- [ ] PUSH IT, MINOR release with notes.
+
+Not done, on purpose: `requirements.yml` for jobs (own feature); masking
+survey answers through `_ANSIBLE_SECRETS_INPUT_FILES` (internal option);
+dropping `ANSIBLE_CALLBACK_WHITELIST`/`ANSIBLE_SSH_PASS` (dead but harmless).
 
 ## Package 3: development images (PLAIN)
 

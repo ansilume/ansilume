@@ -45,8 +45,8 @@ trait RendersDeployRole
      */
     private function renderDeployText(string $text, array $variables = []): string
     {
-        if ($this->python(['-c', 'import jinja2, yaml, ansible'])['rc'] !== 0) {
-            $this->markTestSkipped('python3 with jinja2, PyYAML and Ansible is needed to render the deploy role.');
+        if ($this->python(['-c', 'import jinja2, yaml, ansible.plugins.filter.core'])['rc'] !== 0) {
+            $this->markTestSkipped('The Python of ansible-playbook, with jinja2, PyYAML and Ansible, is needed to render the deploy role.');
         }
         $script = <<<'PY'
             import json, sys, yaml, jinja2
@@ -76,7 +76,7 @@ trait RendersDeployRole
     {
         // Since PHP 8.3 a python3 that is missing warns (posix_spawn), and the
         // tests' error handler would throw instead of the skip.
-        $process = ProcessStarter::open(['python3', ...$args], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $process = ProcessStarter::open([self::pythonOfAnsible(), ...$args], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         if ($process === null) {
             return ['rc' => 127, 'out' => '', 'err' => 'python3 not available'];
         }
@@ -86,5 +86,28 @@ trait RendersDeployRole
         fclose($pipes[2]);
 
         return ['rc' => proc_close($process), 'out' => $out, 'err' => $err];
+    }
+
+    /**
+     * The Python that runs ansible-playbook, from the #! line of the first
+     * ansible-playbook on PATH; python3 when there is none. The images run
+     * Ansible from the venv /opt/ansible, which comes last on PATH, so
+     * python3 is /usr/bin/python3, which has no Ansible: up to 2.16.5 it had
+     * Debian's.
+     */
+    private static function pythonOfAnsible(): string
+    {
+        foreach (explode(PATH_SEPARATOR, (string)getenv('PATH')) as $dir) {
+            $program = $dir . '/ansible-playbook';
+            if ($dir === '' || !is_file($program)) {
+                continue;
+            }
+            $file = new \SplFileObject($program);
+            if (preg_match('/^#!\s*(\S*python\S*)\s*$/', (string)$file->fgets(), $shebang) === 1) {
+                return $shebang[1];
+            }
+        }
+
+        return 'python3';
     }
 }

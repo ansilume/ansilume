@@ -36,7 +36,7 @@ Password logins: ansible-core reads the SSH password from the file in
 `ANSIBLE_SSH_PASS`, which ansible-core never reads, so password logins
 failed. The runner still sets `ANSIBLE_SSH_PASS` for inventories that
 read it with `lookup('env', 'ANSIBLE_SSH_PASS')`. ansible-core 2.19 and
-later, as shipped in the Ansilume images, hand the password to `ssh`
+later (the Ansilume images run 2.22) hand the password to `ssh`
 through `SSH_ASKPASS`. Older ansible-core versions, and
 `ANSIBLE_SSH_PASSWORD_MECHANISM=sshpass`, need the `sshpass` program on
 the runner.
@@ -402,8 +402,9 @@ Both env vars are set for the run; neither appears in logs.
 
 ## Bundled Ansible collections
 
-The Ansilume runner and app images ship with these collections pre-
-installed:
+The Ansilume images (app and runner) run the community package `ansible`
+15.1.0 on ansible-core 2.22.1, both pinned in
+`docker/ansible/requirements.txt`: about 90 collections, among them
 
 - `community.general` — 1Password, HashiCorp Vault, Slack, dozens of
   misc. modules and lookups.
@@ -411,9 +412,23 @@ installed:
   `mount`, `selinux`, etc.
 - `community.crypto` — X509 certificate + key generation, OpenSSL.
 
-Anything beyond this list must be installed by your own playbook
-(e.g. via `ansible-galaxy collection install <name>` in a pre-task) or
-added to a custom runner image.
+`ansible-galaxy collection list` in a runner's container lists every one
+with its version. A job runs with these: the `collections/requirements.yml`
+of a project is installed for lint only (in the queue-worker), not for its
+jobs. For a collection the package does not have, or another version of
+one, build a runner image of your own on Ansilume's; a collection in
+`/usr/share/ansible/collections` wins over the one of the package:
+
+```dockerfile
+FROM ghcr.io/ansilume/ansilume-runner:latest
+USER root
+RUN ansible-galaxy collection install -p /usr/share/ansible/collections community.zabbix
+USER www-data
+```
+
+Up to 2.16.5 the images ran Debian's `ansible` 12.0.0 on ansible-core
+2.19.11; what changed for playbooks is in
+[updating.md](updating.md#after-updating-from-2165-or-older-ansible-15-on-ansible-core-222).
 
 ## Security model
 
