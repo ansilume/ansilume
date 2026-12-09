@@ -194,9 +194,16 @@ not yet reviewed by GitHub.
       diagnose counts a stopped or missing nginx, .dockerignore keeps host
       E2E leftovers out of the Playwright image. A run asks about 150
       requests.
+- [x] Pushed PLAIN as 0dd1ea9 (2026-12-09).
 - [ ] After the push: check that the lint job's `GITHUB_TOKEN` may read the
       repository advisories of other repositories (if GitHub refuses it,
-      use a fine-grained token secret instead).
+      use a fine-grained token secret instead). It read them, but
+      GET /advisories/GHSA-9H5M-6MJ8-8R36 (egulias, not reviewed) answered
+      it 403 where a user's token gets 404: the lint job of 0dd1ea9 and of
+      Dependabot's #32 failed. Fixed: the review is asked of the list
+      (/advisories?type=reviewed&ghsa_id=…, an empty list when not
+      reviewed), and a failure quotes GitHub's message; check the next CI
+      run.
 
 ## Package 5: planned moves
 

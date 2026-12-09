@@ -191,20 +191,19 @@ class GitHubRepositoryAdvisoriesTest extends TestCase
     public function testTheVulnerabilitiesOfAReviewedAdvisoryAreItsRanges(): void
     {
         $vulnerability = ['package' => ['ecosystem' => 'composer', 'name' => 'phpunit/phpunit'], 'vulnerable_version_range' => '>= 10.0.0, < 10.5.62'];
-        $client = $this->client([self::answer(200, (string)json_encode(['type' => 'reviewed', 'vulnerabilities' => [$vulnerability]]))]);
+        $client = $this->client([self::ok([['ghsa_id' => 'GHSA-vvj3-c3rp-c85p', 'type' => 'reviewed', 'vulnerabilities' => [$vulnerability]]])]);
 
         $this->assertSame([$vulnerability], $client->reviewed('GHSA-vvj3-c3rp-c85p'));
-        $this->assertSame('https://api.github.com/advisories/GHSA-vvj3-c3rp-c85p', $this->requests[0]['url']);
+        $this->assertSame('https://api.github.com/advisories?type=reviewed&ghsa_id=GHSA-vvj3-c3rp-c85p', $this->requests[0]['url']);
     }
 
-    /** GitHub's database answers 404 for an advisory it has not taken in, and lists unreviewed ones as such. */
     /** An advisory of a monorepo concerns many packages: GitHub is asked once per advisory and run. */
     public function testEachReviewIsAskedOnce(): void
     {
         $vulnerability = ['package' => ['ecosystem' => 'composer', 'name' => 'symfony/yaml'], 'vulnerable_version_range' => '< 7.4.21'];
         $client = $this->client([
-            self::answer(200, (string)json_encode(['type' => 'reviewed', 'vulnerabilities' => [$vulnerability]])),
-            self::answer(404, '{}'),
+            self::ok([['ghsa_id' => 'GHSA-2222-3333-4444', 'type' => 'reviewed', 'vulnerabilities' => [$vulnerability]]]),
+            self::ok([]),
         ]);
 
         $this->assertSame([$vulnerability], $client->reviewed('GHSA-2222-3333-4444'));
@@ -214,10 +213,89 @@ class GitHubRepositoryAdvisoriesTest extends TestCase
         $this->assertCount(2, $this->requests);
     }
 
+    /**
+     * Regression: GitHub answered the workflow token of the CI 403 for
+     * GET /advisories/GHSA-9H5M-6MJ8-8R36, an advisory of egulias/EmailValidator
+     * that GitHub had not reviewed (a token of a user got 404), and the check of
+     * 0dd1ea9 did not complete. The review is asked of the list of GitHub's
+     * database, which answers an empty list for an advisory it has not reviewed.
+     */
+    public function testRegressionTheReviewIsAskedOfTheListOfGitHubsDatabase(): void
+    {
+        $client = new GitHubRepositoryAdvisories(function (string $url): array {
+            $this->requests[] = ['url' => $url, 'headers' => []];
+            if (str_starts_with($url, GitHubRepositoryAdvisories::API . '/advisories/')) {
+                return ['status' => 403, 'headers' => ['x-ratelimit-remaining' => '990'], 'body' => '{"message":"Resource not accessible by integration"}'];
+            }
+
+            return self::ok([]);
+        }, self::TOKEN);
+
+        $this->assertNull($client->reviewed('GHSA-9H5M-6MJ8-8R36'));
+        $this->assertSame([GitHubRepositoryAdvisories::API . '/advisories?type=reviewed&ghsa_id=GHSA-9H5M-6MJ8-8R36'], array_column($this->requests, 'url'));
+    }
+
+    /** A list that holds another advisory is no answer to the question: GitHub did not filter it. */
+    public function testAListOfOtherAdvisoriesStopsTheCheck(): void
+    {
+        $this->expectExceptionMessage(sprintf(GitHubRepositoryAdvisories::UNREADABLE_ANSWER, 'GHSA-2222-3333-4444'));
+
+        $this->client([self::ok([['ghsa_id' => 'GHSA-5555-6666-7777', 'type' => 'reviewed', 'vulnerabilities' => []]])])->reviewed('GHSA-2222-3333-4444');
+    }
+
+    /** A review that cannot be asked stops the check, with what GitHub said, never the token. */
+    public function testARefusedReviewSaysWhatGitHubSaid(): void
+    {
+        $client = $this->client([['status' => 403, 'headers' => [], 'body' => "{\"message\":\"Resource not\\naccessible by integration\"}"]]);
+        try {
+            $client->reviewed('GHSA-2222-3333-4444');
+            $this->fail('a refused review is no answer');
+        } catch (\RuntimeException $e) {
+            $this->assertSame(
+                sprintf(GitHubRepositoryAdvisories::UNEXPECTED_STATUS, 'GHSA-2222-3333-4444', 403)
+                    . sprintf(GitHubRepositoryAdvisories::GITHUB_SAYS, 'Resource not accessible by integration'),
+                $e->getMessage()
+            );
+            $this->assertStringNotContainsString(self::TOKEN, $e->getMessage());
+        }
+    }
+
+    /** GitHub's message is cut and keeps no control character; an answer without one adds nothing. */
+    public function testWhatGitHubSaidIsShortAndPlain(): void
+    {
+        foreach ([
+            '{"message":"' . str_repeat('x', 300) . '"}' => sprintf(GitHubRepositoryAdvisories::GITHUB_SAYS, str_repeat('x', GitHubRepositoryAdvisories::MAX_MESSAGE)),
+            '{"message":"a\u0007b\u001bc"}' => sprintf(GitHubRepositoryAdvisories::GITHUB_SAYS, 'a b c'),
+            '{"message":42}' => '',
+            '{"message":"   "}' => '',
+            '<html>' => '',
+        ] as $body => $says) {
+            try {
+                $this->client([['status' => 500, 'headers' => [], 'body' => $body]])->of('a/b');
+                $this->fail('a server error is no answer');
+            } catch (\RuntimeException $e) {
+                $this->assertSame(sprintf(GitHubRepositoryAdvisories::UNEXPECTED_STATUS, 'a/b', 500) . $says, $e->getMessage(), $body);
+            }
+        }
+    }
+
     public function testAnAdvisoryGitHubHasNotReviewedHasNoRanges(): void
     {
-        $this->assertNull($this->client([self::answer(404, '{"message":"Not Found"}')])->reviewed('GHSA-9gpg-4h23-3w4q'));
-        $this->assertNull($this->client([self::answer(200, '{"type":"unreviewed","vulnerabilities":[]}')])->reviewed('GHSA-9gpg-4h23-3w4q'));
+        $this->assertNull($this->client([self::ok([])])->reviewed('GHSA-9gpg-4h23-3w4q'));
+        $this->assertNull($this->client([self::ok([['ghsa_id' => 'GHSA-9GPG-4H23-3W4Q', 'type' => 'unreviewed', 'vulnerabilities' => []]])])->reviewed('GHSA-9gpg-4h23-3w4q'));
+    }
+
+    /** An answer that is no list, or a list of something else, is no review. */
+    public function testAnAnswerThatIsNoListOfAdvisoriesStopsTheCheck(): void
+    {
+        foreach (['{"ghsa_id":"GHSA-2222-3333-4444"}', '["GHSA-2222-3333-4444"]', '[{"type":"reviewed"}]'] as $body) {
+            try {
+                $this->client([self::answer(200, $body)])->reviewed('GHSA-2222-3333-4444');
+                $this->fail($body . ' is no list of advisories');
+            } catch (\RuntimeException $e) {
+                $this->assertSame(sprintf(GitHubRepositoryAdvisories::UNREADABLE_ANSWER, 'GHSA-2222-3333-4444'), $e->getMessage(), $body);
+            }
+        }
     }
 
     /** An ID that is no GHSA ID never goes into a URL. */
@@ -232,7 +310,7 @@ class GitHubRepositoryAdvisoriesTest extends TestCase
     {
         $this->expectExceptionMessage(sprintf(GitHubRepositoryAdvisories::UNREADABLE_ANSWER, 'GHSA-2222-3333-4444'));
 
-        $this->client([self::answer(200, '{"type":"reviewed","vulnerabilities":{"a":1}}')])->reviewed('GHSA-2222-3333-4444');
+        $this->client([self::answer(200, '[{"ghsa_id":"GHSA-2222-3333-4444","type":"reviewed","vulnerabilities":{"a":1}}]')])->reviewed('GHSA-2222-3333-4444');
     }
 
     /**

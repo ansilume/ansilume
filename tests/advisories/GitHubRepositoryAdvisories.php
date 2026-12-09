@@ -10,7 +10,9 @@ namespace app\tests\advisories;
  * the Link header of each answer names the next: GitHub pages them by cursor
  * and ignores ?page=)
  * and the version ranges GitHub gave an advisory it reviewed (GET
- * /advisories/{ghsa_id}).
+ * /advisories?type=reviewed&ghsa_id=…, a list of GitHub's database: GET
+ * /advisories/{ghsa_id} answered the workflow token of the CI 403 for an
+ * advisory GitHub had not reviewed, where a user's token got 404).
  *
  * Without a token GitHub answers 60 requests an hour from one address, fewer
  * than the lock has repositories: the lint suite hands over GITHUB_TOKEN, or
@@ -34,8 +36,14 @@ final class GitHubRepositoryAdvisories
     /** GitHub refused for its rate limit. */
     public const RATE_LIMITED = '%s: GitHub refused the request for its rate limit (HTTP %d). Without a token it answers 60 requests an hour: set GITHUB_TOKEN, or sign in with the GitHub CLI (gh auth login), and run the suite again.';
 
-    /** Any other answer than 200 (or 404 for an advisory GitHub has not reviewed). */
+    /** Any other answer than 200; GITHUB_SAYS follows when GitHub's answer has a message. */
     public const UNEXPECTED_STATUS = '%s: GitHub answered HTTP %d.';
+
+    /** GitHub's message of such an answer, at most MAX_MESSAGE characters, without control characters. */
+    public const GITHUB_SAYS = ' GitHub says: "%s"';
+
+    /** The most characters of GitHub's message that a failure quotes. */
+    public const MAX_MESSAGE = 200;
 
     /** An answer that is not what was asked for. */
     public const UNREADABLE_ANSWER = '%s: GitHub\'s answer cannot be read.';
@@ -89,8 +97,8 @@ final class GitHubRepositoryAdvisories
         $url = sprintf('%s/repos/%s/security-advisories?state=published&per_page=%d', self::API, $repository, self::PER_PAGE);
         for ($page = 1; $page <= self::MAX_PAGES; $page++) {
             $answer = $this->get($repository, $url);
-            $batch = $this->decoded($repository, $answer, false);
-            if ($batch === null || !array_is_list($batch)) {
+            $batch = $this->decoded($repository, $answer);
+            if (!array_is_list($batch)) {
                 throw new \RuntimeException(sprintf(self::UNREADABLE_ANSWER, $repository));
             }
             array_push($advisories, ...array_values(array_filter($batch, 'is_array')));
@@ -135,8 +143,17 @@ final class GitHubRepositoryAdvisories
      */
     private function review(string $ghsaId): ?array
     {
-        $advisory = $this->decoded($ghsaId, $this->get($ghsaId, self::API . '/advisories/' . $ghsaId), true);
-        if ($advisory === null || ($advisory['type'] ?? null) !== 'reviewed') {
+        $found = $this->decoded($ghsaId, $this->get($ghsaId, self::API . '/advisories?type=reviewed&ghsa_id=' . $ghsaId));
+        if (!array_is_list($found)) {
+            throw new \RuntimeException(sprintf(self::UNREADABLE_ANSWER, $ghsaId));
+        }
+        foreach ($found as $advisory) {
+            if (!is_array($advisory) || strcasecmp((string)($advisory['ghsa_id'] ?? ''), $ghsaId) !== 0) {
+                throw new \RuntimeException(sprintf(self::UNREADABLE_ANSWER, $ghsaId));
+            }
+        }
+        $advisory = $found[0] ?? null;
+        if (!is_array($advisory) || ($advisory['type'] ?? null) !== 'reviewed') {
             return null;
         }
         $vulnerabilities = $advisory['vulnerabilities'] ?? null;
@@ -148,23 +165,20 @@ final class GitHubRepositoryAdvisories
     }
 
     /**
-     * The decoded JSON of an answer; null for a 404 where $notFoundIsNull.
+     * The decoded JSON of an answer of 200.
      *
      * @param array{status: int, headers: array<string, string>, body: string} $answer
-     * @return array<mixed>|null
+     * @return array<mixed>
      */
-    private function decoded(string $label, array $answer, bool $notFoundIsNull): ?array
+    private function decoded(string $label, array $answer): array
     {
         $status = $answer['status'];
         if (($status === 403 || $status === 429)
             && (($answer['headers']['x-ratelimit-remaining'] ?? '') === '0' || isset($answer['headers']['retry-after']))) {
             throw new \RuntimeException(sprintf(self::RATE_LIMITED, $label, $status));
         }
-        if ($status === 404 && $notFoundIsNull) {
-            return null;
-        }
         if ($status !== 200) {
-            throw new \RuntimeException(sprintf(self::UNEXPECTED_STATUS, $label, $status));
+            throw new \RuntimeException(sprintf(self::UNEXPECTED_STATUS, $label, $status) . self::githubSays($answer['body']));
         }
         $decoded = json_decode($answer['body'], true);
         if (!is_array($decoded)) {
@@ -172,6 +186,16 @@ final class GitHubRepositoryAdvisories
         }
 
         return $decoded;
+    }
+
+    /** GITHUB_SAYS with the message of GitHub's answer; '' when it has none. */
+    private static function githubSays(string $body): string
+    {
+        $decoded = json_decode($body, true);
+        $message = is_array($decoded) && is_string($decoded['message'] ?? null) ? $decoded['message'] : '';
+        $message = trim((string)preg_replace('/[[:cntrl:]]+/', ' ', mb_substr($message, 0, self::MAX_MESSAGE)));
+
+        return $message === '' ? '' : sprintf(self::GITHUB_SAYS, $message);
     }
 
     /** The URL of rel="next" in a Link header; null when there is none. */
