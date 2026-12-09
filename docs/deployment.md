@@ -229,7 +229,7 @@ strings and the `/trigger/` paths out of the proxy's logs. See
 
 Critical data to back up:
 
-1. **Database** — `mysqldump` or volume snapshot of `db_data`
+1. **Database** — `mariadb-dump` (the command of [updating.md](updating.md#before-you-update)) or volume snapshot of `db_data`
 2. **`.env` file** — contains encryption keys; losing `APP_SECRET_KEY` makes stored credentials, TOTP secrets and password survey answers unreadable
 3. **`runtime/projects/`** — cloned git repositories (can be re-synced, but saves time)
 

@@ -33,7 +33,10 @@ class DatabaseCommandsDocsContractTest extends TestCase
     use ReadsOperatorDocs;
 
     /** The backup before an update, as docs/updating.md and the quickstart give it. */
-    public const BACKUP = 'docker compose exec -T db sh -c \'mysqldump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"\' > backup.sql';
+    public const BACKUP = 'docker compose exec -T db sh -c \'mariadb-dump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"\' > backup.sql';
+
+    /** The backup as the notes of the PHP 8.5 move gave it, with mysqldump, which the images of MariaDB 11 no longer ship. */
+    public const BACKUP_UNTIL_2_17 = 'docker compose exec -T db sh -c \'mysqldump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"\' > backup.sql';
 
     /** The restore of the rollback in docs/updating.md. */
     public const RESTORE = 'docker compose exec -T db sh -c \'mariadb -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"\' < backup.sql';
@@ -61,7 +64,7 @@ class DatabaseCommandsDocsContractTest extends TestCase
                     . ' [Before you update](#before-you-update), the restore of [Rollback](#rollback) and the backup that the'
                     . ' quickstart suggests when it updates passed `-p"$DB_PASSWORD"`, which your shell expands to nothing,'
                     . ' as it does not read `.env`: the backup came out empty',
-                'They take the user, the password and the database from the database container now: `' . self::BACKUP . '`.'
+                'They take the user, the password and the database from the database container now: `' . self::BACKUP_UNTIL_2_17 . '`.'
                     . ' Change scripts and cron entries that copied the old command, and check the backups they made.',
             ] as $needle
         ) {

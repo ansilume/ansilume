@@ -16,7 +16,7 @@ install it, and do not pin it.
 
 ```bash
 cp .env .env.backup
-docker compose exec -T db sh -c 'mysqldump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' > backup.sql
+docker compose exec -T db sh -c 'mariadb-dump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' > backup.sql
 ```
 
 The single quotes leave the user, the password and the database to the
@@ -189,11 +189,69 @@ curl -fsSL https://raw.githubusercontent.com/ansilume/ansilume/main/bin/diagnose
 
 ---
 
+## After updating from 2.17.0 or older: the database's health check and backup
+
+**The bundled database checks its health with its image's own check.**
+Up to 2.17.0 the db service of `docker-compose.yml`,
+`docker-compose.prebuilt.yml` and the deploy role ran `mysqladmin ping`
+with the database user's password on its command line, which `docker
+inspect` shows, and counted a refused login as alive. It runs the image's
+`healthcheck.sh --connect --innodb_initialized` now, which logs in with a
+user the image keeps for it (`healthcheck`, from `.my-healthcheck.cnf` in
+the data directory) and reports healthy once InnoDB has started. The
+images of MariaDB 11 and later no longer ship `mysqladmin` and
+`mysqldump`: this prepares the move of the line, as 10.11 gets fixes
+until 2028-02-16.
+
+**`MARIADB_AUTO_UPGRADE=1` creates the check's user where it is missing.**
+Older images initialised a data directory without it: 10.11.2 created
+none, 10.11.4 did. The db service sets `MARIADB_AUTO_UPGRADE=1` now, so the
+first start after the update creates the user in such a data directory,
+after a backup of the system tables into it; the database's log says:
+
+```
+[Note] [Entrypoint]: MariaDB healthcheck configuration file missing, assuming desirable
+[Note] [Entrypoint]: Backing up system database to system_mysql_backup_10.11.2-MariaDB.sql.zst
+[Note] [Entrypoint]: Creating healthcheck users
+```
+
+A data directory with the user starts as before. Without the variable
+such a database stays unhealthy (`healthcheck innodb_initialized
+failed`), and the app, which waits for it, never starts. The variable also
+runs `mariadb-upgrade` when the line of the image moves, after the same
+backup; a patch release of 10.11 does not. After the update the database
+reports healthy:
+
+```bash
+docker inspect -f '{{.State.Health.Status}}' ansilume_db    # healthy
+```
+
+The deploy role names the container `<ansilume_compose_project>_db`. An
+external database changes nothing.
+
+**The backup runs `mariadb-dump`.** The backup of
+[Before you update](#before-you-update) and the one the quickstart
+suggests ran `mysqldump`; they run `mariadb-dump` now, the same program
+under the name the images of MariaDB 11 and later keep:
+`docker compose exec -T db sh -c 'mariadb-dump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' > backup.sql`.
+Change scripts and cron entries that copied the old command before the
+line moves; on 10.11 both names work.
+
+**Going back.** The images of 2.17.0 run with the new compose files, so
+pinning 2.17.0 needs nothing else. A git checkout started from
+`docker-compose.yml` runs `git checkout v2.17.0` and `docker compose up -d`,
+which starts the database with the old check; a source installation that
+the quickstart made runs the prebuilt compose file, whose name its `.env`
+does not give, so it adds `-f docker-compose.prebuilt.yml` to the second
+command: `docker compose -f docker-compose.prebuilt.yml up -d`. The check's user and the backup of the
+system tables (`system_mysql_backup_*.sql.zst`, only where the user was
+created) stay in the data directory and do no harm.
+
 ## After updating from 2.17.0 or older: the tools of the development stack
 
-Only a development stack changes, a git checkout started from
-`docker-compose.yml`: the prebuilt images, the installations the
-quickstart made and the deploy role are the same as in 2.17.0.
+The tools of this section run only in a development stack, a git checkout
+started from `docker-compose.yml`: no prebuilt image ships them. The
+bundled database of every installation changes as the section above says.
 
 **Adminer 6.3.2 asks for the login.** Up to 2.17.0 `docker-compose.yml`
 ran `adminer:4-standalone`, which is no longer built (CVE-2026-25892 and
@@ -9033,6 +9091,11 @@ stack; no migration), installations of the prebuilt images change nothing,
 and a git checkout runs `git checkout v2.17.0`. See **Going back** at the
 end of
 [After updating from 2.17.0 or older](#after-updating-from-2170-or-older-the-tools-of-the-development-stack).
+
+To roll back from the update after 2.17.0 (the database's health check
+and backup; no migration), pin 2.17.0: it needs nothing else. See **Going
+back** at the end of
+[After updating from 2.17.0 or older](#after-updating-from-2170-or-older-the-databases-health-check-and-backup).
 
 To roll back from the update to Ansible 15 on ansible-core 2.22 (no
 migration), pin 2.16.5: it needs nothing else; runners without Docker go

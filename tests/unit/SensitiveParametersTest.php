@@ -168,6 +168,8 @@ class SensitiveParametersTest extends TestCase
         'app\components\RedactingRedisConnection::sendIgnoringErrors($params)',
         'app\components\RedactingRedisConnection::sendRawCommand($command)',
         'app\components\RedactingRedisConnection::sendRawCommand($params)',
+        'app\components\RedisSession::decode($stored)',
+        'app\components\RedisSession::writeSession($data)',
         'app\components\RedisSettings::__construct($password)',
         'app\components\RedisSettings::fromEnvironment($env)',
         'app\components\RunnerCommandBuilder::addBecomeFlags($cmd)',
@@ -222,6 +224,7 @@ class SensitiveParametersTest extends TestCase
         'app\components\RunnerVaultMode::fromPayload($payload)',
         'app\components\SecretCipher::encrypt($plaintext)',
         'app\components\SecretCipher::orFail($result)',
+        'app\components\SessionTimestampHandler::updateTimestamp($data)',
         'app\components\StoredScheduleAnswers::__construct($extraVars)',
         'app\components\SubmittedInteger::refusesLists($values)',
         'app\components\SubprocessEnvironment::build($parentEnv)',
@@ -503,6 +506,9 @@ class SensitiveParametersTest extends TestCase
     private const MUST_BE_MARKED = [
         // The runner: the claim payload, and the command and environment built from it.
         'app\commands\RunnerController' => ['payload', 'cmd', 'env'],
+        // The session's data: a pending TOTP secret, a return URL.
+        'app\components\RedisSession' => ['data'],
+        'app\components\SessionTimestampHandler' => ['data'],
         'app\components\RunnerCommandBuilder' => ['payload', 'cmd'],
         'app\components\RunnerProcessExecutor' => ['cmd', 'payload', 'env', 'chunk', 'bytes', 'content'],
         // RunnerProjectSync: also the repository URL with the credentials of its userinfo, the git commands that

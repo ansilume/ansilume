@@ -33,12 +33,14 @@ jobs:
           - suite: phpstan
             name: PHPStan
             timeout: 15
+          # Room above the longest runs (CiJobTimeoutsTest): PHPUnit took 18
+          # to 19 minutes for 2.17.0 and ran out of 20 for eb3a48d, E2E 25.
           - suite: phpunit
             name: PHPUnit
-            timeout: 20
+            timeout: 30
           - suite: e2e
             name: Playwright E2E
-            timeout: 30
+            timeout: 40
 
     steps:
       - name: Checkout

@@ -736,7 +736,7 @@ if [ "$INSTALL_MODE" = "update" ]; then
     info "  cp .env .env.backup"
     # Single-quoted, so that the db container's shell expands the variables:
     # the operator's shell does not read .env.
-    info "  $COMPOSE_CMD exec -T db sh -c 'mysqldump -u\"\$MYSQL_USER\" -p\"\$MYSQL_PASSWORD\" \"\$MYSQL_DATABASE\"' > backup.sql"
+    info "  $COMPOSE_CMD exec -T db sh -c 'mariadb-dump -u\"\$MYSQL_USER\" -p\"\$MYSQL_PASSWORD\" \"\$MYSQL_DATABASE\"' > backup.sql"
     printf "\n"
 
     # ── Source: git pull ──

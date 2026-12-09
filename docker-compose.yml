@@ -71,15 +71,19 @@ services:
       MYSQL_DATABASE: ${DB_NAME:-ansilume}
       MYSQL_USER: ${DB_USER:-ansilume}
       MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
+      MARIADB_AUTO_UPGRADE: "1"
     volumes:
       - db_data:/var/lib/mysql
       - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf
       - ./docker/mysql/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
     ports:
       - "${DEV_BIND_ADDRESS:-127.0.0.1}:${DB_PORT:-3306}:3306"
+    # The image's own check (healthcheck.sh): it logs in with the user the image
+    # created for it, never with a password of this file; MARIADB_AUTO_UPGRADE
+    # creates that user at the next start of a data directory that an older
+    # image initialised without one, such as 10.11.2 (DatabaseHealthcheckTest).
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost",
-             "-u", "${DB_USER:-ansilume}", "-p${DB_PASSWORD:-secret}", "--silent"]
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
       timeout: 5s
       retries: 5

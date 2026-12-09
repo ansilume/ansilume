@@ -23,32 +23,52 @@ source "$(dirname "$0")/tests-common.sh"
 # =============================================================================
 section "Container user (worker runs as www-data)"
 
+# A worker's PID 1 runs as root while its entrypoint still runs: the
+# composer install, one container after the other under flock, and the
+# chown -R of runtime/. The check waits until each worker has reached its
+# command, and so does the seed after it: an entrypoint that ended after the
+# seed gave the seed's root file locked.txt to www-data, and
+# jobs/artifacts-unreadable.spec.ts read it (200 instead of 404, PR #32;
+# E2eSuiteWaitsForEntrypointsTest).
+ENTRYPOINT_WAIT_SECONDS=${E2E_ENTRYPOINT_WAIT_SECONDS:-300}
+ENTRYPOINT_POLL_SECONDS=${E2E_ENTRYPOINT_POLL_SECONDS:-5}
+
+# Prints "<PID 1's UID> <www-data's UID>" of the service $1, or nothing.
+# The php-fpm base image ships without procps, so `ps` is unavailable:
+# read PID 1's effective UID from /proc/1/status and compare it to
+# www-data's UID inside the container. The dev Dockerfile remaps www-data's
+# UID to the host UID (USER_ID build arg), so comparing by name or a
+# hardcoded 33 would both be wrong.
+worker_uids() {
+    docker compose exec -T "$1" sh -c '
+        set -e
+        pid1_uid=$(awk "/^Uid:/ {print \$2}" /proc/1/status)
+        wwwdata_uid=$(id -u www-data)
+        echo "${pid1_uid} ${wwwdata_uid}"
+    ' 2>/dev/null || true
+}
+
 if [[ $DOCKER_AVAILABLE -eq 1 ]]; then
-    # The php-fpm base image ships without procps, so `ps` is unavailable.
-    # Read PID 1's effective UID from /proc/1/status and compare it to
-    # www-data's UID inside the container. The dev Dockerfile remaps
-    # www-data's UID to the host UID (USER_ID build arg), so comparing by
-    # name or a hardcoded 33 would both be wrong.
+    entrypoint_deadline=$((SECONDS + ENTRYPOINT_WAIT_SECONDS))
     for svc in queue-worker notification-worker schedule-runner; do
-        uids=$(docker compose exec -T "$svc" sh -c '
-            set -e
-            pid1_uid=$(awk "/^Uid:/ {print \$2}" /proc/1/status)
-            wwwdata_uid=$(id -u www-data)
-            echo "${pid1_uid} ${wwwdata_uid}"
-        ' 2>/dev/null || true)
+        while :; do
+            uids=$(worker_uids "$svc")
+            pid1_uid=$(awk '{print $1}' <<< "$uids")
+            wwwdata_uid=$(awk '{print $2}' <<< "$uids")
+            # A worker that is not running (CI starts no schedule-runner)
+            # answers nothing: skipped at once, not waited for.
+            if [[ -z "$uids" || "$pid1_uid" == "$wwwdata_uid" ]] || (( SECONDS >= entrypoint_deadline )); then
+                break
+            fi
+            sleep "$ENTRYPOINT_POLL_SECONDS"
+        done
 
         if [[ -z "$uids" ]]; then
             skip "$svc not running or /proc not readable"
-            continue
-        fi
-
-        pid1_uid=$(echo "$uids" | awk '{print $1}')
-        wwwdata_uid=$(echo "$uids" | awk '{print $2}')
-
-        if [[ "$pid1_uid" == "$wwwdata_uid" ]]; then
+        elif [[ "$pid1_uid" == "$wwwdata_uid" ]]; then
             ok "$svc main process runs as www-data (uid=$pid1_uid)"
         else
-            fail "$svc main process uid=$pid1_uid (expected www-data uid=$wwwdata_uid) — gosu drop missing"
+            fail "$svc main process uid=$pid1_uid (expected www-data uid=$wwwdata_uid) after ${ENTRYPOINT_WAIT_SECONDS}s — gosu drop missing"
         fi
     done
 else
