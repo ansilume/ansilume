@@ -231,11 +231,17 @@ not yet reviewed by GitHub.
       uses `|| true` and a marker instead of the exit code), PHPUnit 12.5/13.x
       (1,198 `@dataProvider` doc comments, 40 stub helpers), phpcs 4 (exit
       codes, STDERR), phpcpd 9 (PHP 8.4, new findings); unlocks PHP 8.4 syntax.
-- [ ] **Symfony stays on 7.4 LTS only by hand**: composer.json names only
+- [x] **Symfony stays on 7.4 LTS only by hand**: composer.json names only
       symfony/yaml; php-cs-fixer, phpmd, pdepend, symfony/mailer and
       yii2-queue 2.3.9 allow 8.x of the others, so a plain `composer update`
       moves them to a non-LTS line. Add a guard (every symfony/* of the lock,
       contracts and polyfills aside, on 7.4) or document
       `--with symfony/<pkg>:^7.4`; plan the move to Symfony 8.4 LTS.
+      Done 2026-12-09: composer.json's conflict keeps the 14 components of
+      the lock `>=8.0` out (a plain `composer update --dry-run` had moved 11
+      to 8.2.0, fixes until July 2027), `SymfonyLtsLineTest` (every component
+      of the lock on 7.4 and in the conflict; fails from 2028-11-30, the end
+      of 7.4's bug fixes); the move to 8.4 LTS (November 2027) is on the
+      CLAUDE.md roadmap.
 - [ ] **CLAUDE.md roadmap**: MariaDB item names 12.3; Yii 2.0 EOL; Redis item
       with the 8.12 GA date.

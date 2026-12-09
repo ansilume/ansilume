@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "23206433612063c78b49dea6d1597a94",
+    "content-hash": "96d532ea3e9f255f255712424457a5ba",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -3779,7 +3779,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-02-28T20:30:03+00:00"
+            "time": "2026-02-28T20:30:03+00:00",
+            "published-time": "2026-02-28T20:30:15+00:00"
         },
         {
             "name": "phpstan/phpstan-strict-rules",
@@ -7038,5 +7039,5 @@
         "php": ">=8.5"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
