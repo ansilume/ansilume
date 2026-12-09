@@ -9,7 +9,7 @@ use Symfony\Component\Yaml\Yaml;
 
 /**
  * Contract: the update notes of the release after 2.17.0 (docs/updating.md)
- * say that only a development stack changes, which tools it runs now and
+ * say that their tools run only in a development stack, which tools it runs now and
  * why, how Adminer logs in without its auto-login, what Mailpit keeps of
  * MailHog, the commands after git pull, the warning of bin/diagnose as it
  * prints it, what the lint suite's new check needs, and how to go back.
@@ -28,9 +28,9 @@ final class DevelopmentStackUpdateDocsContractTest extends TestCase
 
     private const UPDATING = 'docs/updating.md';
 
-    public function testTheSectionIsTheNewestAndRollsBack(): void
+    public function testTheSectionFollowsTheDatabaseNotesAndRollsBack(): void
     {
-        $this->assertUpdateSectionBetween(null, self::UPDATE_SECTION, AnsibleToolchainUpdateDocsContractTest::UPDATE_SECTION);
+        $this->assertUpdateSectionBetween(DatabaseHealthcheckUpdateDocsContractTest::UPDATE_SECTION, self::UPDATE_SECTION, AnsibleToolchainUpdateDocsContractTest::UPDATE_SECTION);
         $this->assertSame(self::SECTION_ANCHOR, str_replace(' ', '-', (string)preg_replace('/[^a-z0-9 -]/', '', strtolower(ltrim(self::UPDATE_SECTION, '# ')))));
         $this->assertMentions(
             'To roll back from the update after 2.17.0 (the tools of the development stack; no migration), installations of the prebuilt images change nothing, and a git checkout runs `git checkout v2.17.0`. See **Going back** at the end of [After updating from 2.17.0 or older](#' . self::SECTION_ANCHOR . ').',
@@ -66,7 +66,7 @@ final class DevelopmentStackUpdateDocsContractTest extends TestCase
     {
         $flat = $this->flat(self::UPDATING, self::UPDATE_SECTION);
 
-        $this->assertMentions('Only a development stack changes, a git checkout started from `docker-compose.yml`: the prebuilt images, the installations the quickstart made and the deploy role are the same as in 2.17.0.', $flat, self::UPDATE_SECTION);
+        $this->assertMentions('The tools of this section run only in a development stack, a git checkout started from `docker-compose.yml`: no prebuilt image ships them. The bundled database of every installation changes as the section above says.', $flat, self::UPDATE_SECTION);
         $this->assertMentions('Its login form names the server `db`; type the user, the password and the database of `.env` (`DB_USER`, `DB_PASSWORD`, `DB_NAME`).', $flat, self::UPDATE_SECTION);
         $this->assertMentions('Mailpit takes its place under the service name `mailhog`, so `SMTP_HOST=mailhog` and `SMTP_PORT=1025` of `.env` stay', $flat, self::UPDATE_SECTION);
         $this->assertMentions('Its API is `/api/v1`, not MailHog\'s `/api/v2`, and a POST to a page of its web port answers 405 where MailHog answered 404.', $flat, self::UPDATE_SECTION);

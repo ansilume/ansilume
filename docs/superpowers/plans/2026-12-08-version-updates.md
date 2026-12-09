@@ -214,7 +214,9 @@ not yet reviewed by GitHub.
       deploy template) → `healthcheck.sh --connect --innodb_initialized`;
       `mysqldump` → `mariadb-dump` (bin/quickstart, docs/updating.md,
       docs/deployment.md) — both can change already on 10.11;
-      `MARIADB_AUTO_UPGRADE`; `MariadbImageTest::OLDEST_LINE`, the three places,
+      `MARIADB_AUTO_UPGRADE` (done 2026-12-09: health check, `MARIADB_AUTO_UPGRADE=1`,
+      `mariadb-dump`, `DatabaseHealthcheckTest`, notes "the database's health check and
+      backup"; verified on a data directory of 10.11.2); `MariadbImageTest::OLDEST_LINE`, the three places,
       `MARIADB_MIN_VERSION`, README badge, update notes with backup first.
       Watch for 10.11.21 (expected ~February 2027): raise `MARIADB_MIN_VERSION`
       with notes.

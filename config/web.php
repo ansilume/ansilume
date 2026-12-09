@@ -98,7 +98,9 @@ $config = [
             'forceClusterMode' => false,
         ],
         'session' => [
-            'class' => 'yii\redis\Session',
+            // Written back only when a request changed it: two requests that
+            // overlap no longer lose a flash or bring back a destroyed session.
+            'class' => \app\components\RedisSession::class,
             'redis' => $redis,
             'cookieParams' => [
                 'httponly' => true,
