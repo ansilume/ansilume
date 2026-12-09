@@ -39,7 +39,9 @@ gh api repos/actions/checkout/commits/v6.1.0 --jq .sha
   scrutinizer-ci.com stay empty (see [below](#scrutinizer-web-ui-settings)).
 - No `services`, no PHPUnit, no `php yii …`, no `.env`, no `before` or `after`
   steps, and no PECL extensions. The build needs PHP and `composer install`,
-  nothing else.
+  nothing else: the image's own Composer, never `composer self-update`,
+  which cannot replace `/usr/bin/composer` there. The image keeps its
+  Composer current (2.11.3 until the release of 2.11.4 on 2026-12-09).
 - Exactly two nodes:
   - `analysis` runs `php-scrutinizer-run` and `js-scrutinizer-run`, and its
     `project_setup` does nothing (`'true'`). Defining this node keeps
@@ -141,6 +143,7 @@ gh run view <run id> --log-failed
 | `tests=failed` | PSR-12 violation | Run `bin/tests-style.sh` and fix what it reports |
 | `analysis=errored`, `Config Error` | Invalid `.scrutinizer.yml` (for example an unquoted `: `) | `ScrutinizerConfigTest` should have caught it; extend the test |
 | `analysis=errored` in `phpcs-run` | The `analysis` node is missing or was changed | Restore the `analysis` node |
+| `build=failed` or `errored` in `composer self-update --2` with `Composer update failed: "/usr/bin/composer" could not be written.` and `Permission denied` | The build ran `composer self-update --2` before `composer install`. It did nothing while the image's Composer was the newest; once Composer 2.11.4 came out (2026-12-09) it tried to replace `/usr/bin/composer`, which the build's user may not write, and every build failed | The build runs the image's Composer and no `composer self-update` (`ScrutinizerConfigTest::testEveryNodeInstallsTheDependencies`) |
 | `build=failed` in `composer install` with `Root composer.json requires php >=8.5 but your php version (…) does not satisfy that requirement` | `build.environment.php.version` is older than the PHP line `composer.json` requires | Set a release of that line, see the rules above |
 | `build=errored` after a change of `build.environment.php.version` or `build.image` | Scrutinizer's image has no such PHP: a plain line such as `8.5`, a release its mirror does not have yet (403), or an 8.4 or 8.5 release on the default image | Use `default-jammy` and a release that builds there, such as `8.5.8` (if that errors, `8.5.11`, then `8.5.2`), and change `ScrutinizerConfigTest` with it |
 | Fails without any code reason | An outage at Scrutinizer | Retry the inspection in Scrutinizer's UI. Do not add services, tests or wait loops to work around it |

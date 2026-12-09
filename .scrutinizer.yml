@@ -20,8 +20,10 @@ build:
       # and one that builds on the image: see docs/ci.md.
       version: "8.5.8"
   dependencies:
+    # The image's own Composer, never `composer self-update`: it cannot
+    # replace /usr/bin/composer (Permission denied), which failed every build
+    # once Composer 2.11.4 came out (docs/ci.md).
     override:
-      - composer self-update --2
       - composer install --no-interaction --prefer-dist
   nodes:
     # Static analysis only. Defining this node replaces Scrutinizer's default

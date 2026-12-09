@@ -197,11 +197,17 @@ class ScrutinizerConfigTest extends TestCase
         }
     }
 
+    /**
+     * Regression: the build ran `composer self-update --2` first. Once
+     * Composer 2.11.4 came out it tried to replace /usr/bin/composer, which
+     * the build's user may not write, and every build failed. The build runs
+     * the image's Composer.
+     */
     public function testEveryNodeInstallsTheDependencies(): void
     {
         $build = $this->config()['build'];
 
-        $this->assertContains('composer install --no-interaction --prefer-dist', $build['dependencies']['override']);
+        $this->assertSame(['composer install --no-interaction --prefer-dist'], $build['dependencies']['override']);
         foreach ($build['nodes'] as $name => $node) {
             $this->assertArrayNotHasKey('dependencies', $node, "{$name} inherits the build dependencies");
         }
