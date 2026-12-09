@@ -10,6 +10,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The suites only read the repository; the lint suite's token reads public
+# repository advisories (bin/tests-lint.sh).
+permissions:
+  contents: read
+
 jobs:
   test:
     name: ${{ matrix.name }}
@@ -57,8 +62,9 @@ jobs:
           docker compose up -d db redis
           # The notification-worker too: the E2E suite checks the user of its process.
           docker compose up -d app queue-worker notification-worker
-          # Mailhog is the SMTP target in e2e (notification-templates/send-test.spec.ts).
-          # It has no incoming depends_on link, so it must be started explicitly.
+          # Mailpit (the service mailhog) is the SMTP target in e2e
+          # (notification-templates/send-test.spec.ts). It has no incoming
+          # depends_on link, so it must be started explicitly.
           if [ "${{ matrix.suite }}" = "e2e" ]; then
             docker compose up -d mailhog
           fi
@@ -110,6 +116,11 @@ jobs:
 
       - name: Run ${{ matrix.name }}
         run: bin/tests-${{ matrix.suite }}.sh
+        env:
+          # The lint suite reads the repository advisories of the locked
+          # packages from GitHub, which answers 60 requests an hour without
+          # a token; the other suites get none.
+          GITHUB_TOKEN: ${{ matrix.suite == 'lint' && github.token || '' }}
 
       - name: Upload Playwright report
         if: always() && matrix.suite == 'e2e'

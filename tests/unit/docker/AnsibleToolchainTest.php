@@ -196,6 +196,36 @@ class AnsibleToolchainTest extends TestCase
         $this->assertSame('/' . dirname(self::LOCK), $pip[0]['directory'] ?? null);
     }
 
+    /**
+     * Regression (pull request #31 of 2026-12-08): Dependabot widened
+     * requirements.in's `cryptography<51` to `<52` to propose 51.0.1, which
+     * still starts every ansible command with the DSA deprecation warning
+     * the cap keeps out of job logs. Every upper cap of requirements.in has
+     * an ignore rule of the pip entry for the versions it keeps out.
+     */
+    public function testRegressionDependabotKeepsTheCapsOfTheRequirements(): void
+    {
+        $config = Yaml::parse(self::read('.github/dependabot.yml'));
+        $this->assertIsArray($config);
+        $ignored = [];
+        foreach ((array)($config['updates'] ?? []) as $update) {
+            if (($update['package-ecosystem'] ?? null) !== 'pip') {
+                continue;
+            }
+            foreach ((array)($update['ignore'] ?? []) as $rule) {
+                foreach ((array)($rule['versions'] ?? []) as $versions) {
+                    $ignored[] = strtolower((string)($rule['dependency-name'] ?? '')) . ' ' . $versions;
+                }
+            }
+        }
+
+        $caps = array_filter(self::requirementsOf(self::read(self::REQUIREMENTS)), static fn (array $requirement): bool => $requirement['operator'] === '<');
+        $this->assertArrayHasKey('cryptography', $caps, 'requirements.in caps cryptography.');
+        foreach ($caps as $name => $requirement) {
+            $this->assertContains("{$name} >={$requirement['version']}", $ignored, ".github/dependabot.yml ignores no {$name} >={$requirement['version']}: Dependabot would widen the cap of requirements.in.");
+        }
+    }
+
     public function testRegressionTheAnsibleCoreLineStillGetsFixes(): void
     {
         $line = self::coreLine();

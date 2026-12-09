@@ -60,9 +60,9 @@ final class AnsibleToolchainUpdateDocsContractTest extends TestCase
 
     private const MASKED_LINE = 'connect to 10.$REDACTED$.1.1 on port $REDACTED$';
 
-    public function testTheSectionIsTheNewest(): void
+    public function testTheSectionFollowsTheReleaseAfter2170(): void
     {
-        $this->assertUpdateSectionBetween(null, self::UPDATE_SECTION, Composer211UpdateDocsContractTest::UPDATE_SECTION);
+        $this->assertUpdateSectionBetween(DevelopmentStackUpdateDocsContractTest::UPDATE_SECTION, self::UPDATE_SECTION, Composer211UpdateDocsContractTest::UPDATE_SECTION);
         $this->assertSame(self::SECTION_ANCHOR, str_replace(' ', '-', (string)preg_replace('/[^a-z0-9 -]/', '', strtolower(ltrim(self::UPDATE_SECTION, '# ')))));
         $this->assertMentions(
             'To roll back from the update to Ansible 15 on ansible-core 2.22 (no migration), pin 2.16.5: it needs nothing else; runners without Docker go back to the distribution\'s Ansible. See **Going back** at the end of [After updating from 2.16.5 or older](#' . self::SECTION_ANCHOR . ').',

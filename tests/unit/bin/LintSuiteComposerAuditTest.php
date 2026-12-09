@@ -196,7 +196,7 @@ class LintSuiteComposerAuditTest extends TestCase
         $this->assertStringContainsString('✘  ' . self::MALWARE . "\n", $suite);
         $this->assertStringContainsString(self::MALWARE_ROW, $suite, 'the package and its list are shown');
         $this->assertStringContainsString('PKFE-5wrh-r7dk-4mdq', $suite);
-        $this->assertStringNotContainsString('did not complete', $suite);
+        $this->assertStringNotContainsString('composer audit did not complete', $suite);
         $this->assertListedAsFailed(self::MALWARE, $suite);
         $this->assertSame(1, $status, $suite);
     }

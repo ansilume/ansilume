@@ -189,6 +189,71 @@ curl -fsSL https://raw.githubusercontent.com/ansilume/ansilume/main/bin/diagnose
 
 ---
 
+## After updating from 2.17.0 or older: the tools of the development stack
+
+Only a development stack changes, a git checkout started from
+`docker-compose.yml`: the prebuilt images, the installations the
+quickstart made and the deploy role are the same as in 2.17.0.
+
+**Adminer 6.3.2 asks for the login.** Up to 2.17.0 `docker-compose.yml`
+ran `adminer:4-standalone`, which is no longer built (CVE-2026-25892 and
+four more), and mounted `docker/adminer/index.php`, which logged in to the
+database by itself with the password of its environment: whoever reached
+its port had the database. Adminer 5 and later cannot run that file (the
+class it extends moved into the namespace `Adminer`, and the login form
+sends a token), so it is gone and the container holds no credential,
+which keeps the database to those who know its password. Its login form
+names the server `db`; type the user, the password and the database of
+`.env` (`DB_USER`, `DB_PASSWORD`, `DB_NAME`).
+
+**Mailpit 1.34.1 replaces MailHog.** MailHog (`mailhog/mailhog:latest`)
+has had no release since 2020 (CVE-2022-50908) and ran on amd64 only.
+Mailpit takes its place under the service name `mailhog`, so
+`SMTP_HOST=mailhog` and `SMTP_PORT=1025` of `.env` stay, and serves its web
+UI on the same port (`MAILHOG_PORT`, 8025). Its API is `/api/v1`, not
+MailHog's `/api/v2`, and a POST to a page of its web port answers 405
+where MailHog answered 404. The messages MailHog held are gone: it kept
+them in memory only.
+
+**swagger-ui 5.36.0 and Playwright 1.65.2.** Up to 2.17.0 swagger-ui
+5.17.14 ran on Alpine 3.19, past its end of life, and the image of the E2E
+suite was Playwright 1.52.0, whose `npm install` took the newest
+`@playwright/test` 1.x and downloaded its browsers again. Now the image,
+`tests/e2e/package.json` and its new `package-lock.json` name one release,
+and `npm ci` installs the lock. Every tool of the development stack is
+pinned by its digest, and Dependabot proposes their updates, as it does
+for the images of the Dockerfiles and the PHP packages.
+
+After `git pull`, start the stack and build the E2E image anew; `docker
+compose up -d` pulls the new images, as their tags changed:
+
+```bash
+docker compose up -d
+docker compose --profile e2e build playwright
+```
+
+**`bin/diagnose` warns of a development stack that others reach.** With
+`YII_ENV=dev` gii and the debug toolbar serve every address that reaches
+nginx, and through gii whoever reaches it writes and runs code in the app
+container, whose `.env` holds every secret. Its new section Development
+Mode warns while nginx is published on another address than loopback:
+`YII_ENV is dev and nginx is published on every address of this host
+(0.0.0.0:8080): gii and the debug toolbar let everyone who reaches it write
+and run code in the app container`. Set `YII_ENV=prod`, or publish nginx on
+127.0.0.1 only, as `.env.example` shows.
+
+**The lint suite checks the repository advisories of the dependencies.**
+It reads from GitHub the advisories that maintainers publish in the
+repositories of the locked packages, which `composer audit` knows only
+once GitHub reviewed them, and needs a token for it: `GITHUB_TOKEN`, or a
+signed-in GitHub CLI (`gh auth login`). Without one it fails with
+`Repository advisory check did not complete (exit 2)` once GitHub's limit
+of 60 requests an hour is reached, which one run exceeds ([docs/ci.md](ci.md)).
+
+**Going back.** `git checkout v2.17.0`, then `docker compose up -d` and
+`docker compose --profile e2e build playwright`: the old images come back
+by their tags, Adminer with its auto-login.
+
 ## After updating from 2.16.5 or older: Ansible 15 on ansible-core 2.22
 
 **The images run Ansible 15.1.0 on ansible-core 2.22.1.** Up to 2.16.5
@@ -8962,6 +9027,12 @@ To roll back from the update after 2.16.2 (MariaDB 10.11.20 of the
 bundled database; no migration), pin 2.16.2: it needs nothing else, and
 the database stays on 10.11.20. See **Going back** at the end of
 [After updating from 2.16.2 or older](#after-updating-from-2162-or-older-mariadb-101120).
+
+To roll back from the update after 2.17.0 (the tools of the development
+stack; no migration), installations of the prebuilt images change nothing,
+and a git checkout runs `git checkout v2.17.0`. See **Going back** at the
+end of
+[After updating from 2.17.0 or older](#after-updating-from-2170-or-older-the-tools-of-the-development-stack).
 
 To roll back from the update to Ansible 15 on ansible-core 2.22 (no
 migration), pin 2.16.5: it needs nothing else; runners without Docker go

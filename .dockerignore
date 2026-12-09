@@ -31,7 +31,6 @@ release.tar.gz
 .config
 .local
 .bash_history
-docker/adminer
 docker/mysql
 
 # The local knowledge graph of graphify (CLAUDE.md, "graphify"): never part of an image
@@ -52,6 +51,11 @@ vendor/
 # Tests and docs (not needed in production images)
 tests/
 !tests/e2e/
+# What an E2E run outside the image leaves: never over the image's npm ci.
+tests/e2e/node_modules
+tests/e2e/test-results
+tests/e2e/playwright-report
+tests/e2e/.auth
 tests.sh
 phpunit.xml
 phpstan.neon

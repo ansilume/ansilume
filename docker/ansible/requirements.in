@@ -16,5 +16,7 @@ pip
 # cryptography 51 deprecates DSA, which ansible-core 2.22.1 imports: every
 # ansible command, every job log included, then started with a
 # CryptographyDeprecationWarning. Lift once ansible-core no longer imports it
-# (AnsibleToolchainRunTest fails on any warning at the start).
+# (AnsibleToolchainRunTest fails on any warning at the start), together with
+# its ignore rule in .github/dependabot.yml, which keeps Dependabot from
+# widening the cap (51.0.1 still warns, checked 2026-12-08).
 cryptography<51

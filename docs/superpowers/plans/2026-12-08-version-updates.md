@@ -130,7 +130,9 @@ Status: implemented 2026-12-08, uncommitted, pending review and PUSH IT
       go back with `apt-get install ansible`; requirementsOf() fails on a line
       that is no requirement. Also pip pinned in the lock and upgraded
       on its own first (stale pip 25.1.1 metadata; grype: no findings).
-- [ ] PUSH IT, MINOR release with notes.
+- [x] PUSH IT, MINOR release with notes: v2.17.0 (2026-12-08), CI and
+      Scrutinizer green; Dependabot PR #31 (cryptography 51) closed, its cap
+      kept by an ignore rule (AnsibleToolchainTest).
 
 Not done, on purpose: `requirements.yml` for jobs (own feature); masking
 survey answers through `_ANSIBLE_SECRETS_INPUT_FILES` (internal option);
@@ -138,38 +140,63 @@ dropping `ANSIBLE_CALLBACK_WHITELIST`/`ANSIBLE_SSH_PASS` (dead but harmless).
 
 ## Package 3: development images (PLAIN)
 
-- [ ] `swaggerapi/swagger-ui:v5.17.14` (Alpine 3.19 EOL, nginx 1.26) →
-      `v5.36.0`, pinned with digest; check `SWAGGER_JSON_URL` and that the
-      OpenAPI 3.1 spec renders.
-- [ ] `adminer:4-standalone` (no longer built; CVE-2026-25892 and four more) →
-      `adminer:6.3.x-standalone` with digest. `docker/adminer/index.php` breaks
-      (namespace `Adminer\Adminer` since 5.0, CSRF token on login since 6.x):
-      drop the auto-login, credentials are typed.
-- [ ] Playwright: `mcr.microsoft.com/playwright:v1.52.0-noble` vs
-      `"@playwright/test": "^1.55.1"` without a lockfile → image, package and a
-      committed `package-lock.json` on the same version (1.65.2), `npm ci`.
-- [ ] MailHog (unmaintained since 2020, CVE-2022-50908, amd64 only) → Mailpit
-      `axllent/mailpit` pinned, keep the service name `mailhog`; the E2E specs
-      use `/api/v2` (Mailpit `/api/v1`); `secrets.spec.ts:23` relies on
-      MailHog's 404 answer.
-- [ ] Dev-stack exposure: gii (`config/web.php`) and debug (`config/debug.php`)
-      allow every IP and nginx listens on every address
-      (`${NGINX_PORT:-8080}:80`): whoever reaches a dev stack can write and
-      run code through gii. At least a `bin/diagnose` warning; binding to
-      loopback by default needs update notes and `ComposeIsolationTest`.
-- [ ] Dependabot: `composer`, `npm` (tests/e2e), `docker`, `docker-compose`,
-      ignoring minor/major of the guarded images (mariadb, redis, nginx, php).
+Done 2026-12-09, together with package 4 (one commit, update notes "After
+updating from 2.17.0 or older: the tools of the development stack").
+
+- [x] `swaggerapi/swagger-ui:v5.17.14` → `v5.36.0` with digest; the OpenAPI
+      3.1 spec renders (checked in a browser, no console errors).
+- [x] `adminer:4-standalone` → `adminer:6.3.2-standalone` with digest; the
+      auto-login (`docker/adminer/index.php`) is gone, the container gets
+      `ADMINER_DEFAULT_SERVER` only (login checked against the dev database).
+- [x] Playwright: image, `@playwright/test` (exact) and a committed
+      `package-lock.json` on 1.65.2, `npm ci`, no browser download
+      (`DevelopmentImagesTest`).
+- [x] MailHog → Mailpit `axllent/mailpit:v1.34.1` with digest under the
+      service name `mailhog`; send-test spec on `/api/v1` (search by
+      recipient), secrets spec on Mailpit's 405.
+- [x] Dev-stack exposure: `bin/diagnose` section Development Mode warns while
+      `YII_ENV=dev` and nginx is published beyond loopback
+      (`DiagnoseDevelopmentModeTest`). Binding nginx to loopback by default
+      was not done: source installations started from docker-compose.yml
+      serve Ansilume through it.
+- [x] Dependabot: composer (minor/patch grouped, no majors), docker (the four
+      Dockerfile directories), docker-compose; php/nginx/mariadb/redis patch
+      only (`DependabotConfigTest`). No npm entry: Playwright moves with its
+      image, which needs the package and the lock in the same PR.
 
 ## Package 4: advisories that `composer audit` misses
 
-`composer audit` found none of the advisories of phpdotenv, egulias, predis and
-pdepend (repository advisories, not in the reviewed database). A check of the
-locked packages against OSV (or the repositories' advisories) in the lint
-suite, judged by exit code as the suites require, so that the next one is
-found the day it is published.
+Done 2026-12-09. OSV and GitHub's advisory database did not know them
+either: they were repository advisories, published by the maintainers and
+not yet reviewed by GitHub.
 
-- [ ] Design the check (network source, offline behaviour, allow-list with reasons).
-- [ ] Guard test in the style of `LintSuiteComposerAuditTest`.
+- [x] `tests/repository-advisories.php` (+ `tests/advisories/`): every
+      package of the lock (require-dev too) against the published repository
+      advisories of its GitHub repository; GitHub's reviewed ranges win,
+      a line without a lower bound gets its line's bound (PHPUnit's
+      GHSA-vvj3-c3rp-c85p); semver order for pre-releases. Exit 0 / 1 /
+      2. Allow-list = `config.audit.ignore` of composer.json with reasons
+      (predis GHSA-9gpg-4h23-3w4q: no cluster, no Predis client, no fix).
+      Against the lock of 2.16.4 it finds all 7 missed advisories.
+- [x] Token: `GITHUB_TOKEN`, else `gh auth token` / `gh config get`; the CI
+      lint job gets the workflow's read-only token (`permissions: contents:
+      read` for ci.yaml).
+- [x] Guard test `LintSuiteRepositoryAdvisoriesTest` (exit codes, token
+      handover, token never printed); docs/ci.md rows.
+- [x] Review (workflow, 17 findings verified, 1 refuted) fixed with
+      regression tests: cursor pages of the Link header (?page= is
+      ignored), split repositories checked where their advisories are
+      published (`PUBLISHED_IN`: symfony/symfony, symfony/polyfill,
+      symfony/contracts, yiisoft/yii2, phpstan/phpstan-src), names with
+      commas, GitHub's review asked for every advisory naming the package
+      (widens too; cached), an advisory naming no package holds every
+      version, line bounds per major, gh 2.4's usage text no token,
+      diagnose counts a stopped or missing nginx, .dockerignore keeps host
+      E2E leftovers out of the Playwright image. A run asks about 150
+      requests.
+- [ ] After the push: check that the lint job's `GITHUB_TOKEN` may read the
+      repository advisories of other repositories (if GitHub refuses it,
+      use a fine-grained token secret instead).
 
 ## Package 5: planned moves
 

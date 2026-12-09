@@ -120,27 +120,31 @@ services:
   adminer:
     # Only makes sense with the containerized db — gate behind the same
     # profile so external-DB operators don't get an orphan adminer UI.
+    # Pinned by digest, as the other tools of the development stack below
+    # (Dependabot proposes their updates). The login form names the server
+    # db; the user and the password are typed: 2.17.0 and older mounted an
+    # auto-login that handed the database to whoever reached the port, and
+    # that Adminer 5 and later cannot run. The container holds no credential.
     profiles: ["internal-db"]
-    image: adminer:4-standalone
+    image: adminer:6.3.2-standalone@sha256:c03e38bb39280e0dd0fac4d7ecc444ab7a7640e6137cc923ec16dd85937ac766
     container_name: ansilume_adminer
     restart: unless-stopped
     ports:
       - "${DEV_BIND_ADDRESS:-127.0.0.1}:${ADMINER_PORT:-8081}:8080"
-    volumes:
-      - ./docker/adminer/index.php:/var/www/html/index.php:ro
     environment:
-      - DB_HOST=${DB_HOST:-db}
-      - DB_NAME=${DB_NAME:-ansilume}
-      - DB_USER=${DB_USER:-ansilume}
-      - DB_PASSWORD=${DB_PASSWORD:-secret}
+      - ADMINER_DEFAULT_SERVER=${DB_HOST:-db}
     depends_on:
       db:
         condition: service_healthy
     networks:
       - ansilume
 
+  # Mailpit, the SMTP target of the development stack (SMTP_HOST=mailhog,
+  # port 1025) and of the E2E suite, with its web UI and API on 8025. The
+  # service keeps the name of MailHog, which it replaced (MailHog has had no
+  # release since 2020), so that every .env keeps working.
   mailhog:
-    image: mailhog/mailhog:latest
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     container_name: ansilume_mailhog
     restart: unless-stopped
     ports:
@@ -149,7 +153,7 @@ services:
       - ansilume
 
   swagger:
-    image: swaggerapi/swagger-ui:v5.17.14
+    image: swaggerapi/swagger-ui:v5.36.0@sha256:a6c9dae9b7bf7aa691ad8cf76574d0a9c3c8ce6e0d3946d6bb55acc36f24c4e5
     container_name: ansilume_swagger
     restart: unless-stopped
     ports:

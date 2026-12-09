@@ -409,6 +409,53 @@ else
     show_output_tail "$AUDIT"
 fi
 
+# The advisories that maintainers publish in the GitHub repositories of the
+# locked packages, require-dev included: composer audit knows them only once
+# GitHub reviewed them, and it missed the four of phpdotenv, egulias's
+# (high), predis's and pdepend's that 2.16.4 locked. Judged by the exit code
+# of tests/repository-advisories.php: 0 when none affects a locked package,
+# 1 with "Found N repository advisor…" and one line each, 2 when it did not
+# complete (GitHub's rate limit, no answer, a package that is not on GitHub),
+# anything else as a crash (LintSuiteRepositoryAdvisoriesTest). An advisory
+# that does not concern Ansilume goes into config.audit.ignore of
+# composer.json with its reason. GitHub answers 60 requests an hour without
+# a token, fewer than the lock has repositories: GITHUB_TOKEN (the CI sets
+# it), else the token of the GitHub CLI (gh auth token; gh 2.4 only knows
+# gh config get, and prints its usage for auth token on stdout, so only the
+# output of a command that succeeded counts, and only a value without
+# blanks). It reaches the container by its name, never on a command line,
+# and goes to api.github.com only.
+ADVISORY_TOKEN=${GITHUB_TOKEN:-}
+if [[ -z $ADVISORY_TOKEN ]] && command -v gh &>/dev/null; then
+    if ! ADVISORY_TOKEN=$(gh auth token 2>/dev/null); then
+        ADVISORY_TOKEN=$(gh config get -h github.com oauth_token 2>/dev/null || true)
+    fi
+    if [[ $ADVISORY_TOKEN =~ [[:space:]] ]]; then
+        ADVISORY_TOKEN=''
+    fi
+fi
+ADVISORIES_RC=0
+if [[ $DOCKER_AVAILABLE -eq 1 ]]; then
+    ADVISORIES=$(GITHUB_TOKEN=$ADVISORY_TOKEN docker compose exec -T -e GITHUB_TOKEN app php tests/repository-advisories.php </dev/null 2>&1) || ADVISORIES_RC=$?
+else
+    ADVISORIES=$(GITHUB_TOKEN=$ADVISORY_TOKEN php tests/repository-advisories.php </dev/null 2>&1) || ADVISORIES_RC=$?
+fi
+unset ADVISORY_TOKEN
+if [[ $ADVISORIES_RC -eq 0 ]]; then
+    ok "No repository advisories affect the locked packages"
+    # Those config.audit.ignore names stay in sight, with their reason.
+    IGNORED_ADVISORIES=$(grep ' Ignored: ' <<< "$ADVISORIES" || true)
+    if [[ -n $IGNORED_ADVISORIES ]]; then
+        sed 's/^/     /' <<< "$IGNORED_ADVISORIES"
+    fi
+elif [[ $ADVISORIES_RC -eq 1 ]] && grep -qP '^Found \d+ repository advisor(y|ies) affecting' <<< "$ADVISORIES"; then
+    fail "Repository advisories affect locked packages"
+    sed 's/^/     /' <<< "$ADVISORIES"
+else
+    fail "Repository advisory check did not complete (exit $ADVISORIES_RC)"
+    show_output_tail "$ADVISORIES"
+fi
+
 # =============================================================================
 # Consistency checks
 # =============================================================================

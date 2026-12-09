@@ -20,12 +20,13 @@ const SIGNING_SECRET_URL_CHANGED = 'signing_secret: url changed; enter the real 
 const HEADERS_FORM = 'Custom Headers must be a JSON object of header names and values, such as {"X-Custom": "value"}.';
 
 /**
- * Mailhog's web port answers every POST with 404 "404 page not found": a test
+ * The web port of Mailpit (the service mailhog of the development stack)
+ * answers a POST to any page with 405 "Method Not Allowed": a test
  * notification to it fails with that status (SlackChannel, WebhookChannel),
  * which shows the URL the channel used. A URL that is the placeholder is no
  * http or https URL, which the channel refuses (URL_REFUSED).
  */
-const MAILHOG = 'http://mailhog:8025';
+const MAILPIT = 'http://mailhog:8025';
 
 /** components/OutboundHttpException.php SCHEME_REFUSED, after the channel's name. */
 const URL_REFUSED = 'The URL must use http or https.';
@@ -80,7 +81,7 @@ test.describe('Notification Template secrets', () => {
     const suffix = `${Date.now()}`;
     const name = `e2e-nt-secret-slack-${suffix}`;
     // A fixture, not a secret: what no page may show.
-    const webhookUrl = `${MAILHOG}/e2e-nt-secret-${suffix}`;
+    const webhookUrl = `${MAILPIT}/e2e-nt-secret-${suffix}`;
 
     await page.goto('/notification-template/create');
     await page.locator('#notificationtemplate-name').fill(name);
@@ -95,10 +96,10 @@ test.describe('Notification Template secrets', () => {
       await expect(page.getByTestId('notification-template-config')).toHaveText(`{"webhook_url":"${PLACEHOLDER}"}`);
       expect(await occurrences(page, `e2e-nt-secret-${suffix}`), 'the stored URL in the page').toBe(0);
 
-      // Baseline: the channel posts to the stored URL, which answers 404. The
-      // flash names the status only, never the answer ("404 page not found").
+      // Baseline: the channel posts to the stored URL, which answers 405. The
+      // flash names the status only, never the answer ("Method Not Allowed").
       await sendTest(page);
-      await expect(flash(page, 'danger')).toHaveText('Test notification failed: SlackChannel: HTTP 404.');
+      await expect(flash(page, 'danger')).toHaveText('Test notification failed: SlackChannel: HTTP 405.');
 
       await page.locator('#page-content a:has-text("Edit")').click();
       await expect(page.locator('#slack-webhook-url')).toHaveValue(PLACEHOLDER);
@@ -113,7 +114,7 @@ test.describe('Notification Template secrets', () => {
 
       // The stored URL was kept: the channel still posts to it, not to the placeholder.
       await sendTest(page);
-      await expect(flash(page, 'danger')).toHaveText('Test notification failed: SlackChannel: HTTP 404.');
+      await expect(flash(page, 'danger')).toHaveText('Test notification failed: SlackChannel: HTTP 405.');
       await expect(flash(page, 'danger')).not.toContainText(URL_REFUSED);
     } finally {
       await deleteTemplate(page, id);
@@ -128,7 +129,7 @@ test.describe('Notification Template secrets', () => {
     await page.goto('/notification-template/create');
     await page.locator('#notificationtemplate-name').fill(name);
     await page.locator('#nt-channel').selectOption('webhook');
-    await page.locator('#webhook-url').fill(`${MAILHOG}/e2e-nt-webhook-${suffix}`);
+    await page.locator('#webhook-url').fill(`${MAILPIT}/e2e-nt-webhook-${suffix}`);
     await page.locator('#webhook-headers').fill(JSON.stringify({ Authorization: headerToken }));
     await fillBodyAndEvent(page);
     await submitForm(page);
@@ -155,7 +156,7 @@ test.describe('Notification Template secrets', () => {
       await expect(page.getByTestId('notification-template-config'))
         .toHaveText(`{"url":"${PLACEHOLDER}","headers":{"Authorization":"${PLACEHOLDER}"}}`);
       await sendTest(page);
-      await expect(flash(page, 'danger')).toHaveText('Test notification failed: WebhookChannel: HTTP 404.');
+      await expect(flash(page, 'danger')).toHaveText('Test notification failed: WebhookChannel: HTTP 405.');
     } finally {
       await deleteTemplate(page, id);
     }
@@ -186,7 +187,7 @@ test.describe('Notification Template secrets', () => {
           channel: 'webhook',
           events: ['job.failed'],
           // receiver_note: a key no panel shows, which the channel ignores.
-          config: { url: `${MAILHOG}/e2e-nt-signed-${suffix}`, signing_secret: signingSecret, payload: 'event', receiver_note: 'kept' },
+          config: { url: `${MAILPIT}/e2e-nt-signed-${suffix}`, signing_secret: signingSecret, payload: 'event', receiver_note: 'kept' },
           subject_template: 'E2E {{ event }}',
           body_template: 'E2E {{ event }}',
         },

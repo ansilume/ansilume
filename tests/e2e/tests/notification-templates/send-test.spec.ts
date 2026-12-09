@@ -49,11 +49,13 @@ async function sendTest(page: Page): Promise<void> {
  * channel and says whether the channel accepted it.
  */
 test.describe('Notification Template Send-Test', () => {
-  const MAILHOG_API = 'http://mailhog:8025/api/v2';
+  /** The API of Mailpit, the SMTP target of the stack (the service mailhog). */
+  const MAILPIT_API = 'http://mailhog:8025/api/v1';
 
-  test('send-test email arrives at Mailhog', async ({ page, request }) => {
-    // Clear the Mailhog inbox so we see only this test's messages.
-    await request.delete(`${MAILHOG_API}/messages`).catch(() => { /* ignore if unsupported */ });
+  test('send-test email arrives at Mailpit', async ({ page, request }) => {
+    // Empty the mailbox, so that only this test's message is counted.
+    const emptied = await request.delete(`${MAILPIT_API}/messages`);
+    expect(emptied.status(), 'Mailpit emptied its mailbox').toBe(200);
 
     // The seeded e2e-notification template: email to e2e@example.com.
     await openNotificationTemplate(page, 'e2e-notification');
@@ -61,18 +63,13 @@ test.describe('Notification Template Send-Test', () => {
     await expect(flash(page, 'success')).toHaveText(TEST_SENT);
     await expect(flash(page, 'danger')).toHaveCount(0);
 
-    // Poll Mailhog for the message with a short loop.
-    let total = 0;
-    for (let i = 0; i < 10; i++) {
-      const res = await request.get(`${MAILHOG_API}/messages`);
-      if (res.ok()) {
-        const body = await res.json();
-        total = typeof body.total === 'number' ? body.total : (body.count ?? 0);
-        if (total > 0) break;
-      }
-      await new Promise((r) => setTimeout(r, 500));
-    }
-    expect(total).toBeGreaterThan(0);
+    // Mailpit lists the message once it has taken it in.
+    await expect.poll(async () => {
+      const res = await request.get(`${MAILPIT_API}/search?query=${encodeURIComponent('to:e2e@example.com')}`);
+      expect(res.status(), 'Mailpit answered the search').toBe(200);
+      const body = await res.json();
+      return typeof body.messages_count === 'number' ? body.messages_count : -1;
+    }, { timeout: 10000 }).toBeGreaterThan(0);
   });
 
   // Regression: a failing test notification was reported as sent.

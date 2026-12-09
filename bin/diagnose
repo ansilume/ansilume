@@ -186,6 +186,41 @@ report_app_url() {
     fi
 }
 
+# Says whether gii and the debug toolbar reach other hosts: YII_ENV=dev
+# serves both to every address that reaches nginx (config/web.php,
+# config/debug.php: allowedIPs '*'), and through gii whoever reaches it
+# writes and runs code in the app container, whose .env holds every secret.
+# $1 is YII_ENV as web/index.php reads it (empty when it could not be read),
+# $2 the ID of the stack's nginx container, running or not (empty when none
+# was found), the lines of stdin the bindings of nginx's port 80 on the host, "address:port"
+# as docker inspect gives them (an empty address, 0.0.0.0 and :: are every
+# address of the host). Sets dev_exposure_problem, which the summary repeats.
+report_development_mode() {
+    local binding address open=""
+    dev_exposure_problem=""
+    while IFS= read -r binding; do
+        [ -z "$binding" ] && continue
+        address=${binding%:*}
+        case "$address" in
+            '' | 0.0.0.0 | :: | '[::]') open="${open:+${open}, }every address of this host (${binding})" ;;
+            127.* | ::1 | '[::1]') ;;
+            *) open="${open:+${open}, }${binding}" ;;
+        esac
+    done
+    if [ -z "$1" ]; then
+        warn "YII_ENV could not be read from the app container: whether gii and the debug toolbar are on is unknown"
+    elif [ "$1" != "dev" ]; then
+        ok "YII_ENV is ${1}: no gii, no debug toolbar"
+    elif [ -z "$2" ]; then
+        warn "YII_ENV is dev and no nginx container of this stack was found: whether gii and the debug toolbar reach other hosts is unknown (docker-compose.yml publishes nginx on every address unless NGINX_PORT names one)"
+    elif [ -n "$open" ]; then
+        dev_exposure_problem="YII_ENV is dev and nginx is published on ${open}: gii and the debug toolbar let everyone who reaches it write and run code in the app container"
+        warn "${dev_exposure_problem}. Set YII_ENV=prod in .env, or publish nginx on 127.0.0.1 only (.env.example, NGINX_PORT), then docker compose up -d"
+    else
+        ok "YII_ENV is dev, and nginx is published on loopback only: gii and the debug toolbar reach no other host"
+    fi
+}
+
 # Reports the lines of the notifications probe (NOTIFICATION_PROBE_PHP):
 # "app_url|<1 when APP_URL is set, else 0>|<the base of the links>", then
 # "inactive|<id>|<name>|<user ID>" for each notification template that
@@ -1148,6 +1183,29 @@ else
     fi
 fi
 
+# ── 10b. Development mode ───────────────────────────────────────────────────
+
+section "Development Mode"
+
+# YII_ENV as web/index.php reads it: the environment of the container first,
+# then .env for what it lacks (createUnsafeImmutable overwrites nothing).
+# nginx's bindings as its container is configured with them, so that a
+# stopped nginx counts as what the next start publishes.
+dev_env=""
+dev_bindings=""
+if [ -n "$app_container" ]; then
+    dev_env=$(docker exec -u www-data "$app_container" php -r '
+        require "/var/www/vendor/autoload.php";
+        Dotenv\Dotenv::createUnsafeImmutable("/var/www")->safeLoad();
+        echo $_ENV["YII_ENV"] ?? "prod";
+    ' 2>/dev/null || true)
+fi
+dev_nginx=$(docker compose ps -aq nginx 2>/dev/null | head -1 || true)
+if [ -n "$dev_nginx" ]; then
+    dev_bindings=$(docker inspect -f '{{range $p, $b := .HostConfig.PortBindings}}{{if eq $p "80/tcp"}}{{range $b}}{{.HostIp}}:{{.HostPort}}{{"\n"}}{{end}}{{end}}{{end}}' "$dev_nginx" 2>/dev/null || true)
+fi
+report_development_mode "$dev_env" "$dev_nginx" <<< "$dev_bindings"
+
 # ── 11. Port conflicts ──────────────────────────────────────────────────────
 
 section "Port Conflicts"
@@ -1282,6 +1340,11 @@ fi
 # stack itself may be healthy.
 if [ -n "$mariadb_problem" ]; then
     warn "database: ${mariadb_problem} (see Image Versions)"
+fi
+
+# What Development Mode found: a warning, as the stack itself may be healthy.
+if [ -n "$dev_exposure_problem" ]; then
+    warn "development mode: ${dev_exposure_problem} (see Development Mode)"
 fi
 
 # Host-side HTTP reachability in summary

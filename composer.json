@@ -48,6 +48,11 @@
             "yiisoft/yii2-composer": true,
             "oomphinc/composer-installers-extender": true,
             "composer/installers": true
+        },
+        "audit": {
+            "ignore": {
+                "GHSA-9gpg-4h23-3w4q": "predis/predis: a transaction on a cluster connection that aborts leaves MULTI open. yii2-redis 2.1 requires predis, but Ansilume connects through yii\\redis\\Connection (RedactingRedisConnection) and phpredis, to a single node (forceClusterMode false), never through a Predis client or a cluster; no release fixes it (checked 2026-12-09). tests/repository-advisories.php reads this list too."
+            }
         }
     },
     "extra": {
