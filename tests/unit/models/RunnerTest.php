@@ -13,10 +13,10 @@ class RunnerTest extends TestCase
 {
     private function makeRunner(array $attributes): Runner
     {
-        $r = $this->getMockBuilder(Runner::class)
+        $r = $this->getStubBuilder(Runner::class)
             ->disableOriginalConstructor()
             ->onlyMethods([])
-            ->getMock();
+            ->getStub();
         $ref = new \ReflectionProperty(BaseActiveRecord::class, '_attributes');
         $ref->setValue($r, $attributes);
         return $r;

@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\VaultAssignmentResult;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Outcome of assigning one vault password to several job templates: the
@@ -109,9 +110,9 @@ class VaultAssignmentResultTest extends TestCase
     }
 
     /**
-     * @dataProvider summaryProvider
      * @param list<array{0: string, 1?: string, 2?: string}> $specs
      */
+    #[DataProvider('summaryProvider')]
     public function testSummaryNamesEveryStatusThatOccurs(array $specs, string $expected): void
     {
         $items = [];

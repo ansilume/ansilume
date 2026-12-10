@@ -24,6 +24,7 @@ use app\tests\integration\TeamScopeFixtures;
 use app\tests\unit\docs\ReadsOperatorDocs;
 use yii\base\Module;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The behaviour the operator docs describe for Extra Vars, run against the
@@ -209,9 +210,8 @@ class ExtraVarsBehaviourDocsContractTest extends WebControllerTestCase
 
     /**
      * The docs give the example, and the code compares it as they say.
-     *
-     * @dataProvider documentedExampleProvider
      */
+    #[DataProvider('documentedExampleProvider')]
     public function testTheExtraVarsRuleComparesTheDocumentedExamplesAsDocumented(string $stored, string $saved, bool $changed, string $documented): void
     {
         $this->assertMentions($documented, $this->flat('docs/updating.md', self::UPDATE_SECTION), 'updating.md, on the Extra Vars rule,');
@@ -241,9 +241,8 @@ class ExtraVarsBehaviourDocsContractTest extends WebControllerTestCase
      * JSON value does "as a launch reads it", and did not say that the save
      * counts {"n": 1e18} over {"n": 1000000000000000000} as no change while
      * a launch passes 1.0e+18 for the first and the integer for the second.
-     *
-     * @dataProvider launchedNumberProvider
      */
+    #[DataProvider('launchedNumberProvider')]
     public function testALaunchPassesSuchANumberAsPhpWritesTheFloatingPointNumber(string $written, string $launched, bool $example): void
     {
         $updating = $this->flat('docs/updating.md', self::UPDATE_SECTION);

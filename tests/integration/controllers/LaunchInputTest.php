@@ -18,6 +18,7 @@ use app\tests\integration\TeamScopeFixtures;
 use yii\log\Logger;
 use yii\web\JsonParser;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Launch input the job record would refuse is refused before the launch,
@@ -147,10 +148,10 @@ class LaunchInputTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider invalidInputProvider
      * @param array<string, mixed> $input
      * @param array<string, string> $fields
      */
+    #[DataProvider('invalidInputProvider')]
     public function testTheApiAnswers422WithTheErrorsByField(array $input, string $message, array $fields): void
     {
         [$result, $logged] = $this->apiLaunch($input);
@@ -275,9 +276,8 @@ class LaunchInputTest extends WebControllerTestCase
      * with (int), which warns there ("The float 1.0E+30 is not representable
      * as an int, cast occurred"). Up to PHP 8.4 the cast wrapped it, and
      * 1e999 became verbosity 0.
-     *
-     * @dataProvider numberBeyondTheIntRangeProvider
      */
+    #[DataProvider('numberBeyondTheIntRangeProvider')]
     public function testRegressionTheApiAnswered500ForAVerbosityBeyondTheIntRange(string $number): void
     {
         $input = self::parsedJson(sprintf('{"verbosity": %s}', $number));
@@ -302,9 +302,8 @@ class LaunchInputTest extends WebControllerTestCase
      * 500 on PHP 8.5; up to PHP 8.4 "verbosity": 1e999 launched a job at
      * verbosity 0. It is refused as the other launch input is: 422 with the
      * job record's message, logged as a rejected trigger, nothing launched.
-     *
-     * @dataProvider numberBeyondTheIntRangeProvider
      */
+    #[DataProvider('numberBeyondTheIntRangeProvider')]
     public function testRegressionTheJobTriggerAnswered500ForAVerbosityBeyondTheIntRange(string $number): void
     {
         [$result, $logged] = $this->trigger(
@@ -327,9 +326,8 @@ class LaunchInputTest extends WebControllerTestCase
     /**
      * The same for the deprecated path form /trigger/<token> and the other
      * ways to send the token: they reach the same action.
-     *
-     * @dataProvider transportProvider
      */
+    #[DataProvider('transportProvider')]
     public function testATriggerRefusesAVerbosityBeyondTheIntRangeHoweverItsTokenIsSent(string $transport): void
     {
         [$result] = $this->trigger('{"verbosity": 1e30}', $transport);
@@ -343,9 +341,8 @@ class LaunchInputTest extends WebControllerTestCase
      * Regression: the web launch form posted as JSON (the session's CSRF
      * token in its header) with a verbosity beyond the int range failed with
      * an exception on PHP 8.5 instead of showing the form again.
-     *
-     * @dataProvider numberBeyondTheIntRangeProvider
      */
+    #[DataProvider('numberBeyondTheIntRangeProvider')]
     public function testRegressionTheWebLaunchFailedForAVerbosityBeyondTheIntRangeSentAsJson(string $number): void
     {
         $result = $this->webLaunch(self::parsedJson(sprintf('{"verbosity": %s}', $number)));
@@ -383,9 +380,8 @@ class LaunchInputTest extends WebControllerTestCase
      * for the float, and the (int) cast warned. Up to PHP 8.4 the cast
      * wrapped it, to an ID no template has or to 0. It is no job template
      * ID: the answer is the one for a missing or invalid ID.
-     *
-     * @dataProvider templateIdBeyondTheIntRangeProvider
      */
+    #[DataProvider('templateIdBeyondTheIntRangeProvider')]
     public function testRegressionTheApiAnswered500ForATemplateIdBeyondTheIntRange(string $field, string $number): void
     {
         $body = self::parsedJson(sprintf('{"%s": %s, "verbosity": 2}', $field, $number));
@@ -418,9 +414,8 @@ class LaunchInputTest extends WebControllerTestCase
     /**
      * Regression: a job template ID that is no whole number, such as 12.5 or
      * "12.5", launched job template 12, as the (int) cast cut it off.
-     *
-     * @dataProvider templateIdNoWholeNumberProvider
      */
+    #[DataProvider('templateIdNoWholeNumberProvider')]
     public function testRegressionATemplateIdThatIsNoWholeNumberLaunchedTheTemplateItWasCutTo(string $pattern): void
     {
         $body = self::parsedJson(sprintf('{"job_template_id": ' . $pattern . '}', (int)$this->template->id));
@@ -522,9 +517,9 @@ class LaunchInputTest extends WebControllerTestCase
      * the spec says a list or an object is refused with 422: the job
      * record's rules skip an empty value, and the launch took it for none.
      *
-     * @dataProvider emptyListOrObjectProvider
      * @param array<string, string> $fields
      */
+    #[DataProvider('emptyListOrObjectProvider')]
     public function testRegressionTheApiLaunchedWithAnEmptyListOrObjectAsTheLimitOrTheVerbosity(string $json, array $fields): void
     {
         [$result, $logged] = $this->apiLaunch(self::parsedJson($json));
@@ -540,9 +535,9 @@ class LaunchInputTest extends WebControllerTestCase
      * Regression: a job trigger with an empty list or object as the limit or
      * the verbosity answered 201 and launched the job the same way.
      *
-     * @dataProvider emptyListOrObjectProvider
      * @param array<string, string> $fields
      */
+    #[DataProvider('emptyListOrObjectProvider')]
     public function testRegressionTheJobTriggerLaunchedWithAnEmptyListOrObjectAsTheLimitOrTheVerbosity(string $json, array $fields): void
     {
         [$result, $logged] = $this->trigger($json, TriggerTokenResolver::TRANSPORT_HEADER, Logger::LEVEL_WARNING | Logger::LEVEL_ERROR);
@@ -564,9 +559,9 @@ class LaunchInputTest extends WebControllerTestCase
      * verbosity launched the job with the template's: the form dropped a
      * list as either.
      *
-     * @dataProvider emptyListOrObjectProvider
      * @param array<string, string> $fields
      */
+    #[DataProvider('emptyListOrObjectProvider')]
     public function testRegressionTheWebLaunchLaunchedWithAnEmptyListOrObjectSentAsJson(string $json, array $fields): void
     {
         $result = $this->webLaunch(self::parsedJson($json));
@@ -603,9 +598,8 @@ class LaunchInputTest extends WebControllerTestCase
      * the job with the template's limit and verbosity. It shows the job
      * record's message now and launches nothing, as POST /api/v1/jobs and
      * the job trigger refuse a list.
-     *
-     * @dataProvider postedListProvider
      */
+    #[DataProvider('postedListProvider')]
     public function testRegressionTheWebLaunchDroppedAListAsTheLimitOrTheVerbosityAndLaunched(string $body, string $message): void
     {
         // As PHP reads the form body.

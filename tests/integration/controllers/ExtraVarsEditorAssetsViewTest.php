@@ -13,6 +13,7 @@ use yii\base\Module;
 use yii\web\AssetManager;
 use yii\web\Controller;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The pages with the Extra Vars editor load its script and stylesheet with
@@ -48,9 +49,7 @@ class ExtraVarsEditorAssetsViewTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider pageProvider
-     */
+    #[DataProvider('pageProvider')]
     public function testThePageLoadsTheEditorWithTheVersionOfItsContent(string $page): void
     {
         $html = match ($page) {

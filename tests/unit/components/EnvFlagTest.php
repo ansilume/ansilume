@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\EnvFlag;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * EnvFlag reads on/off settings such as YII_DEBUG from the environment.
@@ -60,9 +61,7 @@ class EnvFlagTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider onProvider
-     */
+    #[DataProvider('onProvider')]
     public function testRecognizedOnValuesAreOn(mixed $value): void
     {
         $this->assertTrue(EnvFlag::isOn($value));
@@ -71,9 +70,8 @@ class EnvFlagTest extends TestCase
     /**
      * Everything that is not clearly on is off: a typo or an unknown value
      * must never turn debug mode on.
-     *
-     * @dataProvider offProvider
      */
+    #[DataProvider('offProvider')]
     public function testEverythingElseIsOff(mixed $value): void
     {
         $this->assertFalse(EnvFlag::isOn($value));

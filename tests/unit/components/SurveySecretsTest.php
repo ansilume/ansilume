@@ -10,6 +10,7 @@ use app\components\SurveySecretException;
 use app\components\SurveySecrets;
 use app\tests\unit\TraceArguments;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * SurveySecrets: splitting password answers off the extra vars, and sealing
@@ -93,9 +94,9 @@ class SurveySecretsTest extends TestCase
     /**
      * open(seal($x)) === $x for every value json_decode(..., true) gives.
      *
-     * @dataProvider valueProvider
      * @param array<string, mixed> $secret
      */
+    #[DataProvider('valueProvider')]
     public function testOpenReturnsWhatSealSealed(array $secret): void
     {
         $sealed = SurveySecrets::seal($secret);
@@ -178,9 +179,7 @@ class SurveySecretsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider encodeErrorProvider
-     */
+    #[DataProvider('encodeErrorProvider')]
     public function testUnencodableNamesWhyTheValuesCannotBeStored(int $jsonError, string $message): void
     {
         $this->assertSame($message, SurveySecrets::unencodable('extra vars', $jsonError));
@@ -235,9 +234,9 @@ class SurveySecretsTest extends TestCase
     }
 
     /**
-     * @dataProvider unopenableProvider
      * @param callable(): string $sealed
      */
+    #[DataProvider('unopenableProvider')]
     public function testWhatCannotBeOpenedFailsWithTheFixedMessage(callable $sealed): void
     {
         $this->expectExceptionObject(new SurveySecretException('The encrypted password answers cannot be decrypted (was APP_SECRET_KEY changed?).'));
@@ -306,9 +305,8 @@ class SurveySecretsTest extends TestCase
      * Regression (task 3 of R2V2-1): json_decode() turns the key "0" into 0,
      * and json_encode() writes an array whose keys are exactly 0 to n-1 as a
      * list, so {"0": ...} came back as [...].
-     *
-     * @dataProvider maskedShapeProvider
      */
+    #[DataProvider('maskedShapeProvider')]
     public function testReencodeKeepsTheTopLevelShape(string $json, string $expected): void
     {
         $vars = json_decode($json, true);

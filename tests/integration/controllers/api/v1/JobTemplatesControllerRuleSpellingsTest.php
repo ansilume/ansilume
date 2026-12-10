@@ -15,6 +15,7 @@ use app\tests\integration\controllers\RuleIdSpellings;
 use app\tests\integration\controllers\SendsJsonNumbers;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: the approval_rule_id of POST and PUT /api/v1/job-templates
@@ -55,9 +56,7 @@ class JobTemplatesControllerRuleSpellingsTest extends WebControllerTestCase
         $this->otherRule = $this->createApprovalRule((int)$this->admin->id);
     }
 
-    /**
-     * @dataProvider jsonSpellingProvider
-     */
+    #[DataProvider('jsonSpellingProvider')]
     public function testRegressionAnAdminsCreateRecordsTheRuleInEverySpelling(string $spelling): void
     {
         $this->authenticate($this->admin);
@@ -77,9 +76,7 @@ class JobTemplatesControllerRuleSpellingsTest extends WebControllerTestCase
         );
     }
 
-    /**
-     * @dataProvider jsonSpellingProvider
-     */
+    #[DataProvider('jsonSpellingProvider')]
     public function testRegressionAnAdminsUpdateRecordsTheRuleInEverySpelling(string $spelling): void
     {
         $this->authenticate($this->admin);
@@ -97,9 +94,7 @@ class JobTemplatesControllerRuleSpellingsTest extends WebControllerTestCase
         );
     }
 
-    /**
-     * @dataProvider jsonSpellingProvider
-     */
+    #[DataProvider('jsonSpellingProvider')]
     public function testRegressionAnAdminsChangeOfTheRuleRecordsBothRules(string $spelling): void
     {
         $this->authenticate($this->admin);
@@ -117,9 +112,7 @@ class JobTemplatesControllerRuleSpellingsTest extends WebControllerTestCase
         );
     }
 
-    /**
-     * @dataProvider jsonSpellingProvider
-     */
+    #[DataProvider('jsonSpellingProvider')]
     public function testRegressionAnAdminWhoSendsTheStoredRuleAgainChangesNoRule(string $spelling): void
     {
         $this->authenticate($this->admin);
@@ -142,9 +135,8 @@ class JobTemplatesControllerRuleSpellingsTest extends WebControllerTestCase
     /**
      * Sending the stored value again is allowed for everyone, in every
      * spelling of the rule's ID: an operator renames a gated template.
-     *
-     * @dataProvider jsonSpellingProvider
      */
+    #[DataProvider('jsonSpellingProvider')]
     public function testRegressionAnOperatorMaySendTheStoredRuleAgainInEverySpelling(string $spelling): void
     {
         $template = $this->template($this->rule);
@@ -168,9 +160,8 @@ class JobTemplatesControllerRuleSpellingsTest extends WebControllerTestCase
     /**
      * Any other rule, in any spelling, stays a change that only admins make:
      * on a gated template, on an ungated one, and on a new one.
-     *
-     * @dataProvider jsonSpellingProvider
      */
+    #[DataProvider('jsonSpellingProvider')]
     public function testAnOperatorsOtherRuleIsRefusedInEverySpelling(string $spelling): void
     {
         $gated = $this->template($this->rule);
@@ -197,9 +188,8 @@ class JobTemplatesControllerRuleSpellingsTest extends WebControllerTestCase
      * A value that is no rule ID is still kept as it is, for the integer
      * rule to refuse: an admin's answers 422, and a gated template keeps its
      * rule; anyone else's is a rule change they may not make.
-     *
-     * @dataProvider noRuleIdProvider
      */
+    #[DataProvider('noRuleIdProvider')]
     public function testAValueThatIsNoRuleIdIsStillRefused(string $value): void
     {
         $template = $this->template($this->rule);

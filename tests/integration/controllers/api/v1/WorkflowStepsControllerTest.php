@@ -23,6 +23,7 @@ use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\services\WorkflowStepWriteFixtures;
 use yii\web\NotFoundHttpException;
 use yii\web\UnauthorizedHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The per-step endpoints of the workflow API (contract C13), sent through
@@ -188,10 +189,10 @@ class WorkflowStepsControllerTest extends WebControllerTestCase
      * position. In the cases, after_step_id "Build" stands for that step's
      * ID as a number, "Build as digits" for it as a string of digits.
      *
-     * @dataProvider placementProvider
      * @param array<string, mixed> $placement
      * @param list<string> $order
      */
+    #[DataProvider('placementProvider')]
     public function testCreatePlacesTheStep(array $placement, array $order): void
     {
         [$workflow, $ids] = $this->pipeline();
@@ -337,9 +338,8 @@ class WorkflowStepsControllerTest extends WebControllerTestCase
     /**
      * A PUT that changes nothing answers 200 with UNCHANGED, writes nothing
      * and is not audited.
-     *
-     * @dataProvider unchangingBodyProvider
      */
+    #[DataProvider('unchangingBodyProvider')]
     public function testAnUpdateThatChangesNothingAnswersUnchanged(mixed $body): void
     {
         [$workflow, $ids] = $this->pipeline();
@@ -372,10 +372,10 @@ class WorkflowStepsControllerTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider moveProvider
      * @param array<string, mixed> $body
      * @param list<string> $order
      */
+    #[DataProvider('moveProvider')]
     public function testMovePlacesTheStep(array $body, array $order, ?string $direction): void
     {
         [$workflow, $ids] = $this->pipeline();
@@ -419,9 +419,9 @@ class WorkflowStepsControllerTest extends WebControllerTestCase
      * A move to where the step stands answers 200 with STAYS, writes
      * nothing and is not audited (the lead's STAYS decision).
      *
-     * @dataProvider stayingMoveProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('stayingMoveProvider')]
     public function testAMoveToWhereTheStepStandsAnswersStays(string $name, array $body, int $position): void
     {
         [$workflow, $ids] = $this->pipeline();
@@ -496,9 +496,8 @@ class WorkflowStepsControllerTest extends WebControllerTestCase
     /**
      * 401 without an API token, and with one that is not valid; nothing is
      * written.
-     *
-     * @dataProvider endpointProvider
      */
+    #[DataProvider('endpointProvider')]
     public function testWithoutAValidTokenTheAnswerIs401(string $endpoint): void
     {
         [$workflow, $ids] = $this->pipeline();
@@ -518,9 +517,8 @@ class WorkflowStepsControllerTest extends WebControllerTestCase
     /**
      * 403 for a user without workflow-template.update, such as a viewer,
      * before anything else; nothing is written.
-     *
-     * @dataProvider endpointProvider
      */
+    #[DataProvider('endpointProvider')]
     public function testWithoutThePermissionTheAnswerIs403(string $endpoint): void
     {
         [$workflow, $ids] = $this->pipeline();
@@ -537,9 +535,8 @@ class WorkflowStepsControllerTest extends WebControllerTestCase
     /**
      * 404 for a workflow template that does not exist or was deleted, as
      * the framework's error; it comes before the team scope.
-     *
-     * @dataProvider endpointProvider
      */
+    #[DataProvider('endpointProvider')]
     public function testAnUnknownOrDeletedWorkflowIs404(string $endpoint): void
     {
         [$workflow, $ids] = $this->pipeline();
@@ -560,9 +557,8 @@ class WorkflowStepsControllerTest extends WebControllerTestCase
      * 403 without operator access to the project of every job step (team
      * scope), whatever the step and the body: before the step's 404 and
      * the body's 422. Nothing is written.
-     *
-     * @dataProvider endpointProvider
      */
+    #[DataProvider('endpointProvider')]
     public function testWithoutOperatorAccessToEveryJobStepTheAnswerIs403(string $endpoint): void
     {
         foreach (['viewed', 'foreign'] as $key) {
@@ -592,9 +588,8 @@ class WorkflowStepsControllerTest extends WebControllerTestCase
     /**
      * 404 with STEP_NOT_FOUND for a step that does not exist or belongs to
      * another workflow, before the body's 422.
-     *
-     * @dataProvider stepEndpointProvider
      */
+    #[DataProvider('stepEndpointProvider')]
     public function testAStepThatIsNotOneOfTheWorkflowsIs404(string $endpoint): void
     {
         [$workflow] = $this->pipeline();
@@ -633,9 +628,8 @@ class WorkflowStepsControllerTest extends WebControllerTestCase
      * but the action's own answers 405 in the API's error shape there,
      * before authentication: a GET there changes nothing, and the token is
      * not even marked as used.
-     *
-     * @dataProvider otherVerbProvider
      */
+    #[DataProvider('otherVerbProvider')]
     public function testAnyOtherVerbOnTheDefaultRouteIs405AndChangesNothing(string $verb, string $action): void
     {
         [$workflow, $ids] = $this->pipeline();
@@ -747,9 +741,8 @@ class WorkflowStepsControllerTest extends WebControllerTestCase
     /**
      * A body that cannot be read answers 422 with the reader's text
      * (WorkflowStepCommand, WorkflowStepPosition); nothing is written.
-     *
-     * @dataProvider unreadableBodyProvider
      */
+    #[DataProvider('unreadableBodyProvider')]
     public function testABodyThatCannotBeReadIs422(string $endpoint, mixed $body, string $message): void
     {
         [$workflow, $ids] = $this->pipeline();
@@ -825,9 +818,9 @@ class WorkflowStepsControllerTest extends WebControllerTestCase
      * A step that breaks the model's rules answers 422 with the first
      * error; nothing is written.
      *
-     * @dataProvider invalidStepProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('invalidStepProvider')]
     public function testAStepThatBreaksTheModelsRulesIs422(array $body, string $message): void
     {
         [$workflow] = $this->pipeline();

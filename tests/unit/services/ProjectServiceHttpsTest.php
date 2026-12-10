@@ -47,7 +47,7 @@ class ProjectServiceHttpsTest extends TestCase
         ?Credential $credential,
         array $secrets,
     ): void {
-        $credService = $this->createMock(CredentialService::class);
+        $credService = $this->createStub(CredentialService::class);
         $credService->method('getSecrets')->willReturn($secrets);
         \Yii::$app->set('credentialService', $credService);
 
@@ -65,10 +65,10 @@ class ProjectServiceHttpsTest extends TestCase
 
     private function makeCredential(string $type, ?string $username = null): Credential
     {
-        $cred = $this->getMockBuilder(Credential::class)
+        $cred = $this->getStubBuilder(Credential::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $cred->method('attributes')->willReturn(
             ['id', 'name', 'credential_type', 'username', 'secret_data', 'created_by', 'created_at', 'updated_at']
         );
@@ -89,10 +89,10 @@ class ProjectServiceHttpsTest extends TestCase
 
     private function makeProject(?int $credentialId = null): Project
     {
-        $project = $this->getMockBuilder(Project::class)
+        $project = $this->getStubBuilder(Project::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $project->method('attributes')->willReturn(
             ['id', 'name', 'scm_type', 'scm_url', 'scm_branch', 'scm_credential_id',
              'local_path', 'status', 'last_synced_at', 'last_sync_error',

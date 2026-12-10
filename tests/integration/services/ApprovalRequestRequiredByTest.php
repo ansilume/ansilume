@@ -12,6 +12,7 @@ use app\models\WorkflowJobStep;
 use app\models\WorkflowStep;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Every approval request records what required it
@@ -58,9 +59,7 @@ class ApprovalRequestRequiredByTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider valueProvider
-     */
+    #[DataProvider('valueProvider')]
     public function testOpenRequestStoresWhatRequiredTheRequest(string $requiredBy): void
     {
         $job = $this->waitingJob();
@@ -88,9 +87,8 @@ class ApprovalRequestRequiredByTest extends DbTestCase
     /**
      * A value none of the three is refused like any request that does not
      * validate, and nothing is written.
-     *
-     * @dataProvider unknownProvider
      */
+    #[DataProvider('unknownProvider')]
     public function testAnUnknownValueIsRefused(string $requiredBy): void
     {
         $job = $this->waitingJob();
@@ -138,9 +136,7 @@ class ApprovalRequestRequiredByTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider launchProvider
-     */
+    #[DataProvider('launchProvider')]
     public function testALaunchRecordsTheSourceOfItsGate(bool $templateRule, bool $inventoryRule, string $requiredBy): void
     {
         $template = $this->voteTemplate((int)$this->launcher->id);

@@ -10,6 +10,7 @@ use yii\helpers\Url;
 use yii\rbac\BaseManager;
 use yii\web\Controller;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A visitor who has not signed in reaches the public pages only. A durable
@@ -136,8 +137,8 @@ final class GuestAccessTest extends WebControllerTestCase
      * PUBLIC, which lets them through.
      *
      * @param class-string<Controller> $class
-     * @dataProvider controllerProvider
      */
+    #[DataProvider('controllerProvider')]
     public function testRegressionASignedOutVisitorIsSentToTheLoginPage(string $class, string $id): void
     {
         $this->assertTrue(\Yii::$app->user->getIsGuest(), 'precondition: nobody has signed in');

@@ -421,9 +421,10 @@ class InventoryService extends Component
 
     /**
      * Extract group definitions from ansible-inventory JSON (everything except _meta).
+     * A group named by a number is a key of int type, as json_decode() gives it.
      *
-     * @param array<string, mixed> $data
-     * @return array<string, array{hosts: array<int, string>, children: array<int, string>, vars: array<string, mixed>}>
+     * @param array<mixed> $data
+     * @return array<array{hosts: array<int, string>, children: array<int, string>, vars: array<string, mixed>}>
      */
     protected function extractGroups(#[\SensitiveParameter] array $data): array
     {
@@ -432,6 +433,8 @@ class InventoryService extends Component
             if ($groupName === '_meta' || !is_array($groupData)) {
                 continue;
             }
+            // The shape of a group of `ansible-inventory --list`.
+            /** @var array{hosts?: array<int, string>, children?: array<int, string>, vars?: array<string, mixed>} $groupData */
             $groups[$groupName] = [
                 'hosts' => $groupData['hosts'] ?? [],
                 'children' => $groupData['children'] ?? [],
@@ -445,7 +448,7 @@ class InventoryService extends Component
      * Build a flat host list from _meta.hostvars, filling in any hosts
      * referenced by groups but missing from _meta.
      *
-     * @param array<string, mixed> $data
+     * @param array<mixed> $data
      * @param array<string, array{hosts: array<int, string>, children: array<int, string>, vars: array<string, mixed>}> $groups
      * @return array<string, mixed>
      */

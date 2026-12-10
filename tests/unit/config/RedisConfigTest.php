@@ -6,6 +6,7 @@ namespace app\tests\unit\config;
 
 use app\components\RedactingRedisConnection;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Every Redis connection the application opens (cache, session, queue, the
@@ -58,9 +59,7 @@ class RedisConfigTest extends TestCase
         return $connections;
     }
 
-    /**
-     * @dataProvider configProvider
-     */
+    #[DataProvider('configProvider')]
     public function testEveryRedisConnectionCarriesTheSharedSettings(string $file): void
     {
         $_ENV['REDIS_PASSWORD'] = 'canary-redis';
@@ -76,9 +75,7 @@ class RedisConfigTest extends TestCase
         }
     }
 
-    /**
-     * @dataProvider configProvider
-     */
+    #[DataProvider('configProvider')]
     public function testEmptyPasswordDisablesAuth(string $file): void
     {
         $_ENV['REDIS_PASSWORD'] = '';

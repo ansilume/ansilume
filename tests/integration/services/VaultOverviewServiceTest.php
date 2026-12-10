@@ -15,6 +15,7 @@ use app\models\RunnerGroup;
 use app\services\VaultOverviewService;
 use app\services\VaultScanService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The vault overview of a project, shown on the project page and by
@@ -143,9 +144,7 @@ class VaultOverviewServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider unusableSummaryProvider
-     */
+    #[DataProvider('unusableSummaryProvider')]
     public function testAnUnusableSummaryReadsAsNothingFound(string $summary): void
     {
         $project = $this->project((int)$this->createUser('vault-overview')->id, [

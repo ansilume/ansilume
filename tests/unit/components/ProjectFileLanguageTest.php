@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\ProjectFileLanguage;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The language the reader page highlights a project file in: the name of a
@@ -42,9 +43,7 @@ class ProjectFileLanguageTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider languageProvider
-     */
+    #[DataProvider('languageProvider')]
     public function testTheLanguageFollowsTheFileName(string $path, string $language): void
     {
         $this->assertSame($language, ProjectFileLanguage::of($path));

@@ -9,6 +9,7 @@ use app\models\WorkflowStep;
 use app\services\WorkflowStepRouteCells;
 use app\services\WorkflowStepsTable;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowStepsTable (contract C9): what each row of the steps table of the
@@ -192,10 +193,10 @@ class WorkflowStepsTableTest extends TestCase
     }
 
     /**
-     * @dataProvider jobStepProvider
      * @param array{success?: int|null, failure?: int|null, always?: int|null} $routes
      * @param array<string, array{0: string, 1: string, 2: list<string|null>}> $expected
      */
+    #[DataProvider('jobStepProvider')]
     public function testAJobStepsCellsNameWhereEachBranchLeads(array $routes, array $expected): void
     {
         $this->assertCells($expected, self::job(self::S, 'S', $routes));
@@ -267,10 +268,10 @@ class WorkflowStepsTableTest extends TestCase
     }
 
     /**
-     * @dataProvider gatedJobStepProvider
      * @param array{success?: int|null, failure?: int|null, always?: int|null} $routes
      * @param array<string, array{0: string, 1: string, 2: list<string|null>}> $expected
      */
+    #[DataProvider('gatedJobStepProvider')]
     public function testAGatedJobStepsOnFailureSaysWhatAFailedJobAndARefusedApprovalDo(array $routes, array $expected): void
     {
         $this->assertCells($expected, self::job(self::S, 'S', $routes, 'Change board'));
@@ -281,10 +282,10 @@ class WorkflowStepsTableTest extends TestCase
      * routes as any gated job step: a refused approval follows only On
      * Failure, and Always only after its job ran.
      *
-     * @dataProvider gatedJobStepProvider
      * @param array{success?: int|null, failure?: int|null, always?: int|null} $routes
      * @param array<string, array{0: string, 1: string, 2: list<string|null>}> $expected
      */
+    #[DataProvider('gatedJobStepProvider')]
     public function testAJobStepGatedByItsInventoryRoutesAsAGatedJobStep(array $routes, array $expected): void
     {
         $this->assertCells($expected, self::job(self::S, 'S', $routes, null, 'Prod hosts'));
@@ -328,10 +329,10 @@ class WorkflowStepsTableTest extends TestCase
     }
 
     /**
-     * @dataProvider approvalStepProvider
      * @param array{success?: int|null, failure?: int|null, always?: int|null} $routes
      * @param array<string, array{0: string, 1: string, 2: list<string|null>}> $expected
      */
+    #[DataProvider('approvalStepProvider')]
     public function testAnApprovalStepsOnFailureIsItsClosedGate(array $routes, array $expected): void
     {
         $this->assertCells($expected, self::approval(self::S, 'S', $routes));
@@ -360,10 +361,10 @@ class WorkflowStepsTableTest extends TestCase
     }
 
     /**
-     * @dataProvider pauseStepProvider
      * @param array{success?: int|null, failure?: int|null, always?: int|null} $routes
      * @param array<string, array{0: string, 1: string, 2: list<string|null>}> $expected
      */
+    #[DataProvider('pauseStepProvider')]
     public function testAPauseStepShowsNoOnFailureItNeverUses(array $routes, array $expected): void
     {
         $this->assertCells($expected, self::pause(self::S, 'S', $routes));
@@ -388,9 +389,7 @@ class WorkflowStepsTableTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider cannotRunProvider
-     */
+    #[DataProvider('cannotRunProvider')]
     public function testAStepThatCannotRunUsesNoBranch(WorkflowStep $step): void
     {
         $unused = ['unused', '—', [WorkflowStepsTable::CANNOT_RUN_TITLE]];

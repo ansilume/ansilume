@@ -10,6 +10,7 @@ use app\services\GatedInventoryLock;
 use app\services\InventoryWriteService;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * How the gated inventory lock reads an integer column that a request
@@ -59,9 +60,7 @@ class GatedInventoryLockNumbersTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testANumberBeyondTheIntRangeIsAChangeOfAnIntegerColumn(string $number): void
     {
         $value = self::decoded($number);
@@ -104,9 +103,8 @@ class GatedInventoryLockNumbersTest extends DbTestCase
     /**
      * Up to now the type cast took a fraction, "7abc", "7e0", a space and
      * true (for 1) for the same ID.
-     *
-     * @dataProvider wholeNumberProvider
      */
+    #[DataProvider('wholeNumberProvider')]
     public function testAnIntegerColumnComparesWholeNumbers(mixed $value, bool $same): void
     {
         $inventory = $this->staticInventory((int)$this->inventoryAdmin()->id);
@@ -136,9 +134,8 @@ class GatedInventoryLockNumbersTest extends DbTestCase
      * An admin's rule beyond the int range, through the write service as
      * the API and the web form call it: the model's error, nothing written,
      * nothing audited.
-     *
-     * @dataProvider beyondTheIntRangeProvider
      */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAnAdminsRuleBeyondTheIntRangeIsRefusedByTheModel(string $number): void
     {
         $admin = $this->inventoryAdmin();
@@ -164,9 +161,8 @@ class GatedInventoryLockNumbersTest extends DbTestCase
      * For a user the lock applies to, a project beyond the int range is a
      * change of a gated inventory's hosts like any other value: refused
      * before validation, nothing written.
-     *
-     * @dataProvider beyondTheIntRangeProvider
      */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testTheLockRefusesAProjectBeyondTheIntRangeOnAGatedInventory(string $number): void
     {
         $operator = $this->inventoryOperator();
@@ -198,9 +194,7 @@ class GatedInventoryLockNumbersTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider storedRuleProvider
-     */
+    #[DataProvider('storedRuleProvider')]
     public function testAStoredRuleGatesTheInventory(mixed $stored, bool $gated): void
     {
         $inventory = $this->staticInventory((int)$this->inventoryAdmin()->id);

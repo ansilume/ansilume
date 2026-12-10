@@ -22,6 +22,7 @@ use app\tests\integration\ApproverListFixtures;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\helpers\Json;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * REST API for approval rules, through runAction() with a Bearer token, so
@@ -359,9 +360,9 @@ class ApprovalRulesControllerTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider invalidBodyProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('invalidBodyProvider')]
     public function testInvalidBodiesAre422(array $body, string $message): void
     {
         $this->authenticateWithRoles(['admin']);
@@ -406,9 +407,8 @@ class ApprovalRulesControllerTest extends WebControllerTestCase
      * user who does not exist. Every launch the rule gates was then refused
      * as one that could never be approved. Both answer 422 now, and write
      * neither the rule nor an audit entry.
-     *
-     * @dataProvider oneUserListedProvider
      */
+    #[DataProvider('oneUserListedProvider')]
     public function testRegressionAUsersRuleThatNeedsMoreApprovalsThanItsUsersIs422(string $list): void
     {
         $admin = $this->authenticateWithRoles(['admin']);
@@ -626,9 +626,8 @@ class ApprovalRulesControllerTest extends WebControllerTestCase
     /**
      * Regression: an approver config that is JSON but no object was stored
      * (and named no approvers).
-     *
-     * @dataProvider configThatIsNoObjectProvider
      */
+    #[DataProvider('configThatIsNoObjectProvider')]
     public function testAnApproverConfigThatIsNoJsonObjectIs422(mixed $config): void
     {
         $this->authenticateWithRoles(['admin']);

@@ -10,6 +10,7 @@ use app\models\Project;
 use app\services\ProjectFilesystemScanner;
 use app\tests\integration\DbTestCase;
 use app\tests\unit\RunsUnprivileged;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 
 /**
  * The fixture of projects/unreadable-files.spec.ts: a manual project whose
@@ -76,9 +77,8 @@ class E2eUnreadableProjectSeederTest extends DbTestCase
      * What the spec expects of the other two pages: as a user who may not
      * read what only root may, the page cannot list one directory and
      * cannot reach the other.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testTheWebServerCannotListOneDirectoryAndCannotReachTheOther(): void
     {
         $this->seed();
@@ -97,9 +97,8 @@ class E2eUnreadableProjectSeederTest extends DbTestCase
     /**
      * What the spec expects of the page: the scanner, as a user who may not
      * read what only root may, finds the playbooks and names the rest.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testTheWebServerFindsThePlaybooksAndNamesWhatItCannotRead(): void
     {
         $this->seed();

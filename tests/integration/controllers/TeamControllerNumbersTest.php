@@ -12,6 +12,7 @@ use app\models\TeamProject;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\BadRequestHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The user_id of POST /team/add-member and the project_id of POST
@@ -47,9 +48,7 @@ class TeamControllerNumbersTest extends WebControllerTestCase
         $this->session()->removeAllFlashes();
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAMemberWhoseUserIdIsBeyondTheIntRangeIsABadRequest(string $number): void
     {
         $auditBefore = $this->lastAuditId();
@@ -61,9 +60,7 @@ class TeamControllerNumbersTest extends WebControllerTestCase
         $this->assertNothingWritten($auditBefore);
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAProjectWhoseIdIsBeyondTheIntRangeIsABadRequest(string $number): void
     {
         $auditBefore = $this->lastAuditId();
@@ -97,9 +94,7 @@ class TeamControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noIdProvider
-     */
+    #[DataProvider('noIdProvider')]
     public function testAMemberWhoseUserIdIsNoIdIsABadRequest(string $value): void
     {
         $user = $this->createUser('numbers-team-web-member');
@@ -110,9 +105,7 @@ class TeamControllerNumbersTest extends WebControllerTestCase
         $this->assertNothingWritten($auditBefore);
     }
 
-    /**
-     * @dataProvider noIdProvider
-     */
+    #[DataProvider('noIdProvider')]
     public function testAProjectWhoseIdIsNoIdIsABadRequest(string $value): void
     {
         $project = $this->createProject((int)$this->team->created_by);
@@ -139,9 +132,7 @@ class TeamControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider idProvider
-     */
+    #[DataProvider('idProvider')]
     public function testAMemberIsAddedAsBefore(string $value): void
     {
         $user = $this->createUser('numbers-team-web-member');
@@ -158,9 +149,7 @@ class TeamControllerNumbersTest extends WebControllerTestCase
         $this->assertSame(['user_id' => (int)$user->id], json_decode((string)$entry->metadata, true));
     }
 
-    /**
-     * @dataProvider idProvider
-     */
+    #[DataProvider('idProvider')]
     public function testAProjectIsAssignedAsBefore(string $value): void
     {
         $project = $this->createProject((int)$this->team->created_by);

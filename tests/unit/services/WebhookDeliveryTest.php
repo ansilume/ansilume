@@ -11,6 +11,7 @@ use app\tests\unit\services\notification\HttpLoopbackServer;
 use PHPUnit\Framework\TestCase;
 use yii\db\BaseActiveRecord;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for WebhookService delivery logic.
@@ -27,10 +28,10 @@ class WebhookDeliveryTest extends TestCase
 
     private function makeJob(int $id = 1, string $status = Job::STATUS_SUCCEEDED): Job
     {
-        $job = $this->getMockBuilder(Job::class)
+        $job = $this->getStubBuilder(Job::class)
             ->disableOriginalConstructor()
             ->onlyMethods([])
-            ->getMock();
+            ->getStub();
         $ref = new \ReflectionProperty(BaseActiveRecord::class, '_attributes');
         $ref->setValue($job, [
             'id'              => $id,
@@ -46,10 +47,10 @@ class WebhookDeliveryTest extends TestCase
 
     private function makeWebhook(string $url = 'https://example.com/hook', string $events = 'job.success,job.failure', string $secret = ''): Webhook
     {
-        $wh = $this->getMockBuilder(Webhook::class)
+        $wh = $this->getStubBuilder(Webhook::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes'])
-            ->getMock();
+            ->getStub();
         $wh->method('attributes')->willReturn(
             ['id', 'name', 'url', 'events', 'secret', 'enabled', 'created_by', 'created_at', 'updated_at']
         );
@@ -253,9 +254,7 @@ class WebhookDeliveryTest extends TestCase
     // The real deliver(), against a loopback receiver
     // -------------------------------------------------------------------------
 
-    /**
-     * @dataProvider takenStatuses
-     */
+    #[DataProvider('takenStatuses')]
     public function testADeliveryTheReceiverTookLogsNoWarning(int $status): void
     {
         $server = new HttpLoopbackServer();
@@ -296,9 +295,8 @@ class WebhookDeliveryTest extends TestCase
     /**
      * An answer outside 2xx is logged with its status, never with the
      * answer.
-     *
-     * @dataProvider refusedStatuses
      */
+    #[DataProvider('refusedStatuses')]
     public function testADeliveryTheReceiverRefusedLogsItsStatus(int $status, string $statusLine): void
     {
         $server = new HttpLoopbackServer();

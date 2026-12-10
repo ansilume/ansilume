@@ -6,6 +6,7 @@ namespace app\tests\unit\models;
 
 use app\models\WorkflowJob;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class WorkflowJobTest extends TestCase
 {
@@ -52,7 +53,7 @@ class WorkflowJobTest extends TestCase
         ];
     }
 
-    /** @dataProvider statusLabelData */
+    #[DataProvider('statusLabelData')]
     public function testStatusLabelMapsToHumanText(string $status, string $expected): void
     {
         $this->assertSame($expected, WorkflowJob::statusLabel($status));
@@ -74,7 +75,7 @@ class WorkflowJobTest extends TestCase
         ];
     }
 
-    /** @dataProvider statusCssClassData */
+    #[DataProvider('statusCssClassData')]
     public function testStatusCssClassMapsToExpectedBadge(string $status, string $expected): void
     {
         $this->assertSame($expected, WorkflowJob::statusCssClass($status));
@@ -87,7 +88,10 @@ class WorkflowJobTest extends TestCase
 
     private function makeModel(string $status): WorkflowJob
     {
-        $model = $this->createPartialMock(WorkflowJob::class, []);
+        $model = $this->getStubBuilder(WorkflowJob::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods([])
+            ->getStub();
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($model, ['status' => $status]);
         return $model;

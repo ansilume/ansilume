@@ -25,10 +25,10 @@ class JobPayloadBuilderTest extends TestCase
 {
     private function makeJob(int $id = 42): Job
     {
-        $job = $this->getMockBuilder(Job::class)
+        $job = $this->getStubBuilder(Job::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['save'])
-            ->getMock();
+            ->getStub();
 
         $attr = new \ReflectionProperty(BaseActiveRecord::class, '_attributes');
         $attr->setValue($job, [
@@ -113,5 +113,4 @@ class JobPayloadBuilderTest extends TestCase
             }
         }
     }
-
 }

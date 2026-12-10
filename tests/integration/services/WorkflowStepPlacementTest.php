@@ -11,6 +11,7 @@ use app\services\WorkflowStepChangeRefusedException;
 use app\services\WorkflowStepReorderService;
 use app\tests\integration\DbTestCase;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Placement (contract C3): the run order and the positions of a workflow's
@@ -106,10 +107,10 @@ class WorkflowStepPlacementTest extends DbTestCase
      * goes where the position says, and the steps are renumbered 10, 20,
      * 30… in their new run order.
      *
-     * @dataProvider insertProvider
      * @param list<int> $orders
      * @param list<string> $expected
      */
+    #[DataProvider('insertProvider')]
     public function testInsertPlacesTheSavedStep(array $orders, string $spec, array $expected, int $to): void
     {
         [$workflow, $s] = $this->workflowWith(array_combine(['A', 'B', 'C'], $orders));
@@ -291,10 +292,10 @@ class WorkflowStepPlacementTest extends DbTestCase
      * says, the others keep their order, and the steps are renumbered 10,
      * 20, 30… in their new run order.
      *
-     * @dataProvider moveProvider
      * @param list<int> $orders
      * @param list<string> $expected
      */
+    #[DataProvider('moveProvider')]
     public function testMovePlacesTheStep(array $orders, string $name, string $spec, array $expected, int $from, int $to): void
     {
         [$workflow, $s] = $this->workflowWith(array_combine(['A', 'B', 'C', 'D'], $orders));
@@ -339,9 +340,9 @@ class WorkflowStepPlacementTest extends DbTestCase
      * A move to where the step stands writes nothing, not even a
      * renumbering of a dense or tied layout, and says so: from === to.
      *
-     * @dataProvider noOpMoveProvider
      * @param list<int> $orders
      */
+    #[DataProvider('noOpMoveProvider')]
     public function testAMoveToWhereTheStepStandsWritesNothing(array $orders, string $name, string $spec, int $position): void
     {
         [$workflow, $s] = $this->workflowWith(array_combine(['A', 'B', 'C', 'D'], $orders));
@@ -493,10 +494,10 @@ class WorkflowStepPlacementTest extends DbTestCase
      * renumber() numbers the steps 10, 20, 30… in run order, and writes
      * only the values that differ.
      *
-     * @dataProvider renumberProvider
      * @param array<string, int> $orders
      * @param array<string, int> $expected
      */
+    #[DataProvider('renumberProvider')]
     public function testRenumberWritesOnlyTheValuesThatDiffer(array $orders, array $expected, int $updates): void
     {
         [$workflow] = $this->workflowWith($orders);

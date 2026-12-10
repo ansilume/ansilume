@@ -11,6 +11,7 @@ use app\models\JobTemplate;
 use app\models\User;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The date filters of GET /api/v1/jobs and of the analytics reports
@@ -41,9 +42,7 @@ final class DateFilterInputApiTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider whitespaceOnlyDateProvider
-     */
+    #[DataProvider('whitespaceOnlyDateProvider')]
     public function testRegressionTheJobListTakesAWhitespaceOnlyDateAsNoFilter(string $value): void
     {
         $admin = $this->createUserWithRole('date-filter-admin', 'admin');
@@ -73,9 +72,8 @@ final class DateFilterInputApiTest extends WebControllerTestCase
 
     /**
      * No bound, as for an empty date: a job of more than a year ago counts.
-     *
-     * @dataProvider whitespaceOnlyDateProvider
      */
+    #[DataProvider('whitespaceOnlyDateProvider')]
     public function testRegressionAnAnalyticsReportTakesAWhitespaceOnlyDateAsNoBound(string $value): void
     {
         $admin = $this->createUserWithRole('date-filter-admin', 'admin');
@@ -121,9 +119,8 @@ final class DateFilterInputApiTest extends WebControllerTestCase
     /**
      * What is left after the trim is still checked (422), and a NUL byte
      * inside a date answers 422 instead of 500.
-     *
-     * @dataProvider refusedDateProvider
      */
+    #[DataProvider('refusedDateProvider')]
     public function testRegressionAnAnalyticsReportRefusesADateInAnotherForm(string $value, string $message): void
     {
         $admin = $this->createUserWithRole('date-filter-admin', 'admin');

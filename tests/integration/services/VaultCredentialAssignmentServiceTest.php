@@ -17,6 +17,7 @@ use app\services\VaultAssignmentException;
 use app\services\VaultCredentialAssignmentService;
 use app\tests\integration\DbTestCase;
 use yii\db\Query;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Assigning one vault password to several job templates at once: which
@@ -206,12 +207,12 @@ class VaultCredentialAssignmentServiceTest extends DbTestCase
     }
 
     /**
-     * @dataProvider layoutProvider
      * @param list<string> $additional
      * @param list<string> $expectedOrder
      * @param list<string> $replaced
      * @param array{attached: list<string>, detached: list<string>, primary: array{0: string|null, 1: string|null}|null} $diff
      */
+    #[DataProvider('layoutProvider')]
     public function testEachTemplateEndsWithExactlyThisVaultAndOneAuditEntry(
         ?string $primary,
         array $additional,
@@ -374,9 +375,7 @@ class VaultCredentialAssignmentServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider nonVaultTypeProvider
-     */
+    #[DataProvider('nonVaultTypeProvider')]
     public function testOnlyAVaultPasswordCanBeAssigned(string $type): void
     {
         $credential = $this->createCredential($this->adminId, $type);
@@ -405,9 +404,9 @@ class VaultCredentialAssignmentServiceTest extends DbTestCase
     }
 
     /**
-     * @dataProvider unusableSecretProvider
      * @param array<string, string>|string|null $secret encrypted when an array, stored as it is otherwise
      */
+    #[DataProvider('unusableSecretProvider')]
     public function testAVaultPasswordWithoutUsableSecretIsRejected(array|string|null $secret, string $secretStatus): void
     {
         $vault = $this->createCredential($this->adminId, Credential::TYPE_VAULT);
@@ -451,9 +450,9 @@ class VaultCredentialAssignmentServiceTest extends DbTestCase
     }
 
     /**
-     * @dataProvider invalidIdListProvider
      * @param array<array-key, mixed> $ids
      */
+    #[DataProvider('invalidIdListProvider')]
     public function testAnInvalidIdListIsRejected(array $ids): void
     {
         $template = $this->withCredentials($this->template(), 'S', ['O']);

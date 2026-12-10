@@ -8,6 +8,7 @@ use app\controllers\traits\TeamScopingTrait;
 use PHPUnit\Framework\TestCase;
 use yii\base\DynamicModel;
 use yii\base\Model;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * TeamScopingTrait::normalizeSubmittedId() reads a submitted reference ID
@@ -44,9 +45,7 @@ class TeamScopingTraitTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider acceptedProvider
-     */
+    #[DataProvider('acceptedProvider')]
     public function testAValueTheIntegerRuleAcceptsIsAssignedBackAsTheStoredInt(int|float|string $submitted, int $stored): void
     {
         $model = new DynamicModel(['job_template_id' => $submitted]);
@@ -82,9 +81,7 @@ class TeamScopingTraitTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider rejectedProvider
-     */
+    #[DataProvider('rejectedProvider')]
     public function testAValueTheIntegerRuleRejectsIsLeftToTheModel(mixed $submitted): void
     {
         $model = new DynamicModel(['job_template_id' => $submitted]);

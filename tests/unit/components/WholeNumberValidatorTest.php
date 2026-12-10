@@ -8,6 +8,7 @@ use app\components\WholeNumberValidator;
 use PHPUnit\Framework\TestCase;
 use yii\base\DynamicModel;
 use yii\validators\NumberValidator;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WholeNumberValidator is Yii's NumberValidator, the class of every
@@ -138,9 +139,9 @@ class WholeNumberValidatorTest extends TestCase
     }
 
     /**
-     * @dataProvider sameAnswerProvider
      * @param array<string, mixed> $config
      */
+    #[DataProvider('sameAnswerProvider')]
     public function testEveryOtherValueGetsTheParentsAnswer(array $config, mixed $value): void
     {
         $parent = new NumberValidator($config);
@@ -177,10 +178,10 @@ class WholeNumberValidatorTest extends TestCase
     }
 
     /**
-     * @dataProvider sameListProvider
      * @param array<string, mixed> $config
      * @param list<mixed> $list
      */
+    #[DataProvider('sameListProvider')]
     public function testAListGetsTheParentsAnswer(array $config, array $list): void
     {
         $parent = new NumberValidator($config);
@@ -250,10 +251,10 @@ class WholeNumberValidatorTest extends TestCase
      * Regression: the integer rule took a float whose text reads as a whole
      * number for one, and the save truncated it.
      *
-     * @dataProvider nowRefusedProvider
      * @param array<string, mixed> $config
      * @param list<string> $errors
      */
+    #[DataProvider('nowRefusedProvider')]
     public function testRegressionAFloatWhoseTextReadsAsAWholeNumberIsRefused(array $config, float $value, array $errors): void
     {
         $this->assertNotContains(self::NO_INTEGER, self::errorsOf(new NumberValidator($config), $value), 'precondition: the parent takes it for a whole number');
@@ -299,11 +300,11 @@ class WholeNumberValidatorTest extends TestCase
     }
 
     /**
-     * @dataProvider notANumberProvider
      * @param array<string, mixed> $config
      * @param list<mixed> $list
      * @param list<string> $listErrors
      */
+    #[DataProvider('notANumberProvider')]
     public function testNotANumberIsRefusedWithoutAWarning(array $config, string $message, array $list, array $listErrors): void
     {
         $rule = new WholeNumberValidator($config);

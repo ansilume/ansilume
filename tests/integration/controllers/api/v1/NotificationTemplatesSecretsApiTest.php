@@ -17,6 +17,7 @@ use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\services\RecordingChannel;
 use app\tests\integration\TeamScopeFixtures;
 use yii\rbac\BaseManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The secrets of a notification template's channel config in the API:
@@ -59,11 +60,11 @@ class NotificationTemplatesSecretsApiTest extends WebControllerTestCase
     /**
      * regression: a viewer's token read every channel secret in the detail.
      *
-     * @dataProvider channelProvider
      * @param array<string, mixed> $config
      * @param list<string> $secrets
      * @param array<string, mixed> $shown
      */
+    #[DataProvider('channelProvider')]
     public function testRegressionAViewerReadTheChannelSecretsInTheDetail(string $channel, array $config, array $secrets, array $shown): void
     {
         $template = $this->secretTemplate($channel, $config);
@@ -126,11 +127,11 @@ class NotificationTemplatesSecretsApiTest extends WebControllerTestCase
      * The round trip: a GET's config sent back with a PUT keeps every stored
      * secret, and the answer shows the placeholder again.
      *
-     * @dataProvider channelProvider
      * @param array<string, mixed> $config
      * @param list<string> $secrets
      * @param array<string, mixed> $shown
      */
+    #[DataProvider('channelProvider')]
     public function testAGetPutRoundTripKeepsTheSecrets(string $channel, array $config, array $secrets, array $shown): void
     {
         $template = $this->secretTemplate($channel, $config);

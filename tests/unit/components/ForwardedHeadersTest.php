@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\ForwardedHeaders;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * ForwardedHeaders turns X-Forwarded-For / X-Forwarded-Proto and Forwarded
@@ -48,9 +49,9 @@ class ForwardedHeadersTest extends TestCase
     }
 
     /**
-     * @dataProvider protoPairingProvider
      * @param list<array{for: string|null, proto: string|null}> $expected
      */
+    #[DataProvider('protoPairingProvider')]
     public function testXForwardedProtoEntriesPairWithTheAddressesFromTheRight(string $for, string $proto, array $expected): void
     {
         $this->assertSame([$expected], ForwardedHeaders::chains(['HTTP_X_FORWARDED_FOR' => $for, 'HTTP_X_FORWARDED_PROTO' => $proto]));
@@ -77,9 +78,7 @@ class ForwardedHeadersTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider nodeProvider
-     */
+    #[DataProvider('nodeProvider')]
     public function testXForwardedForNodesLoseTheirPortAndBrackets(string $entry, ?string $expected): void
     {
         $this->assertSame([[self::hop($expected, null)]], ForwardedHeaders::chains(['HTTP_X_FORWARDED_FOR' => $entry]));
@@ -132,9 +131,9 @@ class ForwardedHeadersTest extends TestCase
     }
 
     /**
-     * @dataProvider sslFlagProvider
      * @param array<string, mixed> $server
      */
+    #[DataProvider('sslFlagProvider')]
     public function testSslFlagged(array $server, bool $expected): void
     {
         $this->assertSame($expected, ForwardedHeaders::sslFlagged($server));

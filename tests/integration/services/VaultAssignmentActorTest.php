@@ -13,6 +13,7 @@ use app\services\GatedJobTemplateLock;
 use app\services\VaultCredentialAssignmentService;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The vault password assignment saves every template for the user it
@@ -61,9 +62,8 @@ class VaultAssignmentActorTest extends WebControllerTestCase
     /**
      * Regression: without a signed-in user the vault password assignment
      * of an operator changed a gated template's credentials.
-     *
-     * @dataProvider nobodySignedInProvider
      */
+    #[DataProvider('nobodySignedInProvider')]
     public function testRegressionWithNobodySignedInAnOperatorsAssignmentLeavesAGatedTemplateAlone(bool $userComponent): void
     {
         if (!$userComponent) {

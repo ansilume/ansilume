@@ -17,6 +17,7 @@ use app\services\JobCancellationService;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\NotFoundHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Approvals API under team scoping.
@@ -334,9 +335,7 @@ class ApprovalsControllerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider commentThatIsNoTextProvider
-     */
+    #[DataProvider('commentThatIsNoTextProvider')]
     public function testRegressionACommentThatIsNoTextEndedInAServerError(string $action, mixed $comment): void
     {
         $s = $this->teamScope();

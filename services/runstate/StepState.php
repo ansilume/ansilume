@@ -32,7 +32,7 @@ final class StepState
      *     the viewer may not see it
      * @param string|null $decisionNote how that request was decided, as the viewer may see it
      *
-     * @SuppressWarnings(PHPMD.ExcessiveParameterList) Immutable DTO; splitting reduces cohesion without benefit.
+     * @SuppressWarnings("PHPMD.ExcessiveParameterList") Immutable DTO; splitting reduces cohesion without benefit.
      */
     public function __construct(
         public readonly int $executionId,

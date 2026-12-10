@@ -138,10 +138,10 @@ class ProjectServiceTest extends TestCase
 
     private function makeProject(int $id): Project
     {
-        $project = $this->getMockBuilder(Project::class)
+        $project = $this->getStubBuilder(Project::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $project->method('attributes')->willReturn(
             ['id', 'name', 'scm_type', 'scm_url', 'scm_branch', 'local_path',
              'status', 'created_by', 'created_at', 'updated_at']

@@ -19,6 +19,7 @@ use app\services\WorkflowStepChangeSummary;
 use app\services\WorkflowStepReorderService;
 use app\services\WorkflowStepWriteService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowStepWriteService::update() (contract C5): a step changes in place
@@ -155,9 +156,9 @@ class WorkflowStepWriteUpdateTest extends DbTestCase
      * An update that would change nothing writes nothing and is not
      * audited (UNCHANGED).
      *
-     * @dataProvider nothingChangesProvider
      * @param array<string, mixed> $data
      */
+    #[DataProvider('nothingChangesProvider')]
     public function testAnUpdateThatChangesNothingWritesNothing(string $from, array $data, bool $edit): void
     {
         $data = array_map(fn (mixed $value): mixed => match ($value) {

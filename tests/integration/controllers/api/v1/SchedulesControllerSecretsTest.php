@@ -16,6 +16,7 @@ use app\services\ScheduleService;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\ScheduleAnswerFixtures;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Password answers in schedule extra vars through POST and PUT
@@ -132,9 +133,9 @@ class SchedulesControllerSecretsTest extends WebControllerTestCase
     /**
      * A body without extra_vars keeps the extra vars and the answers.
      *
-     * @dataProvider partialUpdateProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('partialUpdateProvider')]
     public function testAnUpdateWithoutExtraVarsKeepsTheAnswers(array $body): void
     {
         $schedule = $this->storedSchedule();

@@ -19,6 +19,7 @@ use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Model;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What a gated job template runs is for admins (GatedJobTemplateLock): for
@@ -109,9 +110,7 @@ class GatedJobTemplateLockTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider lockedColumnProvider
-     */
+    #[DataProvider('lockedColumnProvider')]
     public function testEveryOtherColumnIsForAdmins(string $column): void
     {
         $this->template->setAttribute($column, $this->changedValue($column));
@@ -216,9 +215,8 @@ class GatedJobTemplateLockTest extends WebControllerTestCase
 
     /**
      * Extra vars and the survey compare as JSON values, not as text.
-     *
-     * @dataProvider extraVarsProvider
      */
+    #[DataProvider('extraVarsProvider')]
     public function testExtraVarsCompareAsJsonValues(?string $stored, string $sent, bool $changes): void
     {
         foreach (['extra_vars', 'survey_fields'] as $column) {
@@ -255,8 +253,8 @@ class GatedJobTemplateLockTest extends WebControllerTestCase
      * first, then the additional ones in their order.
      *
      * @param list<string>|null $symbols
-     * @dataProvider credentialListProvider
      */
+    #[DataProvider('credentialListProvider')]
     public function testTheCredentialListIsForAdmins(?array $symbols, bool $changes): void
     {
         $template = $this->withCredentials($this->template, 'P', ['A', 'B']);

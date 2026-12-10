@@ -15,6 +15,7 @@ use yii\queue\JobInterface;
 use yii\queue\Queue;
 use yii\queue\serializers\PhpSerializer;
 use yii\queue\sync\Queue as SyncQueue;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: the queue used the stock PhpSerializer, i.e. unserialize() with
@@ -219,9 +220,8 @@ class AllowlistQueueSerializerTest extends TestCase
      * Every queue of every application unserializes with the allowlist, the
      * notification queue as the queue of project syncs; both are found, so
      * that the check cannot pass on none.
-     *
-     * @dataProvider configProvider
      */
+    #[DataProvider('configProvider')]
     public function testEveryQueueConfigUsesTheAllowlistSerializer(string $file): void
     {
         $config = require dirname(__DIR__, 3) . '/config/' . $file;

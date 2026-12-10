@@ -17,6 +17,7 @@ use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\rbac\DbManager;
 use yii\rbac\Role;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The approver counts of the approval rule form (ApproverCounts): of a role
@@ -111,9 +112,8 @@ class ApproverCountsTest extends DbTestCase
      * project no team restricts, launched by a user who is no approver: on
      * a default install, and under team scoping for the project without a
      * team. Users are compared in the rule's order.
-     *
-     * @dataProvider installations
      */
+    #[DataProvider('installations')]
     public function testTheCountsEqualTheEligibleApproversOfAnUnrestrictedProject(bool $teamScoping): void
     {
         $template = $teamScoping ? $this->teamScope()['open'] : $this->template();
@@ -194,9 +194,8 @@ class ApproverCountsTest extends DbTestCase
      * The roles' assignments, the teams' members and the users are read
      * together: 13 roles, teams and users cost what 3 of each cost, with and
      * without team scoping.
-     *
-     * @dataProvider installations
      */
+    #[DataProvider('installations')]
     public function testThreeOrThirteenRolesTeamsAndUsersCostTheSame(bool $teamScoping): void
     {
         if ($teamScoping) {

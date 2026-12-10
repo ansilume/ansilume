@@ -8,6 +8,7 @@ use app\components\AnsiblePathRules;
 use app\models\JobTemplate;
 use PHPUnit\Framework\TestCase;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for JobTemplate pure-logic helpers — no DB required.
@@ -107,9 +108,7 @@ class JobTemplateTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider refusedPlaybookProvider
-     */
+    #[DataProvider('refusedPlaybookProvider')]
     public function testRegressionAPlaybookOutsideTheProjectIsRefused(string $playbook, string $why): void
     {
         $tpl = $this->makeTemplate(['playbook' => $playbook]);
@@ -150,10 +149,10 @@ class JobTemplateTest extends TestCase
 
     private function makeTemplate(array $attrs = []): JobTemplate
     {
-        $tpl = $this->getMockBuilder(JobTemplate::class)
+        $tpl = $this->getStubBuilder(JobTemplate::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $tpl->method('attributes')->willReturn([
             'id', 'name', 'description', 'project_id', 'inventory_id', 'credential_id',
             'playbook', 'extra_vars', 'verbosity', 'forks', 'become', 'become_method',

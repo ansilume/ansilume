@@ -26,6 +26,8 @@ use app\tests\integration\DbTestCase;
 use app\tests\integration\RestoresComponents;
 use app\tests\unit\RunsUnprivileged;
 use yii\helpers\FileHelper;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 
 /**
  * The fixtures of the project file reader's E2E specs
@@ -39,9 +41,8 @@ use yii\helpers\FileHelper;
  * directory), and so is the runtime directory for teardownAll(). The test
  * database holds no "e2e-" rows outside a test, and the rollback removes
  * them.
- *
- * @requires extension posix
  */
+#[RequiresPhpExtension('posix')]
 class E2eProjectFilesSeederTest extends DbTestCase
 {
     use RestoresComponents;
@@ -369,9 +370,7 @@ class E2eProjectFilesSeederTest extends DbTestCase
         return ['a checkout at another commit' => ['commit'], 'a symlink' => ['link'], 'a directory without .git' => ['plain']];
     }
 
-    /**
-     * @dataProvider notAFixtureProvider
-     */
+    #[DataProvider('notAFixtureProvider')]
     public function testRegressionSeedingAgainRefusesACheckoutThatIsNoFixtureAndRemovesNothing(string $kind): void
     {
         $this->seedAll();

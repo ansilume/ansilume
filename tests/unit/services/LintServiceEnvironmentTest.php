@@ -9,6 +9,7 @@ use app\components\VaultIsolation;
 use app\services\LintService;
 use app\tests\unit\TemporaryEnvironment;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: LintService started ansible-lint with array_merge(getenv(), ...).
@@ -257,9 +258,7 @@ class LintServiceEnvironmentTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider playbookLikeAnOptionProvider
-     */
+    #[DataProvider('playbookLikeAnOptionProvider')]
     public function testRegressionAPlaybookNamedLikeAnOptionIsAPathForAnsibleLint(string $playbook): void
     {
         file_put_contents(

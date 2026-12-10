@@ -10,6 +10,7 @@ use app\models\Project;
 use app\services\AnsibleInventoryRunner;
 use app\services\InventoryService;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for InventoryService guard-clause paths, output parsing,
@@ -565,9 +566,7 @@ class InventoryServiceTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider refusedSourcePathProvider
-     */
+    #[DataProvider('refusedSourcePathProvider')]
     public function testRegressionParseInventoryRefusesWhatTheClaimRefuses(string $type, string $sourcePath, string $file, string $why): void
     {
         $projectDir = $this->tempDir . '/project';

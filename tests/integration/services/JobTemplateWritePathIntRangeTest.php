@@ -12,6 +12,7 @@ use app\services\GatedJobTemplateLock;
 use app\services\JobTemplateGate;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: the helpers of the job template write path read an attribute
@@ -68,9 +69,8 @@ class JobTemplateWritePathIntRangeTest extends WebControllerTestCase
      * critic CR-01: a new template loaded with such IDs is no case for the
      * lock (no inventory, so none with a rule), and its save is refused by
      * the integer rules, with nothing written.
-     *
-     * @dataProvider numberProvider
      */
+    #[DataProvider('numberProvider')]
     public function testANewTemplateLoadedWithIdsBeyondTheIntRangeIsRefusedByItsRules(string $number): void
     {
         $ownerId = (int)$this->admin->id;
@@ -110,9 +110,7 @@ class JobTemplateWritePathIntRangeTest extends WebControllerTestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider lockedColumnProvider
-     */
+    #[DataProvider('lockedColumnProvider')]
     public function testAGatedTemplateGivenANumberBeyondTheIntRangeIsLockedForOperators(string $column, string $number): void
     {
         $template = $this->inventoryGated((int)$this->admin->id, $this->rule);
@@ -149,9 +147,8 @@ class JobTemplateWritePathIntRangeTest extends WebControllerTestCase
      * An ungated template given such an inventory or primary credential is
      * no case for the lock either: its rules refuse the number, and the
      * stored row and its credentials stay as they are.
-     *
-     * @dataProvider numberProvider
      */
+    #[DataProvider('numberProvider')]
     public function testAnUngatedTemplateGivenIdsBeyondTheIntRangeIsRefusedByItsRules(string $number): void
     {
         $template = $this->ungatedTemplate((int)$this->admin->id);
@@ -190,9 +187,7 @@ class JobTemplateWritePathIntRangeTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider acceptedFormProvider
-     */
+    #[DataProvider('acceptedFormProvider')]
     public function testEveryFormOfAGatedInventorysIdIsStillRefused(string $form): void
     {
         $ownerId = (int)$this->admin->id;
@@ -225,9 +220,7 @@ class JobTemplateWritePathIntRangeTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider refusedFormProvider
-     */
+    #[DataProvider('refusedFormProvider')]
     public function testAFormOfAGatedInventorysIdThatTheIntegerRuleRefusesIsNeverSaved(string $form): void
     {
         $ownerId = (int)$this->admin->id;
@@ -245,9 +238,8 @@ class JobTemplateWritePathIntRangeTest extends WebControllerTestCase
     /**
      * The inventory side of the lock on its own: such a number names no
      * rule and no inventory, so it is no reason to refuse.
-     *
-     * @dataProvider numberProvider
      */
+    #[DataProvider('numberProvider')]
     public function testGatedInventoryChoiceReadsSuchANumberAsNoId(string $number): void
     {
         $ownerId = (int)$this->admin->id;

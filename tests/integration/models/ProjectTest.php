@@ -8,6 +8,7 @@ use app\models\Credential;
 use app\models\Project;
 use app\models\ProjectVaultEntry;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ProjectTest extends DbTestCase
 {
@@ -429,9 +430,7 @@ class ProjectTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidVaultSourceProvider
-     */
+    #[DataProvider('invalidVaultSourceProvider')]
     public function testValidationRejectsAnUnknownVaultSource(string $source): void
     {
         $p = new Project();
@@ -480,9 +479,8 @@ class ProjectTest extends DbTestCase
      * True only in 'Ansilume and repository' mode with a password source in
      * the scanned ansible.cfg: then runners get passwords Ansilume cannot
      * check.
-     *
-     * @dataProvider repositoryPasswordsProvider
      */
+    #[DataProvider('repositoryPasswordsProvider')]
     public function testRepositorySuppliesVaultPasswords(string $source, ?string $summary, bool $expected): void
     {
         $p = new Project();

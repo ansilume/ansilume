@@ -13,6 +13,7 @@ use app\models\WorkflowTemplate;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\services\runstate\RunStateFixtures;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The filters of the workflow run lists: what a run waits for, its
@@ -126,9 +127,8 @@ class WorkflowJobSearchTest extends DbTestCase
     /**
      * The API answers an invalid value with 422 and the first error; the
      * web list ignores it and lists every run.
-     *
-     * @dataProvider invalidFilterData
      */
+    #[DataProvider('invalidFilterData')]
     public function testAnInvalidValueIsReportedAndOtherwiseIgnored(string $filter, mixed $value): void
     {
         $search = new WorkflowJobSearch();

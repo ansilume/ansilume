@@ -18,6 +18,7 @@ use yii\base\Module;
 use yii\db\Exception as DbException;
 use yii\log\Logger;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A workflow launch that fails with a database error: the web launch shows
@@ -131,9 +132,8 @@ class WorkflowLaunchDatabaseErrorTest extends WebControllerTestCase
      * all, leaving it to the error handler, which logged it with its SQL (a
      * yii\db\Exception). Now: 500 with the error named by class, SQLSTATE
      * and driver error code, logged so too, and nothing launched.
-     *
-     * @dataProvider databaseErrorProvider
      */
+    #[DataProvider('databaseErrorProvider')]
     public function testRegressionTheApiWorkflowLaunchAnsweredADatabaseErrorWith422(\Throwable $error, string $summary): void
     {
         $this->engineThrows($error);
@@ -162,9 +162,8 @@ class WorkflowLaunchDatabaseErrorTest extends WebControllerTestCase
     /**
      * Any other error of the launch answers 422 with its message, logs
      * nothing, as before.
-     *
-     * @dataProvider refusalProvider
      */
+    #[DataProvider('refusalProvider')]
     public function testTheApiAnswersARefusalWith422AndItsReason(\RuntimeException $refusal): void
     {
         $this->engineThrows($refusal);

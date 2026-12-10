@@ -7,6 +7,7 @@ namespace app\tests\unit\models;
 use app\models\Project;
 use PHPUnit\Framework\TestCase;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for Project model — validateScmUrl and statusLabel.
@@ -31,7 +32,7 @@ class ProjectTest extends TestCase
 
     // ── validateScmUrl ────────────────────────────────────────────────────────
 
-    /** @dataProvider validUrlProvider */
+    #[DataProvider('validUrlProvider')]
     public function testValidScmUrlsPassValidation(string $url): void
     {
         $project = $this->makeProject(['scm_url' => $url, 'scm_type' => Project::SCM_TYPE_GIT]);
@@ -51,7 +52,7 @@ class ProjectTest extends TestCase
         ];
     }
 
-    /** @dataProvider invalidUrlProvider */
+    #[DataProvider('invalidUrlProvider')]
     public function testInvalidScmUrlsFailValidation(string $url): void
     {
         $project = $this->makeProject(['scm_url' => $url, 'scm_type' => Project::SCM_TYPE_GIT]);
@@ -127,10 +128,10 @@ class ProjectTest extends TestCase
 
     private function makeProject(array $attrs = []): Project
     {
-        $p = $this->getMockBuilder(Project::class)
+        $p = $this->getStubBuilder(Project::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $p->method('attributes')->willReturn(
             ['id', 'name', 'description', 'scm_type', 'scm_url', 'scm_branch',
              'local_path', 'scm_credential_id', 'status', 'last_synced_at',

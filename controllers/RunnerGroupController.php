@@ -61,10 +61,11 @@ class RunnerGroupController extends BaseController
 
     public function actionIndex(): string
     {
+        /** @var list<RunnerGroup> $groups */
         $groups = RunnerGroup::find()->orderBy('name')->all();
 
         // Attach counts without N+1
-        $ids = array_column($groups, 'id');
+        $ids = array_map(static fn (RunnerGroup $group): int => (int)$group->id, $groups);
         $total = [];
         $online = [];
 
@@ -104,7 +105,7 @@ class RunnerGroupController extends BaseController
     public function actionView(int $id): string
     {
         $group = $this->findModel($id);
-        /** @var Runner[] $runners */
+        /** @var list<Runner> $runners */
         $runners = $group->getRunners()->orderBy('name')->all();
         /** @var RunnerGroup[] $allGroups */
         $allGroups = RunnerGroup::find()->where(['!=', 'id', $group->id])->orderBy('name')->all();

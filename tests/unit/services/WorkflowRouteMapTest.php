@@ -9,6 +9,7 @@ use app\components\WorkflowRoute;
 use app\components\WorkflowRouteStep;
 use app\services\WorkflowRouteMap;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowRouteMap (contract C7) on steps given in memory: where every
@@ -130,9 +131,8 @@ class WorkflowRouteMapTest extends TestCase
      * branch: S at position 2 of P, S, N, L stores the value in one branch
      * and leaves the others empty. The expectation restates the rules of
      * contract C7 (expectedRoute()).
-     *
-     * @dataProvider matrixProvider
      */
+    #[DataProvider('matrixProvider')]
     public function testEveryOutcomeOfEveryTypeForEveryStoredValue(string $type, string $field, string $value): void
     {
         [$stepType, $gated] = self::TYPES[$type];
@@ -331,9 +331,7 @@ class WorkflowRouteMapTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider cannotRunProvider
-     */
+    #[DataProvider('cannotRunProvider')]
     public function testTheSuccessPathEndsAtAStepThatCannotRun(WorkflowRouteStep $broken): void
     {
         $map = WorkflowRouteMap::fromSteps([self::step(1), $broken, self::step(3)]);
@@ -405,9 +403,8 @@ class WorkflowRouteMapTest extends TestCase
      * (WorkflowExecutionService::failStep()), yet the steps after it counted
      * as reachable, in the API too, while a step of an unknown type already
      * stopped the walk.
-     *
-     * @dataProvider brokenStartProvider
      */
+    #[DataProvider('brokenStartProvider')]
     public function testRegressionAStepAfterOneThatCannotRunIsReachableOnlyThroughIt(WorkflowRouteStep $broken): void
     {
         $map = WorkflowRouteMap::fromSteps([$broken, self::step(2)]);
@@ -523,9 +520,7 @@ class WorkflowRouteMapTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider placementRefusalProvider
-     */
+    #[DataProvider('placementRefusalProvider')]
     public function testAPlacementThatNamesNoPlaceIsRefused(string $placement, int $stepId, string $message): void
     {
         $map = WorkflowRouteMap::fromSteps([self::step(1), self::step(2), self::step(3)]);
@@ -645,9 +640,7 @@ class WorkflowRouteMapTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider skippingBuildProvider
-     */
+    #[DataProvider('skippingBuildProvider')]
     public function testRegressionAnApprovalStepAddedWhereNoSuccessLeadsIsOffTheSuccessPath(WorkflowRouteStep $build): void
     {
         $before = WorkflowRouteMap::fromSteps([$build, self::step(2)]);

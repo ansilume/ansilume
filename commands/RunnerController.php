@@ -56,7 +56,7 @@ class RunnerController extends Controller
 
     public function actionStart(): int
     {
-        $apiUrl = rtrim($_ENV['API_URL'] ?? '', '/');
+        $apiUrl = self::apiUrl();
 
         if ($apiUrl === '') {
             $this->stderr("ERROR: API_URL environment variable is required.\n");
@@ -106,6 +106,17 @@ class RunnerController extends Controller
 
         $this->stdout("Runner shutting down.\n");
         return ExitCode::OK;
+    }
+
+    /**
+     * API_URL of the runner's settings without its trailing slashes; '' when
+     * it is unset.
+     */
+    private static function apiUrl(): string
+    {
+        $apiUrl = $_ENV['API_URL'] ?? '';
+
+        return is_string($apiUrl) ? rtrim($apiUrl, '/') : '';
     }
 
     /**
@@ -187,7 +198,12 @@ class RunnerController extends Controller
         if ($result === null || !isset($result['data'])) {
             return null;
         }
-        return is_array($result['data']) ? $result['data'] : null;
+        $payload = $result['data'];
+        if (!is_array($payload)) {
+            return null;
+        }
+        /** @var array<string, mixed> $payload the claim payload, a JSON object of named keys */
+        return $payload;
     }
 
     /**

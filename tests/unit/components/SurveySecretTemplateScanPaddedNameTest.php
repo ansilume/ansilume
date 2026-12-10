@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\SurveySecretTemplateScan;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The survey password backfill (m000081 and the history scrub) reports a
@@ -24,6 +25,16 @@ class SurveySecretTemplateScanPaddedNameTest extends TestCase
 {
     use UnusablePasswordNames;
 
+    /**
+     * The names of unicodeNameProvider(), without the quoted form.
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function unicodeNameOnlyProvider(): array
+    {
+        return array_map(static fn (array $case): array => [$case[0]], self::unicodeNameProvider());
+    }
+
     public function testATemplateWithAPaddedPasswordNameIsReportedAsUnusable(): void
     {
         $scan = new SurveySecretTemplateScan();
@@ -41,9 +52,8 @@ class SurveySecretTemplateScanPaddedNameTest extends TestCase
      * another character outside ASCII in its name, the field counted as
      * usable, so m000081 and the scrub did not report the template and
      * looked for its answers under that exact name, which no caller sends.
-     *
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('unicodeNameOnlyProvider')]
     public function testATemplateWithAPasswordNameOutsideAsciiIsReportedAsUnusable(string $name): void
     {
         $scan = new SurveySecretTemplateScan();

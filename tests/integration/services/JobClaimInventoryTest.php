@@ -12,6 +12,7 @@ use app\models\Job;
 use app\models\JobTemplate;
 use app\services\JobClaimRefusedException;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The claim fails closed on the inventory a job was launched with
@@ -79,9 +80,8 @@ class JobClaimInventoryTest extends DbTestCase
     /**
      * Regression: a static inventory without content ran against localhost
      * (NULL), or against no host at all.
-     *
-     * @dataProvider noContentProvider
      */
+    #[DataProvider('noContentProvider')]
     public function testRegressionAStaticInventoryWithoutContentRanAgainstLocalhost(?string $content): void
     {
         Inventory::updateAll(['content' => $content, 'name' => 'web "eu"'], ['id' => $this->inventory->id]);
@@ -160,9 +160,8 @@ class JobClaimInventoryTest extends DbTestCase
     /**
      * A file inventory without a source path would leave the runner without
      * hosts (no -i): the same fail-open class as a static one without content.
-     *
-     * @dataProvider noSourcePathProvider
      */
+    #[DataProvider('noSourcePathProvider')]
     public function testAFileInventoryWithoutASourcePathIsRefused(?string $sourcePath): void
     {
         Inventory::updateAll(
@@ -206,9 +205,9 @@ class JobClaimInventoryTest extends DbTestCase
      * A job whose launch record names no inventory (DbTestCase jobs, rows
      * written by hand) has unknown hosts.
      *
-     * @dataProvider noInventoryRecordedProvider
      * @param array<string, mixed> $recorded
      */
+    #[DataProvider('noInventoryRecordedProvider')]
     public function testAJobWhoseLaunchRecordNamesNoInventoryIsRefused(array $recorded): void
     {
         $job = $this->jobWithPayload($this->template, Job::STATUS_QUEUED, $recorded + ['project_id' => (int)$this->template->project_id]);
@@ -270,10 +269,10 @@ class JobClaimInventoryTest extends DbTestCase
      * file or dynamic inventory reaches the runner joined onto the job's
      * directory, like the playbook (JobClaimAnsiblePathTest).
      *
-     * @dataProvider namedHostsProvider
      * @param array{type: string, content: string|null, path: string|null} $expected
      * @param list<string>|null $inventoryArgs the -i arguments of the command; null for none
      */
+    #[DataProvider('namedHostsProvider')]
     public function testAnInventoryThatNamesItsHostsRuns(string $type, ?string $content, ?string $sourcePath, array $expected, ?array $inventoryArgs): void
     {
         Inventory::updateAll(['inventory_type' => $type, 'content' => $content, 'source_path' => $sourcePath], ['id' => $this->inventory->id]);

@@ -9,6 +9,7 @@ use app\models\JobTemplate;
 use app\models\User;
 use app\services\ProjectAccessChecker;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The team scoping fixtures of the E2E specs (E2eTeamScopingSeeder).
@@ -82,9 +83,7 @@ class E2eTeamScopingSeederTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider changedTokenProvider
-     */
+    #[DataProvider('changedTokenProvider')]
     public function testSeedingAgainRestoresATokenThatRunsAsTheSeedingUser(bool $regenerated): void
     {
         $this->seed();

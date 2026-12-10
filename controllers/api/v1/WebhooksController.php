@@ -168,7 +168,7 @@ class WebhooksController extends BaseApiController
             if ($value === null && in_array($field, ['secret'], true)) {
                 $model->$field = null;
             } elseif ($field === 'events' && is_array($value)) {
-                $model->events = implode(',', $value);
+                $model->events = implode(',', array_map(static fn (mixed $event): string => (string)$event, $value));
             } else {
                 $model->$field = (string)$value;
             }

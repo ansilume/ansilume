@@ -12,6 +12,7 @@ use app\models\User;
 use app\models\WorkflowJob;
 use app\services\AnalyticsService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Every success and approval rate of the analytics reports rounds the exact
@@ -55,9 +56,7 @@ class AnalyticsRatesTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider jobReportProvider
-     */
+    #[DataProvider('jobReportProvider')]
     public function testRegressionAJobReportRoundedAnExactHalfDown(string $report): void
     {
         $groupId = (int)$this->createRunnerGroup((int)$this->owner->id)->id;
@@ -95,9 +94,7 @@ class AnalyticsRatesTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider workflowReportProvider
-     */
+    #[DataProvider('workflowReportProvider')]
     public function testRegressionAWorkflowReportRoundedAnExactHalfDown(string $report): void
     {
         $workflowId = (int)$this->createWorkflowTemplate((int)$this->owner->id)->id;

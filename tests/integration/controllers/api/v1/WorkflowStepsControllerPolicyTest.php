@@ -17,6 +17,7 @@ use app\services\WorkflowStepChangeGuard;
 use app\services\WorkflowStepWriteService;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\services\WorkflowStepWriteFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The per-step endpoints of the workflow API under security rule 12 and
@@ -64,9 +65,8 @@ class WorkflowStepsControllerPolicyTest extends WebControllerTestCase
      * An operator may not change the steps of a workflow with an approval
      * step or a gated job step, on any endpoint: 403 with the policy's
      * text, nothing written, no audit entry. An admin may.
-     *
-     * @dataProvider gatedWorkflowProvider
      */
+    #[DataProvider('gatedWorkflowProvider')]
     public function testOnlyAdminsChangeTheStepsOfAGatedWorkflow(string $endpoint, string $gate): void
     {
         $workflow = $this->gatedWorkflow($gate);
@@ -209,9 +209,8 @@ class WorkflowStepsControllerPolicyTest extends WebControllerTestCase
      * or in a project they may not see) answers 422, one they may see but
      * not operate 403, both naming it in job_template_ids; nothing is
      * written.
-     *
-     * @dataProvider unusableTemplateProvider
      */
+    #[DataProvider('unusableTemplateProvider')]
     public function testAJobTemplateTheCallerMayNotUseIsRefused(string $endpoint, int $status, string $kind): void
     {
         $workflow = $this->plainWorkflow();
@@ -273,9 +272,8 @@ class WorkflowStepsControllerPolicyTest extends WebControllerTestCase
      * check and for the write alike: a zero-padded ID is no ID (422, a job
      * step needs a job template), a sign or a space is read away, and the
      * template is refused as itself (403). Nothing is written.
-     *
-     * @dataProvider idWrittenAnotherWayProvider
      */
+    #[DataProvider('idWrittenAnotherWayProvider')]
     public function testAJobTemplateIdWrittenAnotherWayNeverReachesAViewOnlyTemplate(string $format, bool $readAsTheId): void
     {
         $workflow = $this->plainWorkflow();

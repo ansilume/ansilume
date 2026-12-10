@@ -10,6 +10,7 @@ use app\models\Project;
 use app\services\AnsibleInventoryRunner;
 use app\services\InventoryService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Which inventory sources InventoryService hands to ansible-inventory, with a
@@ -68,9 +69,7 @@ class InventoryServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider siblingCheckoutSourceProvider
-     */
+    #[DataProvider('siblingCheckoutSourceProvider')]
     public function testASourceInASiblingCheckoutSharingThePrefixIsRejected(string $sourcePath, string $error): void
     {
         $this->assertFileExists($this->base . '/1/' . $sourcePath, 'the source must exist, or the test proves nothing');
@@ -109,9 +108,7 @@ class InventoryServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider sourceInsideTheCheckoutProvider
-     */
+    #[DataProvider('sourceInsideTheCheckoutProvider')]
     public function testASourceInsideTheCheckoutIsHandedToAnsibleInventory(string $sourcePath, string $expected): void
     {
         $runner = $this->recordingRunner();

@@ -8,6 +8,7 @@ use app\components\ProcessStarter;
 use app\tests\unit\ProcessStartFailure;
 use PHPUnit\Framework\TestCase;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 
 /**
  * Regression (PHP 8.3): proc_open() starts an array command with
@@ -27,14 +28,37 @@ class ProcessStarterTest extends TestCase
     /**
      * The regression tests of the callers fail without ProcessStarter only
      * because a warning throws here as in production.
+     *
+     * PHPUnit 13 puts an error handler of its own on top of the application's
+     * for every test and hands each error on to the one below it, so the
+     * application's handler is no longer the current one: it must still be
+     * on the stack, below PHPUnit's, and a real warning must still throw.
      */
     public function testTheTestsRunUnderTheErrorHandlerOfTheApplication(): void
     {
-        $handler = set_error_handler(static fn (): bool => false);
-        restore_error_handler();
+        $handlers = self::errorHandlers();
+        $application = null;
+        $phpunit = null;
+        foreach ($handlers as $position => $handler) {
+            if (is_array($handler) && $handler[0] instanceof \yii\base\ErrorHandler && $handler[1] === 'handleError') {
+                $application ??= $position;
+            }
+            if ($handler instanceof \PHPUnit\Runner\ErrorHandler) {
+                $phpunit = $position;
+            }
+        }
+        $this->assertNotNull($application, 'a warning in these tests must reach the error handler of the application');
+        $this->assertNotNull($phpunit, 'PHPUnit runs the test under its own error handler');
+        $this->assertGreaterThan($application, $phpunit, 'the error handler of the application is below PHPUnit\'s');
 
-        $this->assertIsArray($handler, 'a warning in these tests must reach the error handler of the application');
-        $this->assertInstanceOf(\yii\base\ErrorHandler::class, $handler[0]);
+        $missing = '/nonexistent/ansilume-4711';
+        try {
+            file_get_contents($missing);
+            $this->fail('a warning in these tests must throw as in production');
+        } catch (\yii\base\ErrorException $e) {
+            $this->assertSame(E_WARNING, $e->getSeverity());
+            $this->assertSame(sprintf('file_get_contents(%s): Failed to open stream: No such file or directory', $missing), $e->getMessage());
+        }
     }
 
     public function testAStartedProcessHasNoFailure(): void
@@ -147,9 +171,8 @@ class ProcessStarterTest extends TestCase
     /**
      * proc_open() also warns and returns false on every PHP version: without
      * a free descriptor for the pipes, no process starts.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testNoFreeDescriptorIsAReasonToo(): void
     {
         $limits = posix_getrlimit();
@@ -248,6 +271,32 @@ class ProcessStarterTest extends TestCase
         sort($files);
 
         return $files;
+    }
+
+    /**
+     * The error handlers PHP holds, the first one set first and the current
+     * one last; the stack is as it was afterwards.
+     *
+     * @return list<callable>
+     */
+    private static function errorHandlers(): array
+    {
+        $handlers = [];
+        while (true) {
+            $handler = set_error_handler(static fn (): bool => false);
+            restore_error_handler();
+            if ($handler === null) {
+                break;
+            }
+            $handlers[] = $handler;
+            restore_error_handler();
+        }
+        $handlers = array_reverse($handlers);
+        foreach ($handlers as $handler) {
+            set_error_handler($handler);
+        }
+
+        return $handlers;
     }
 
     private static function root(): string

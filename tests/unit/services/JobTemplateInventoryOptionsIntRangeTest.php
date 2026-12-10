@@ -9,6 +9,7 @@ use app\models\Inventory;
 use app\models\JobTemplate;
 use app\services\JobTemplateInventoryOptions;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: the inventory options of the job template form read IDs with
@@ -44,9 +45,7 @@ class JobTemplateInventoryOptionsIntRangeTest extends TestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider numberProvider
-     */
+    #[DataProvider('numberProvider')]
     public function testARuleIdBeyondTheIntRangeIsNoRule(string $number): void
     {
         $inventory = $this->inventory(self::STATIC_ID, $this->decoded($number), null);
@@ -61,9 +60,8 @@ class JobTemplateInventoryOptionsIntRangeTest extends TestCase
      * The form shown again with an inventory beyond the int range: admins
      * get no rule hint (the template names no inventory), others keep the
      * stored inventory, read as before.
-     *
-     * @dataProvider numberProvider
      */
+    #[DataProvider('numberProvider')]
     public function testASubmittedInventoryBeyondTheIntRangeNamesNoInventory(string $number): void
     {
         $template = $this->savedTemplate(self::GATED_ID, $this->decoded($number));
@@ -83,9 +81,8 @@ class JobTemplateInventoryOptionsIntRangeTest extends TestCase
     /**
      * A stored inventory beyond the int range is none to keep: others are
      * offered no inventory with a rule.
-     *
-     * @dataProvider numberProvider
      */
+    #[DataProvider('numberProvider')]
     public function testAStoredInventoryBeyondTheIntRangeIsNoneToKeep(string $number): void
     {
         $template = $this->savedTemplate($this->decoded($number), self::STATIC_ID);

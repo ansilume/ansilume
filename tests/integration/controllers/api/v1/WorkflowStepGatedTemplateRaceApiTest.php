@@ -11,6 +11,7 @@ use app\models\WorkflowTemplate;
 use app\services\ApprovalRuleAssignmentPolicy;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\services\WorkflowStepWriteFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Rule 12 on the API's per-step endpoints, checked again under the lock:
@@ -64,9 +65,8 @@ final class WorkflowStepGatedTemplateRaceApiTest extends WebControllerTestCase
      * admin assigned to it between the caller's checks and the lock did not
      * stop the change. Now the write path checks it again under the lock:
      * 403 with the policy's text, nothing written, no audit entry.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testRegressionAJobTemplateGatedMeanwhileStopsTheChange(string $path): void
     {
         $workflow = $this->workflow();
@@ -90,9 +90,8 @@ final class WorkflowStepGatedTemplateRaceApiTest extends WebControllerTestCase
     /**
      * An admin may give a job step a gated job template: the same race
      * changes the steps for an admin.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testAnAdminChangesTheStepsInTheSameRace(string $path): void
     {
         $workflow = $this->workflow();
@@ -110,9 +109,8 @@ final class WorkflowStepGatedTemplateRaceApiTest extends WebControllerTestCase
     /**
      * Without the race, the same requests change the steps for the member:
      * the refusal above is the check under the lock.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testWithoutTheRaceTheMemberChangesTheSteps(string $path): void
     {
         $workflow = $this->workflow();

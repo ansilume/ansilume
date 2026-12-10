@@ -12,6 +12,7 @@ use app\models\User;
 use app\services\JobLaunchService;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Launches racing a change of what gates the job template
@@ -69,9 +70,8 @@ class JobLaunchServiceGateRaceTest extends DbTestCase
      * inventory (a schedule loads its template up front) launched with the
      * inventory it had then: the job ran on the old hosts, and an approval
      * rule of the new inventory was never asked.
-     *
-     * @dataProvider repointedProvider
      */
+    #[DataProvider('repointedProvider')]
     public function testRegressionATemplateRepointedAfterItWasLoadedLaunchedWithTheOldInventory(bool $gated): void
     {
         $template = $this->voteTemplate((int)$this->launcher->id);
@@ -123,9 +123,7 @@ class JobLaunchServiceGateRaceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider changedRuleProvider
-     */
+    #[DataProvider('changedRuleProvider')]
     public function testARuleRemovedOrReplacedOnTheInventoryDuringTheLaunchIsRefused(bool $replaced): void
     {
         $template = $this->inventoryGatedTemplate((int)$this->launcher->id, $this->rule);

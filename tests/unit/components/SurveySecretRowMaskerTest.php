@@ -9,6 +9,7 @@ use app\components\SurveySecretRowMasker;
 use app\components\SurveySecrets;
 use app\tests\unit\TraceArguments;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * SurveySecretRowMasker: what one stored row looks like after the backfill
@@ -114,9 +115,9 @@ class SurveySecretRowMaskerTest extends TestCase
     }
 
     /**
-     * @dataProvider rowsWithoutAPlaintextAnswerProvider
      * @param array<string, mixed> $row
      */
+    #[DataProvider('rowsWithoutAPlaintextAnswerProvider')]
     public function testARowWithoutAPlaintextAnswerIsLeftAsItIs(array $row): void
     {
         $this->assertSame(
@@ -219,9 +220,8 @@ class SurveySecretRowMaskerTest extends TestCase
     /**
      * Regression guard: existing sealed answers are never dropped; the row
      * stays as it is and is counted.
-     *
-     * @dataProvider undecryptableProvider
      */
+    #[DataProvider('undecryptableProvider')]
     public function testAnUndecryptableSealedSetLeavesTheRowAsItIs(string $sealed): void
     {
         if ($sealed === 'another-key') {
@@ -254,9 +254,7 @@ class SurveySecretRowMaskerTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider unrepairableCommandProvider
-     */
+    #[DataProvider('unrepairableCommandProvider')]
     public function testACommandWithoutTheStoredExtraVarsIsCleared(string $command): void
     {
         $row = self::legacyJobRow(['db_password' => self::ANSWER], false);
@@ -307,9 +305,7 @@ class SurveySecretRowMaskerTest extends TestCase
         return ['extra_vars' => ['extra_vars'], 'runner_payload' => ['runner_payload'], 'execution_command' => ['execution_command']];
     }
 
-    /**
-     * @dataProvider overflowingColumnProvider
-     */
+    #[DataProvider('overflowingColumnProvider')]
     public function testARowWhoseMaskedColumnWouldNotFitIsLeftAsItIs(string $column): void
     {
         $row = self::rowThatGrowsTo(SurveySecretRowMasker::TEXT_MAX_BYTES + 1, $column);
@@ -320,9 +316,7 @@ class SurveySecretRowMaskerTest extends TestCase
         );
     }
 
-    /**
-     * @dataProvider overflowingColumnProvider
-     */
+    #[DataProvider('overflowingColumnProvider')]
     public function testAMaskedColumnOfExactlyTheLimitFits(string $column): void
     {
         $row = self::rowThatGrowsTo(SurveySecretRowMasker::TEXT_MAX_BYTES, $column);
@@ -402,9 +396,9 @@ class SurveySecretRowMaskerTest extends TestCase
     }
 
     /**
-     * @dataProvider unchangedScheduleProvider
      * @param array<string, mixed> $row
      */
+    #[DataProvider('unchangedScheduleProvider')]
     public function testAScheduleWithoutAPlaintextAnswerIsLeftAsItIs(array $row): void
     {
         $this->assertSame(
@@ -540,9 +534,7 @@ class SurveySecretRowMaskerTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider surveyWithoutPasswordDefaultProvider
-     */
+    #[DataProvider('surveyWithoutPasswordDefaultProvider')]
     public function testASurveyWithoutAPasswordDefaultIsNotRewritten(?string $survey): void
     {
         $this->assertNull(SurveySecretRowMasker::withoutPasswordDefaults($survey));

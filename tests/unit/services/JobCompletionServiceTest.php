@@ -14,6 +14,7 @@ use app\services\WebhookService;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The decisions of JobCompletionService::complete(), completeTimedOut() and
@@ -28,15 +29,6 @@ class JobCompletionServiceTest extends TestCase
     /** @var array<string, mixed> Original Yii app components to restore after each test */
     private array $originalComponents = [];
 
-    /** @var AuditService&MockObject */
-    private AuditService $audit;
-
-    /** @var WebhookService&MockObject */
-    private WebhookService $webhooks;
-
-    /** @var NotificationDispatcher&MockObject */
-    private NotificationDispatcher $notifications;
-
     protected function setUp(): void
     {
         // Save originals before replacing them with mocks
@@ -44,14 +36,47 @@ class JobCompletionServiceTest extends TestCase
             $this->originalComponents[$id] = \Yii::$app->has($id) ? \Yii::$app->get($id) : null;
         }
 
-        $this->audit = $this->getMockBuilder(AuditService::class)->onlyMethods(['log'])->getMock();
-        \Yii::$app->set('auditService', $this->audit);
+        // Stubs, so that no test reaches the real services; a test that
+        // checks what reaches one replaces its stub with a mock.
+        \Yii::$app->set('auditService', $this->getStubBuilder(AuditService::class)->onlyMethods(['log'])->getStub());
+        \Yii::$app->set('webhookService', $this->getStubBuilder(WebhookService::class)->onlyMethods(['dispatch'])->getStub());
+        \Yii::$app->set(
+            'notificationDispatcher',
+            $this->getStubBuilder(NotificationDispatcher::class)->onlyMethods(['dispatch'])->getStub()
+        );
+    }
 
-        $this->webhooks = $this->getMockBuilder(WebhookService::class)->onlyMethods(['dispatch'])->getMock();
-        \Yii::$app->set('webhookService', $this->webhooks);
+    /**
+     * @return AuditService&MockObject the auditService of this test
+     */
+    private function mockAudit(): AuditService
+    {
+        $audit = $this->getMockBuilder(AuditService::class)->onlyMethods(['log'])->getMock();
+        \Yii::$app->set('auditService', $audit);
 
-        $this->notifications = $this->getMockBuilder(NotificationDispatcher::class)->onlyMethods(['dispatch'])->getMock();
-        \Yii::$app->set('notificationDispatcher', $this->notifications);
+        return $audit;
+    }
+
+    /**
+     * @return WebhookService&MockObject the webhookService of this test
+     */
+    private function mockWebhooks(): WebhookService
+    {
+        $webhooks = $this->getMockBuilder(WebhookService::class)->onlyMethods(['dispatch'])->getMock();
+        \Yii::$app->set('webhookService', $webhooks);
+
+        return $webhooks;
+    }
+
+    /**
+     * @return NotificationDispatcher&MockObject the notificationDispatcher of this test
+     */
+    private function mockNotifications(): NotificationDispatcher
+    {
+        $notifications = $this->getMockBuilder(NotificationDispatcher::class)->onlyMethods(['dispatch'])->getMock();
+        \Yii::$app->set('notificationDispatcher', $notifications);
+
+        return $notifications;
     }
 
     protected function tearDown(): void
@@ -94,9 +119,7 @@ class JobCompletionServiceTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider failingExitCodeProvider
-     */
+    #[DataProvider('failingExitCodeProvider')]
     public function testANonZeroExitCodeEndsTheJobAsFailedWithThatCode(int $exitCode): void
     {
         $service = new RecordingJobCompletionService();
@@ -125,13 +148,13 @@ class JobCompletionServiceTest extends TestCase
 
     public function testASucceededJobGetsTheSuccessWebhookNotificationAndAudit(): void
     {
-        $this->audit->expects($this->once())
+        $this->mockAudit()->expects($this->once())
             ->method('log')
             ->with(AuditService::ACTION_JOB_FINISHED, 'job', 1, null, ['exit_code' => 0, 'status' => Job::STATUS_SUCCEEDED]);
-        $this->webhooks->expects($this->once())
+        $this->mockWebhooks()->expects($this->once())
             ->method('dispatch')
             ->with(Webhook::EVENT_JOB_SUCCESS, $this->isInstanceOf(Job::class));
-        $this->notifications->expects($this->once())
+        $this->mockNotifications()->expects($this->once())
             ->method('dispatch')
             ->with(NotificationTemplate::EVENT_JOB_SUCCEEDED, $this->anything());
 
@@ -140,13 +163,13 @@ class JobCompletionServiceTest extends TestCase
 
     public function testAFailedJobGetsTheFailureWebhookNotificationAndAudit(): void
     {
-        $this->audit->expects($this->once())
+        $this->mockAudit()->expects($this->once())
             ->method('log')
             ->with(AuditService::ACTION_JOB_FINISHED, 'job', 1, null, ['exit_code' => 1, 'status' => Job::STATUS_FAILED]);
-        $this->webhooks->expects($this->once())
+        $this->mockWebhooks()->expects($this->once())
             ->method('dispatch')
             ->with(Webhook::EVENT_JOB_FAILURE, $this->isInstanceOf(Job::class));
-        $this->notifications->expects($this->once())
+        $this->mockNotifications()->expects($this->once())
             ->method('dispatch')
             ->with(NotificationTemplate::EVENT_JOB_FAILED, $this->anything());
 
@@ -223,13 +246,13 @@ class JobCompletionServiceTest extends TestCase
 
     public function testATimedOutJobGetsTheFailureWebhookNotificationAndAudit(): void
     {
-        $this->audit->expects($this->once())
+        $this->mockAudit()->expects($this->once())
             ->method('log')
             ->with(AuditService::ACTION_JOB_FINISHED, 'job', 1, null, ['exit_code' => -1, 'status' => Job::STATUS_TIMED_OUT]);
-        $this->webhooks->expects($this->once())
+        $this->mockWebhooks()->expects($this->once())
             ->method('dispatch')
             ->with(Webhook::EVENT_JOB_FAILURE, $this->isInstanceOf(Job::class));
-        $this->notifications->expects($this->once())
+        $this->mockNotifications()->expects($this->once())
             ->method('dispatch')
             ->with(NotificationTemplate::EVENT_JOB_FAILED, $this->anything());
 
@@ -238,17 +261,17 @@ class JobCompletionServiceTest extends TestCase
 
     public function testFailBeforeExecutionEndsTheJobAsFailedAndWritesTheReasonWithIt(): void
     {
-        $this->audit->expects($this->once())
+        $this->mockAudit()->expects($this->once())
             ->method('log')
             ->with(AuditService::ACTION_JOB_FINISHED, 'job', 1, null, [
                 'exit_code' => -1,
                 'status' => Job::STATUS_FAILED,
                 'reason' => 'pre_execution_failure',
             ]);
-        $this->webhooks->expects($this->once())
+        $this->mockWebhooks()->expects($this->once())
             ->method('dispatch')
             ->with(Webhook::EVENT_JOB_FAILURE, $this->isInstanceOf(Job::class));
-        $this->notifications->expects($this->once())
+        $this->mockNotifications()->expects($this->once())
             ->method('dispatch')
             ->with(NotificationTemplate::EVENT_JOB_FAILED, $this->anything());
         $service = new RecordingJobCompletionService();
@@ -272,7 +295,7 @@ class JobCompletionServiceTest extends TestCase
     public function testFailBeforeExecutionRecordsTheAuditContextAfterTheBaseKeys(): void
     {
         $recorded = null;
-        $this->audit->expects($this->once())
+        $this->mockAudit()->expects($this->once())
             ->method('log')
             ->willReturnCallback(static function (string $action, ?string $objectType, ?int $objectId, ?int $userId, array $context) use (&$recorded): void {
                 $recorded = [$action, $objectType, $objectId, $userId, $context];
@@ -336,15 +359,15 @@ class JobCompletionServiceTest extends TestCase
      * audit entry, webhook or notification, only the line that says it was
      * ignored (none for a failure before execution).
      *
-     * @dataProvider lateReportProvider
      * @param \Closure(JobCompletionService, Job): void $report
      * @param list<string> $lines
      */
+    #[DataProvider('lateReportProvider')]
     public function testAReportForAJobThatHadFinishedOnlyLeavesALogLine(\Closure $report, string $finishedAs, array $lines): void
     {
-        $this->audit->expects($this->never())->method('log');
-        $this->webhooks->expects($this->never())->method('dispatch');
-        $this->notifications->expects($this->never())->method('dispatch');
+        $this->mockAudit()->expects($this->never())->method('log');
+        $this->mockWebhooks()->expects($this->never())->method('dispatch');
+        $this->mockNotifications()->expects($this->never())->method('dispatch');
         $service = new RecordingJobCompletionService();
         $service->finishedAs = $finishedAs;
         $job = $this->makeJob();
@@ -389,10 +412,10 @@ class JobCompletionServiceTest extends TestCase
      */
     private function makeJob(): Job
     {
-        $job = $this->getMockBuilder(Job::class)
+        $job = $this->getStubBuilder(Job::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $job->method('attributes')->willReturn(
             ['id', 'status', 'exit_code', 'has_changes', 'finished_at',
              'job_template_id', 'launched_by', 'queued_at', 'started_at', 'created_at', 'updated_at']

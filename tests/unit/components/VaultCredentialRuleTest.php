@@ -7,6 +7,7 @@ namespace app\tests\unit\components;
 use app\components\VaultCredentialRule;
 use app\models\Credential;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The one-vault rule: a job template hands ansible-playbook a single
@@ -145,9 +146,9 @@ class VaultCredentialRuleTest extends TestCase
     }
 
     /**
-     * @dataProvider namesProvider
      * @param list<array{id: int, name: string|null, credential_type: string|null}> $entries
      */
+    #[DataProvider('namesProvider')]
     public function testNamesAreQuotedAndJoined(array $entries, string $expected): void
     {
         $this->assertSame($expected, VaultCredentialRule::names($entries));

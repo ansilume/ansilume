@@ -11,6 +11,7 @@ use app\models\JobTemplate;
 use app\services\JobLaunchService;
 use app\services\LaunchContext;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The web launch and clone of job templates with password survey fields.
@@ -149,9 +150,7 @@ class JobTemplateControllerSurveySecretsTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider numberTooLargeProvider
-     */
+    #[DataProvider('numberTooLargeProvider')]
     public function testANumberTooLargeForJsonIsFlashedAndLaunchesNothing(string $extraVars, string $flash): void
     {
         $this->useRealLaunchService();

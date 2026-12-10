@@ -26,9 +26,11 @@ final class RegularFile
         if (!is_file($path)) {
             return null;
         }
+        // No ValueError to catch: is_file() answers false for a path with a
+        // NUL byte, the one for which SplFileObject would throw it.
         try {
             $file = new \SplFileObject($path, 'rb');
-        } catch (\RuntimeException | \LogicException | \ValueError $e) {
+        } catch (\RuntimeException | \LogicException $e) {
             return null;
         }
         $stat = $file->fstat();

@@ -15,6 +15,7 @@ use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Event;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integration tests for the Schedules API controller.
@@ -397,9 +398,7 @@ class SchedulesControllerTest extends WebControllerTestCase
         return ['the team\'s project' => ['own'], 'an open project' => ['open']];
     }
 
-    /**
-     * @dataProvider templateTheCallerMayOperateProvider
-     */
+    #[DataProvider('templateTheCallerMayOperateProvider')]
     public function testCreateSchedulesATemplateTheCallerMayOperate(string $key): void
     {
         $scope = $this->apiScope();
@@ -591,9 +590,7 @@ class SchedulesControllerTest extends WebControllerTestCase
         return ['view' => ['view'], 'update' => ['update'], 'toggle' => ['toggle'], 'delete' => ['delete']];
     }
 
-    /**
-     * @dataProvider pathActionProvider
-     */
+    #[DataProvider('pathActionProvider')]
     public function testAScheduleOfAnotherTeamsDeletedTemplateStaysForbidden(string $action): void
     {
         $scope = $this->apiScope();

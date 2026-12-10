@@ -9,6 +9,7 @@ use app\models\Job;
 use app\models\Schedule;
 use app\tests\integration\DbTestCase;
 use yii\db\ActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * job.secret_extra_vars and schedule.secret_extra_vars: set in code only,
@@ -35,9 +36,7 @@ class SealedSecretExtraVarsTest extends DbTestCase
         return ['job' => ['job'], 'schedule' => ['schedule']];
     }
 
-    /**
-     * @dataProvider modelProvider
-     */
+    #[DataProvider('modelProvider')]
     public function testTheSealedAnswersAreStoredAndReadBack(string $kind): void
     {
         $record = $this->record($kind);
@@ -54,9 +53,7 @@ class SealedSecretExtraVarsTest extends DbTestCase
         $this->assertNull($this->reload($reloaded)->getSealedSecretExtraVars());
     }
 
-    /**
-     * @dataProvider modelProvider
-     */
+    #[DataProvider('modelProvider')]
     public function testAnEmptyValueReadsAsNone(string $kind): void
     {
         $record = $this->record($kind);
@@ -67,9 +64,8 @@ class SealedSecretExtraVarsTest extends DbTestCase
 
     /**
      * A form or API body must not be able to choose the stored answers.
-     *
-     * @dataProvider modelProvider
      */
+    #[DataProvider('modelProvider')]
     public function testLoadNeverAssignsTheColumn(string $kind): void
     {
         $record = $this->record($kind);
@@ -83,9 +79,7 @@ class SealedSecretExtraVarsTest extends DbTestCase
         $this->assertNotContains('secret_extra_vars', $record->safeAttributes());
     }
 
-    /**
-     * @dataProvider modelProvider
-     */
+    #[DataProvider('modelProvider')]
     public function testToArrayLeavesTheSealedAnswersOut(string $kind): void
     {
         $record = $this->record($kind);
@@ -103,9 +97,8 @@ class SealedSecretExtraVarsTest extends DbTestCase
      * runner that starts while the app container still migrates, bind-mounted
      * code after `git pull`). Without the column there are no answers, saving
      * works, and only storing an answer fails, with an actionable message.
-     *
-     * @dataProvider modelProvider
      */
+    #[DataProvider('modelProvider')]
     public function testWithoutTheColumnNothingIsReadAndOnlyStoringAnAnswerFails(string $kind): void
     {
         $record = $this->recordWithoutTheColumn($kind);

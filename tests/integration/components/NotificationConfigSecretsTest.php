@@ -9,6 +9,7 @@ use app\components\SurveySecrets;
 use app\models\NotificationTemplate;
 use app\tests\integration\controllers\ChannelSecretFixtures;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What the template page, the edit form and the API show of a notification
@@ -21,11 +22,11 @@ class NotificationConfigSecretsTest extends DbTestCase
     // -- redacted() -------------------------------------------------------------
 
     /**
-     * @dataProvider channelProvider
      * @param array<string, mixed> $config
      * @param list<string> $secrets
      * @param array<string, mixed> $shown
      */
+    #[DataProvider('channelProvider')]
     public function testEverySecretOfEveryChannelIsRedacted(string $channel, array $config, array $secrets, array $shown): void
     {
         $this->assertSame($shown, $this->stored($channel, $config)->getRedactedConfig());
@@ -174,10 +175,10 @@ class NotificationConfigSecretsTest extends DbTestCase
     }
 
     /**
-     * @dataProvider refusalProvider
      * @param array<string, mixed> $stored
      * @param array<string, mixed> $submitted
      */
+    #[DataProvider('refusalProvider')]
     public function testAPlaceholderThatCannotKeepAValueIsRefused(string $channel, array $stored, string $newChannel, array $submitted, string $error): void
     {
         $template = $this->stored($channel, $stored);

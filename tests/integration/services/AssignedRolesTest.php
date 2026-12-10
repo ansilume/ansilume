@@ -131,7 +131,7 @@ final class AssignedRolesTest extends DbTestCase
     public function testFromAppRefusesAManagerWithoutAnAssignmentTable(): void
     {
         $original = $this->auth();
-        $other = $this->createMock(ManagerInterface::class);
+        $other = $this->createStub(ManagerInterface::class);
         \Yii::$app->set('authManager', $other);
         try {
             AssignedRoles::fromApp();

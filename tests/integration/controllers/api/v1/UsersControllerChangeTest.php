@@ -15,6 +15,7 @@ use app\services\UserChangePolicy;
 use app\tests\integration\controllers\WebControllerTestCase;
 use yii\rbac\DbManager;
 use yii\web\NotFoundHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Whom a caller may change or delete through the users API
@@ -78,9 +79,8 @@ final class UsersControllerChangeTest extends WebControllerTestCase
      * regression: the help desk sent PUT {password, email} to a superadmin
      * or an admin and got 200: the new password signed it in as them, and a
      * password reset went to its own address. 403 now; nothing is written.
-     *
-     * @dataProvider privilegedUserProvider
      */
+    #[DataProvider('privilegedUserProvider')]
     public function testRegressionAHelpDeskCannotSetThePasswordOrTheEmailOfAPrivilegedUser(bool $superadmin): void
     {
         $this->authenticate($this->helpDesk('api-change-help-desk', self::HELP_DESK));
@@ -98,9 +98,8 @@ final class UsersControllerChangeTest extends WebControllerTestCase
     /**
      * regression: the help desk deactivated a superadmin or an admin with
      * PUT {status: 0}.
-     *
-     * @dataProvider privilegedUserProvider
      */
+    #[DataProvider('privilegedUserProvider')]
     public function testRegressionAHelpDeskCannotDeactivateAPrivilegedUser(bool $superadmin): void
     {
         $this->authenticate($this->helpDesk('api-status-help-desk', self::HELP_DESK));
@@ -117,9 +116,8 @@ final class UsersControllerChangeTest extends WebControllerTestCase
     /**
      * regression: a help desk that may delete accounts deleted a superadmin
      * (while another remained) or an admin.
-     *
-     * @dataProvider privilegedUserProvider
      */
+    #[DataProvider('privilegedUserProvider')]
     public function testRegressionAHelpDeskCannotDeleteAPrivilegedUser(bool $superadmin): void
     {
         $this->authenticate($this->helpDesk('api-delete-help-desk', self::HELP_DESK_WITH_DELETE));

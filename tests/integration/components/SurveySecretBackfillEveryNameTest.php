@@ -12,6 +12,7 @@ use app\models\JobTemplate;
 use app\services\JobLaunchService;
 use app\tests\integration\DbTestCase;
 use yii\db\Query;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * m000081 (SurveySecretBackfill::runMigration()) and the scrub of finished
@@ -84,9 +85,7 @@ class SurveySecretBackfillEveryNameTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider unusableNameProvider
-     */
+    #[DataProvider('unusableNameProvider')]
     public function testTheMigrationSealsSchedulesAndUnfinishedJobsUnderSuchAName(string $name): void
     {
         $template = $this->templateWithPasswordField($name);
@@ -118,9 +117,7 @@ class SurveySecretBackfillEveryNameTest extends DbTestCase
         $this->assertNoAnswerIn($this->lines);
     }
 
-    /**
-     * @dataProvider unusableNameProvider
-     */
+    #[DataProvider('unusableNameProvider')]
     public function testTheScrubSealsFinishedJobsUnderSuchAName(string $name): void
     {
         $template = $this->templateWithPasswordField($name);

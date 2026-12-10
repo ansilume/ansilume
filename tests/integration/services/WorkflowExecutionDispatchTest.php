@@ -18,6 +18,7 @@ use app\services\WorkflowStepDispatcher;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * How an approval step starts (WorkflowStepDispatcher): the placeholder job
@@ -147,9 +148,8 @@ class WorkflowExecutionDispatchTest extends DbTestCase
      * When the request cannot be written, the placeholder goes with the
      * rollback: the step fails with a generic reason (the log has the cause)
      * instead of waiting for a decision nobody can make.
-     *
-     * @dataProvider requestFailureProvider
      */
+    #[DataProvider('requestFailureProvider')]
     public function testAStepWhoseRequestCannotBeWrittenFailsWithoutAPlaceholder(\Throwable $failure): void
     {
         ['run' => $run, 'gate' => $gate] = $this->runBeforeAnApprovalStep();

@@ -6,6 +6,7 @@ namespace app\tests\unit\components\vault;
 
 use app\components\vault\AnsibleCfgParser;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The expectations follow Python's configparser with Ansible's options
@@ -122,9 +123,7 @@ class AnsibleCfgParserTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider unquoteProvider
-     */
+    #[DataProvider('unquoteProvider')]
     public function testUnquoteRemovesOnePairOfMatchingQuotes(string $value, string $expected): void
     {
         $this->assertSame($expected, AnsibleCfgParser::unquote($value));

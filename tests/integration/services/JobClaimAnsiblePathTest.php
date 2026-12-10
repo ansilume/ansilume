@@ -13,6 +13,7 @@ use app\models\Project;
 use app\services\JobClaimRefusedException;
 use app\services\ProjectService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The values a user chooses that Ansible reads as paths or files stay inside
@@ -76,9 +77,8 @@ class JobClaimAnsiblePathTest extends DbTestCase
     /**
      * regression: a playbook with a ".." segment ran a playbook outside the
      * project, or made ansible-playbook print a line of a file of the runner.
-     *
-     * @dataProvider refusedPlaybookProvider
      */
+    #[DataProvider('refusedPlaybookProvider')]
     public function testRegressionAPlaybookThatLeadsOutOfTheProjectIsRefusedBeforeAnyCredential(string $playbook, string $why): void
     {
         $this->manualProject(self::DIRECTORY);
@@ -115,9 +115,8 @@ class JobClaimAnsiblePathTest extends DbTestCase
      * into the job log. An old job's limit, given at launch (the job
      * record's limit), reaches the claim as it is: it says to launch again
      * with another limit.
-     *
-     * @dataProvider refusedLimitProvider
      */
+    #[DataProvider('refusedLimitProvider')]
     public function testRegressionALimitThatReadsAFileIsRefusedBeforeAnyCredential(string $limit): void
     {
         $this->manualProject(self::DIRECTORY);
@@ -196,9 +195,8 @@ class JobClaimAnsiblePathTest extends DbTestCase
      * since 2026-04-12, and the claim nothing. regression (review of
      * 2.16.1): a leading "~" and a list of hosts were joined onto the job's
      * directory, and the job succeeded without reaching its hosts.
-     *
-     * @dataProvider refusedSourcePathProvider
      */
+    #[DataProvider('refusedSourcePathProvider')]
     public function testRegressionAnInventorySourcePathThatLeadsOutIsRefusedBeforeAnyCredential(string $type, string $sourcePath, string $why): void
     {
         $this->manualProject(self::DIRECTORY);
@@ -262,9 +260,8 @@ class JobClaimAnsiblePathTest extends DbTestCase
      * source path reaches the runner joined onto the job's directory, like
      * the playbook: in inventory_path, in the command's -i and in the
      * execution_command stored on the job.
-     *
-     * @dataProvider acceptedSourcePathProvider
      */
+    #[DataProvider('acceptedSourcePathProvider')]
     public function testRegressionAnInventorySourcePathIsJoinedOntoTheJobsDirectory(string $type, string $sourcePath): void
     {
         $this->manualProject(self::DIRECTORY . '/');

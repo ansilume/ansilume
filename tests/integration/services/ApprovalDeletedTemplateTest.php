@@ -24,6 +24,7 @@ use app\services\WorkflowStepRouter;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\RestoresComponents;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A job of a deleted job template no longer waits for approval. Deleting a
@@ -140,9 +141,8 @@ class ApprovalDeletedTemplateTest extends DbTestCase
     /**
      * The request page offers no decision (ApprovalSettlement::check()), and
      * an approval and a rejection alike close the request and cancel the job.
-     *
-     * @dataProvider decisionProvider
      */
+    #[DataProvider('decisionProvider')]
     public function testAVoteOnAWaitingJobOfADeletedTemplateClosesTheRequestAndCancelsTheJob(string $decision): void
     {
         ['job' => $job, 'request' => $request] = $this->waitingRequest([$this->approver], 1, $this->launcher);

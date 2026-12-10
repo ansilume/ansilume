@@ -34,13 +34,13 @@ class RunnerTokenResolver
      */
     public function resolve(): string
     {
-        $explicit = $_ENV['RUNNER_TOKEN'] ?? '';
+        $explicit = self::env('RUNNER_TOKEN');
         if ($explicit !== '') {
             return $explicit;
         }
 
-        $name = $_ENV['RUNNER_NAME'] ?? '';
-        $bootstrapSecret = $_ENV['RUNNER_BOOTSTRAP_SECRET'] ?? '';
+        $name = self::env('RUNNER_NAME');
+        $bootstrapSecret = self::env('RUNNER_BOOTSTRAP_SECRET');
 
         if ($name === '' || $bootstrapSecret === '') {
             return '';
@@ -59,7 +59,7 @@ class RunnerTokenResolver
      */
     public function clearCacheAndResolve(): string
     {
-        $name = $_ENV['RUNNER_NAME'] ?? '';
+        $name = self::env('RUNNER_NAME');
         $cacheFile = $name !== '' ? $this->tokenCacheFile($name) : '';
         if ($cacheFile !== '' && file_exists($cacheFile)) {
             $this->controller->stdout("Cached token rejected (401) — clearing cache and re-registering...\n");
@@ -73,11 +73,21 @@ class RunnerTokenResolver
      */
     public function hasCacheFile(): bool
     {
-        $name = $_ENV['RUNNER_NAME'] ?? '';
+        $name = self::env('RUNNER_NAME');
         if ($name === '') {
             return false;
         }
         return file_exists($this->tokenCacheFile($name));
+    }
+
+    /**
+     * A setting of the runner from $_ENV, '' while it is unset or no text.
+     */
+    private static function env(string $name): string
+    {
+        $value = $_ENV[$name] ?? '';
+
+        return is_string($value) ? $value : '';
     }
 
     private function readCachedToken(string $name): string
@@ -94,7 +104,7 @@ class RunnerTokenResolver
 
     private function selfRegister(string $name, #[\SensitiveParameter] string $bootstrapSecret): string
     {
-        $group = $_ENV['RUNNER_GROUP'] ?? '';
+        $group = self::env('RUNNER_GROUP');
         $groupInfo = $group !== '' ? " in group '{$group}'" : '';
         $this->controller->stdout("No token found — registering as '{$name}'{$groupInfo} with the server...\n");
 

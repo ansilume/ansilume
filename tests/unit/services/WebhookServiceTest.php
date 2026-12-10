@@ -86,10 +86,10 @@ class WebhookServiceTest extends TestCase
 
     private function makeJob(int $id, string $status, array $extra = []): Job
     {
-        $job = $this->getMockBuilder(Job::class)
+        $job = $this->getStubBuilder(Job::class)
             ->disableOriginalConstructor()
             ->onlyMethods([])
-            ->getMock();
+            ->getStub();
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($job, array_merge([
             'id'              => $id,

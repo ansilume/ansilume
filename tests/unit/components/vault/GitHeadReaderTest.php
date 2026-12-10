@@ -8,6 +8,7 @@ use app\components\vault\GitHeadReader;
 use app\tests\unit\RunsUnprivileged;
 use app\tests\unit\WritesToFifo;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The layouts are the ones git writes; the reader never runs git.
@@ -90,9 +91,9 @@ class GitHeadReaderTest extends TestCase
     }
 
     /**
-     * @dataProvider unreadableProvider
      * @param array<string, string> $files
      */
+    #[DataProvider('unreadableProvider')]
     public function testAnythingElseGivesNoCommit(string $head, array $files): void
     {
         $this->assertNull(GitHeadReader::sha($this->repository($head, $files)));
@@ -131,9 +132,9 @@ class GitHeadReaderTest extends TestCase
     }
 
     /**
-     * @dataProvider unreadableRefProvider
      * @param array<string, string> $files
      */
+    #[DataProvider('unreadableRefProvider')]
     public function testARefTheWebServerMayNotReadGivesNoCommit(string $head, array $files, string $unreadable): void
     {
         $root = $this->repository($head, $files);

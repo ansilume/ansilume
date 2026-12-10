@@ -10,6 +10,7 @@ use app\models\Job;
 use app\tests\integration\services\RecordingNotificationDispatcher;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A job trigger whose extra vars JSON allows but PHP cannot store: the body
@@ -62,9 +63,7 @@ class TriggerLaunchEncodingTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider bodyProvider
-     */
+    #[DataProvider('bodyProvider')]
     public function testANumberTooLargeForJsonIs422AndLaunchesNothing(string $body, string $message): void
     {
         $user = $this->createUserWithRole('trigger_encoding', 'operator');

@@ -22,6 +22,7 @@ use app\tests\integration\services\InventoryWriteFixtures;
 use app\tests\integration\TeamScopeFixtures;
 use yii\helpers\Html;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The inventory pages as each user sees them (C17):
@@ -107,9 +108,7 @@ class InventoryViewsTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider unlockedFormProvider
-     */
+    #[DataProvider('unlockedFormProvider')]
     public function testAnUnlockedFormHasNoNoticeAndKeepsTheEditor(string $role, bool $gated): void
     {
         $user = $this->signedIn($role);
@@ -182,9 +181,8 @@ class InventoryViewsTest extends WebControllerTestCase
      * is the last element of #field-project, which the form shows for those
      * types only: for rule assigners always, for everyone else on a gated
      * inventory.
-     *
-     * @dataProvider formNoteProvider
      */
+    #[DataProvider('formNoteProvider')]
     public function testTheFormShowsTheRepositoryHostsNoteToThoseItConcerns(string $role, bool $gated, bool $shown): void
     {
         $user = $this->signedIn($role);
@@ -286,9 +284,8 @@ class InventoryViewsTest extends WebControllerTestCase
      * error under its field: RULES_DIFFER under the rule select,
      * SOURCE_PATH_REQUIRED_WHEN_GATED under the source path; nothing is
      * saved.
-     *
-     * @dataProvider fieldErrorProvider
      */
+    #[DataProvider('fieldErrorProvider')]
     public function testARefusedRuleShowsItsErrorUnderItsField(string $case): void
     {
         $admin = $this->signedIn('admin');
@@ -367,9 +364,8 @@ class InventoryViewsTest extends WebControllerTestCase
      * project; Delete inventory.delete, that access, and the lock not
      * applying; superadmins pass both permission checks. The notice is
      * for users who may change the inventory, but not its hosts.
-     *
-     * @dataProvider controlsProvider
      */
+    #[DataProvider('controlsProvider')]
     public function testEditDeleteAndTheNoticeFollowThePermissionsTheProjectAndTheLock(
         string $who,
         bool $gated,
@@ -407,9 +403,8 @@ class InventoryViewsTest extends WebControllerTestCase
     /**
      * The page of a gated file or dynamic inventory says where its hosts
      * come from, at the end of the Details card; no other page does.
-     *
-     * @dataProvider pageNoteProvider
      */
+    #[DataProvider('pageNoteProvider')]
     public function testThePageShowsTheRepositoryHostsNoteForGatedFileAndDynamicInventoriesOnly(string $type, bool $gated, bool $shown): void
     {
         $admin = $this->signedIn('admin');
@@ -479,9 +474,9 @@ class InventoryViewsTest extends WebControllerTestCase
      * Without a template the viewer may see there is no list: the card says
      * that no job template uses the inventory, unless a hidden one does.
      *
-     * @dataProvider cardLinesProvider
      * @param list<string> $lines
      */
+    #[DataProvider('cardLinesProvider')]
     public function testTheJobTemplatesCardSaysWhatItCannotList(string $usedBy, array $lines): void
     {
         $scope = $this->teamScope();

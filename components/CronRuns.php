@@ -51,7 +51,8 @@ final class CronRuns
      *
      * @throws \RuntimeException when the library finds no run, as for the 30th of February
      * @throws \TypeError when a day of the month and a day of the week are both set and neither finds one
-     * @throws \Exception for an unknown timezone, and a \ValueError for one with a NUL byte
+     * @throws \Exception for an unknown timezone
+     * @throws \ValueError for a timezone with a NUL byte
      */
     public static function first(CronExpression $cron, int $from, string $timezone): int
     {

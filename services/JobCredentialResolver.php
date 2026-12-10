@@ -23,7 +23,7 @@ class JobCredentialResolver extends Component
     /**
      * Credential ids of a payload in precedence order, primary first.
      *
-     * @param array<string, mixed> $raw
+     * @param array<mixed> $raw
      * @return list<int>
      */
     public static function credentialIds(array $raw): array
@@ -91,7 +91,7 @@ class JobCredentialResolver extends Component
      */
     public function resolveScmCredential(?Project $project): ?array
     {
-        $credential = Credential::findOne((int)($project?->scm_credential_id ?? 0));
+        $credential = Credential::findOne((int)($project->scm_credential_id ?? 0));
         if ($credential === null) {
             return null;
         }
@@ -145,7 +145,7 @@ class JobCredentialResolver extends Component
     {
         $described = $this->describe($raw);
         $project = Project::findOne((int)($raw['project_id'] ?? 0));
-        $scm = Credential::findOne((int)($project?->scm_credential_id ?? 0));
+        $scm = Credential::findOne((int)($project->scm_credential_id ?? 0));
         if ($scm !== null) {
             $described[] = [
                 'id' => (int)$scm->id,
@@ -182,7 +182,7 @@ class JobCredentialResolver extends Component
     }
 
     /**
-     * @param array<string, mixed> $raw
+     * @param array<mixed> $raw
      */
     private static function primaryId(array $raw): ?int
     {

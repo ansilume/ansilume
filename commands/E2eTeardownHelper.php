@@ -134,7 +134,7 @@ class E2eTeardownHelper
         $this->problems = [];
         /** @var User[] $users */
         $users = User::find()->where($this->startsWithPrefix('username'))->all();
-        $userIds = array_map(static fn (User $user): int => (int)$user->id, $users);
+        $userIds = array_values(array_map(static fn (User $user): int => (int)$user->id, $users));
 
         // First pass. A named row that a row of the e2e users still refers
         // to, such as the e2e project under a template a spec created, cannot

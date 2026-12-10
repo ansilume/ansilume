@@ -12,6 +12,7 @@ use app\models\Project;
 use app\models\Runner;
 use app\models\RunnerGroup;
 use app\tests\integration\controllers\WebControllerTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Every authenticated runner request records the capabilities the runner
@@ -109,9 +110,8 @@ class RunnerCapabilityRecordingTest extends WebControllerTestCase
 
     /**
      * A field that is not a list is ignored: the recorded value stays.
-     *
-     * @dataProvider malformedProvider
      */
+    #[DataProvider('malformedProvider')]
     public function testAFieldThatIsNotAListIsIgnored(mixed $capabilities): void
     {
         $this->storeCapabilities('vault_password_source');

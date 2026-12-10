@@ -22,6 +22,7 @@ use app\tests\integration\TeamScopeFixtures;
 use yii\base\Event;
 use yii\db\ActiveRecord;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integration tests for NotificationDispatcher. dispatch() sends nothing
@@ -430,9 +431,8 @@ class NotificationDispatcherTest extends DbTestCase
      * a channel's error is sendSingle()'s answer, the same text its
      * notification.failed entry carries; a database error only as its
      * class, SQLSTATE and driver error code.
-     *
-     * @dataProvider channelErrorProvider
      */
+    #[DataProvider('channelErrorProvider')]
     public function testSendSingleAnswersTheErrorItsAuditEntryCarries(\Throwable $error, string $expected): void
     {
         $nt = $this->listeningTemplate();

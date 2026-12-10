@@ -14,6 +14,7 @@ use app\services\JobLaunchService;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\unit\components\UnusablePasswordNames;
 use yii\web\JsonParser;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * POST /api/v1/jobs with password answers: they are sealed, the responses
@@ -121,9 +122,8 @@ class JobsControllerSurveySecretsTest extends WebControllerTestCase
      * caller sends under the visible name "db_password" was stored in
      * plaintext and returned by the API. Refused now, in either form of
      * extra_vars, and the message shows the name escaped.
-     *
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('unicodeNameProvider')]
     public function testALegacyPasswordFieldNameOutsideAsciiIs422(string $name, string $quoted): void
     {
         $user = $this->authenticateAsAdmin();
@@ -161,9 +161,7 @@ class JobsControllerSurveySecretsTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider numberTooLargeProvider
-     */
+    #[DataProvider('numberTooLargeProvider')]
     public function testANumberTooLargeForJsonIs422(string $extraVars, string $message): void
     {
         $user = $this->authenticateAsAdmin();
@@ -185,9 +183,8 @@ class JobsControllerSurveySecretsTest extends WebControllerTestCase
      * failed for such a number, and dropped every extra var of the request:
      * the call answered 201 and launched with the template's extra vars
      * only, without the password answer.
-     *
-     * @dataProvider numberTooLargeProvider
      */
+    #[DataProvider('numberTooLargeProvider')]
     public function testANumberTooLargeForJsonInAnExtraVarsObjectIs422(string $extraVars, string $message): void
     {
         $user = $this->authenticateAsAdmin();
@@ -222,9 +219,8 @@ class JobsControllerSurveySecretsTest extends WebControllerTestCase
      * Regression: like a number too large for JSON, such text in the
      * extra_vars object dropped every extra var of the request (201)
      * instead of answering 422 with the reason.
-     *
-     * @dataProvider notUtf8Provider
      */
+    #[DataProvider('notUtf8Provider')]
     public function testTextThatIsNotUtf8InAnExtraVarsObjectIs422(string $key, string $message): void
     {
         $user = $this->authenticateAsAdmin();

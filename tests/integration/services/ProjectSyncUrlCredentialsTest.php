@@ -12,6 +12,7 @@ use app\services\ProjectSyncProcessRunner;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\RestoresComponents;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A repository URL can carry credentials in its userinfo
@@ -190,9 +191,7 @@ class ProjectSyncUrlCredentialsTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider otherErrorProvider
-     */
+    #[DataProvider('otherErrorProvider')]
     public function testAnyOtherErrorNamingCredentialsIsStoredAndThrownWithoutThem(\Throwable $error): void
     {
         $project = $this->gitProject();

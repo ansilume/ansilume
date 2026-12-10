@@ -11,6 +11,7 @@ use app\tests\integration\ApproverListFixtures;
 use yii\data\ActiveDataProvider;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ApprovalRuleControllerActionTest extends WebControllerTestCase
 {
@@ -197,9 +198,8 @@ class ApprovalRuleControllerActionTest extends WebControllerTestCase
      * never be approved. The form is shown again with the error under
      * Required Approvals, and nothing is saved or audited. The form the
      * browser sends lists each chosen user once.
-     *
-     * @dataProvider oneUserListedProvider
      */
+    #[DataProvider('oneUserListedProvider')]
     public function testRegressionTheFormRefusesAUsersRuleThatNeedsMoreApprovalsThanItsUsers(string $list): void
     {
         $user = $this->createUser();

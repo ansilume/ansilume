@@ -21,6 +21,7 @@ use app\services\WorkflowCancellationService;
 use app\services\WorkflowExecutionService;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Canceling a job that waits for approval, or a workflow run at an approval
@@ -63,9 +64,8 @@ class ApprovalAfterCancelTest extends DbTestCase
     /**
      * Regression: canceling a job left its approval request pending and
      * decidable; a vote turned it approved or rejected.
-     *
-     * @dataProvider decisionProvider
      */
+    #[DataProvider('decisionProvider')]
     public function testTheRequestOfACanceledJobCannotBeDecided(string $decision): void
     {
         [$job, $request, $approver] = $this->canceledJobWithRequest(ApprovalRule::TIMEOUT_ACTION_REJECT);
@@ -85,9 +85,8 @@ class ApprovalAfterCancelTest extends DbTestCase
     /**
      * A decision with the request as an approver's page loaded it before the
      * cancel leaves the canceled job canceled.
-     *
-     * @dataProvider decisionProvider
      */
+    #[DataProvider('decisionProvider')]
     public function testADecisionWithTheRequestAsLoadedBeforeTheCancelLeavesTheJobCanceled(string $decision): void
     {
         [$job, $request, $approver] = $this->jobWithRequest(ApprovalRule::TIMEOUT_ACTION_REJECT);
@@ -122,9 +121,8 @@ class ApprovalAfterCancelTest extends DbTestCase
      * Regression: the request of a canceled job stayed pending, and the
      * timeout run turned it timed out. It is no longer pending, so the
      * timeout run passes it by: it stays canceled, and the job too.
-     *
-     * @dataProvider timeoutActionProvider
      */
+    #[DataProvider('timeoutActionProvider')]
     public function testNoTimeoutAppliesToTheRequestOfACanceledJob(string $action): void
     {
         [$job, $request] = $this->canceledJobWithRequest($action);

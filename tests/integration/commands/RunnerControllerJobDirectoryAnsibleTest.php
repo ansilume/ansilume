@@ -124,7 +124,7 @@ class RunnerControllerJobDirectoryAnsibleTest extends TestCase
     {
         file_put_contents($this->temp . '/inventory.yml', "localhost ansible_connection=local\n");
         $posts = [];
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('post')->willReturnCallback(static function (string $path, array $body) use (&$posts): array {
             $posts[] = ['path' => $path, 'body' => $body];
 
@@ -170,7 +170,7 @@ class RunnerControllerJobDirectoryAnsibleTest extends TestCase
      */
     private function executeJob(array $payload): void
     {
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('post')->willReturnCallback(function (string $path, array $body): array {
             $this->posts[] = ['path' => $path, 'body' => $body];
 

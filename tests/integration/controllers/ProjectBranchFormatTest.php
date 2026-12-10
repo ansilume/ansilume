@@ -15,6 +15,7 @@ use yii\helpers\Html;
 use yii\validators\RegularExpressionValidator;
 use yii\web\Response;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The project form refuses a branch that starts with "-" or holds
@@ -83,9 +84,8 @@ class ProjectBranchFormatTest extends WebControllerTestCase
 
     /**
      * regression: the old model saved the project and queued its sync.
-     *
-     * @dataProvider refusedBranchProvider
      */
+    #[DataProvider('refusedBranchProvider')]
     public function testRegressionTheNewProjectFormSavedABranchThatStartsWithADashOrHoldsWhitespace(string $branch): void
     {
         $this->loginAs($this->createUserWithRole('branch-format-creator', 'operator'));
@@ -103,9 +103,8 @@ class ProjectBranchFormatTest extends WebControllerTestCase
 
     /**
      * regression: the old model saved the branch and queued a sync with it.
-     *
-     * @dataProvider refusedBranchProvider
      */
+    #[DataProvider('refusedBranchProvider')]
     public function testRegressionTheEditFormSavedABranchThatStartsWithADashOrHoldsWhitespace(string $branch): void
     {
         $operator = $this->createUserWithRole('branch-format-editor', 'operator');
@@ -182,9 +181,7 @@ class ProjectBranchFormatTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider acceptedBranchProvider
-     */
+    #[DataProvider('acceptedBranchProvider')]
     public function testTheNewProjectFormSavesABranchThatStartsWithNoDashAndHoldsNoWhitespace(string $branch): void
     {
         $this->loginAs($this->createUserWithRole('branch-format-valid', 'operator'));
@@ -203,9 +200,8 @@ class ProjectBranchFormatTest extends WebControllerTestCase
      * The form hides the Branch field for Manual (no SCM) but sends it, so a
      * branch typed under Git, then the type switched to Manual, kept the
      * project from being created, with the error on the hidden field.
-     *
-     * @dataProvider refusedBranchProvider
      */
+    #[DataProvider('refusedBranchProvider')]
     public function testRegressionTheNewProjectFormSavesAManualProjectWithABranchTypedUnderGit(string $branch): void
     {
         // Creating a manual project needs project.local-path (admins, LocalPathPolicy).
@@ -235,9 +231,8 @@ class ProjectBranchFormatTest extends WebControllerTestCase
      * regression (wave 5f): the Edit form of a manual project whose stored
      * branch is such a branch, saved through the API before 2.11.0, sends
      * the branch back in the hidden Branch field, and no save went through.
-     *
-     * @dataProvider refusedBranchProvider
      */
+    #[DataProvider('refusedBranchProvider')]
     public function testRegressionTheEditFormSavesAManualProjectWhoseStoredBranchIsSuchABranch(string $branch): void
     {
         $operator = $this->createUserWithRole('branch-format-manual-editor', 'operator');

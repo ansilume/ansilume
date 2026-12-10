@@ -8,6 +8,7 @@ use app\services\GatedJobTemplateLock;
 use app\services\JobLaunchService;
 use app\services\JobTemplateGate;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The docblocks that state the lock order (C16) and say that the orders
@@ -40,9 +41,9 @@ class LockOrderDocblocksTest extends TestCase
      * inventories crosses the order of a template save, which locks its
      * inventories before the project row: the two can deadlock.
      *
-     * @dataProvider docblockProvider
      * @param class-string $class
      */
+    #[DataProvider('docblockProvider')]
     public function testRegressionTheLockOrderNamesTheProjectDeleteThatCrossesIt(string $class, ?string $method): void
     {
         $text = self::docblock($class, $method);

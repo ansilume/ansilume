@@ -10,6 +10,7 @@ use app\services\CredentialService;
 use app\services\ProjectService;
 use PHPUnit\Framework\TestCase;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression tests for the env shape that ProjectService hands to the git
@@ -88,9 +89,7 @@ class ProjectServiceGitEnvTest extends TestCase
         $this->assertSame('*', $env['GIT_CONFIG_VALUE_0']);
     }
 
-    /**
-     * @dataProvider sshOptionProvider
-     */
+    #[DataProvider('sshOptionProvider')]
     public function testSshUrlBuildsGitSshCommandWithRequiredOption(string $expectedFragment): void
     {
         $env = $this->buildGitEnvForSshProject();
@@ -146,7 +145,7 @@ class ProjectServiceGitEnvTest extends TestCase
         $cred = $this->makeCredential(Credential::TYPE_SSH_KEY);
 
         // Stub out CredentialService so we don't touch real key material.
-        $stub = $this->createMock(CredentialService::class);
+        $stub = $this->createStub(CredentialService::class);
         $stub->method('getSecrets')->willReturn([
             'private_key' => "-----BEGIN OPENSSH PRIVATE KEY-----\nfake\n-----END OPENSSH PRIVATE KEY-----\n",
         ]);
@@ -170,10 +169,10 @@ class ProjectServiceGitEnvTest extends TestCase
 
     private function makeCredential(string $type): Credential
     {
-        $cred = $this->getMockBuilder(Credential::class)
+        $cred = $this->getStubBuilder(Credential::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $cred->method('attributes')->willReturn(
             ['id', 'name', 'credential_type', 'username', 'secret_data', 'created_by', 'created_at', 'updated_at'],
         );
@@ -194,10 +193,10 @@ class ProjectServiceGitEnvTest extends TestCase
 
     private function makeProject(string $scmUrl, ?Credential $credential): Project
     {
-        $project = $this->getMockBuilder(Project::class)
+        $project = $this->getStubBuilder(Project::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $project->method('attributes')->willReturn(
             ['id', 'name', 'scm_type', 'scm_url', 'scm_branch', 'scm_credential_id',
              'local_path', 'status', 'last_synced_at', 'sync_started_at', 'last_sync_error',

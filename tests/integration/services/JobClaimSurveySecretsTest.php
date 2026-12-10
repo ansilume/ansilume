@@ -17,6 +17,7 @@ use app\services\JobClaimSecrets;
 use app\services\JobClaimService;
 use app\services\JobLaunchService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Password survey answers on the claim path. A launch stores them sealed;
@@ -107,9 +108,9 @@ class JobClaimSurveySecretsTest extends DbTestCase
     }
 
     /**
-     * @dataProvider runnerWithoutCapabilityProvider
      * @param string|null|false $capabilities false: buildExecutionPayload() without a runner
      */
+    #[DataProvider('runnerWithoutCapabilityProvider')]
     public function testARunnerWithoutTheCapabilityGetsTheAnswersInlineWithTheVerbosityPinned(string|null|false $capabilities): void
     {
         $job = $this->jobWithAnswers(5);
@@ -245,9 +246,7 @@ class JobClaimSurveySecretsTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider brokenKeyProvider
-     */
+    #[DataProvider('brokenKeyProvider')]
     public function testAnswersThatCannotBeDecryptedStopThePayloadAndStoreNothing(string $key): void
     {
         $job = $this->jobWithAnswers(4);
@@ -338,9 +337,7 @@ class JobClaimSurveySecretsTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider auditProvider
-     */
+    #[DataProvider('auditProvider')]
     public function testTheStartAuditRecordsHowTheAnswersTravelled(
         ?string $capabilities,
         int $verbosity,

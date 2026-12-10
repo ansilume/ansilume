@@ -211,8 +211,7 @@ final class PhpDeprecations
         string $what,
         \ReflectionFunctionAbstract|\ReflectionClassConstant|\ReflectionConstant $deprecated
     ): string {
-        // ReflectionConstant has getAttributes() since PHP 8.5, which PHPStan 1.12 does not know.
-        $attributes = method_exists($deprecated, 'getAttributes') ? $deprecated->getAttributes(\Deprecated::class) : [];
+        $attributes = $deprecated->getAttributes(\Deprecated::class);
         $arguments = $attributes === [] ? [] : $attributes[0]->getArguments();
         $message = $arguments['message'] ?? $arguments[0] ?? '';
         $since = $arguments['since'] ?? $arguments[1] ?? '';

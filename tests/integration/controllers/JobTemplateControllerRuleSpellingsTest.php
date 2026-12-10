@@ -15,6 +15,7 @@ use app\tests\integration\RestoresComponents;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: the job template form's JobTemplate[approval_rule_id] posted
@@ -56,9 +57,7 @@ class JobTemplateControllerRuleSpellingsTest extends WebControllerTestCase
         parent::tearDown();
     }
 
-    /**
-     * @dataProvider formSpellingProvider
-     */
+    #[DataProvider('formSpellingProvider')]
     public function testRegressionAnAdminsNewTemplateRecordsTheRuleInEverySpelling(string $spelling): void
     {
         $this->loginAs($this->admin);
@@ -76,9 +75,7 @@ class JobTemplateControllerRuleSpellingsTest extends WebControllerTestCase
         );
     }
 
-    /**
-     * @dataProvider formSpellingProvider
-     */
+    #[DataProvider('formSpellingProvider')]
     public function testRegressionAnAdminsEditRecordsTheRuleInEverySpelling(string $spelling): void
     {
         $this->loginAs($this->admin);
@@ -94,9 +91,7 @@ class JobTemplateControllerRuleSpellingsTest extends WebControllerTestCase
         );
     }
 
-    /**
-     * @dataProvider formSpellingProvider
-     */
+    #[DataProvider('formSpellingProvider')]
     public function testRegressionAnAdminsChangeOfTheRuleRecordsBothRules(string $spelling): void
     {
         $this->loginAs($this->admin);
@@ -113,9 +108,7 @@ class JobTemplateControllerRuleSpellingsTest extends WebControllerTestCase
         );
     }
 
-    /**
-     * @dataProvider formSpellingProvider
-     */
+    #[DataProvider('formSpellingProvider')]
     public function testRegressionAnOperatorMayPostTheStoredRuleAgainInEverySpelling(string $spelling): void
     {
         $template = $this->template($this->rule);
@@ -134,9 +127,7 @@ class JobTemplateControllerRuleSpellingsTest extends WebControllerTestCase
         );
     }
 
-    /**
-     * @dataProvider formSpellingProvider
-     */
+    #[DataProvider('formSpellingProvider')]
     public function testAnOperatorsOtherRuleIsRefusedInEverySpelling(string $spelling): void
     {
         $template = $this->template($this->rule);

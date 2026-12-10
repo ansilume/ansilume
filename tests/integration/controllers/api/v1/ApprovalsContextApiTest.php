@@ -21,6 +21,7 @@ use app\tests\integration\CountsQueries;
 use app\tests\integration\services\runstate\RunStateFixtures;
 use app\tests\integration\services\WorkflowEngineFixtures;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What approval requests are for, through the API (contract C13): every
@@ -74,9 +75,8 @@ class ApprovalsContextApiTest extends WebControllerTestCase
      * job template for an approval step, so an approver could not tell
      * which run waited. The request, the list and the vote's answer now name
      * the run, the step execution, the workflow and the step.
-     *
-     * @dataProvider workflowStepProvider
      */
+    #[DataProvider('workflowStepProvider')]
     public function testRegressionAnApprovalRequestDidNotSayWhichWorkflowRunItIsFor(string $stepType): void
     {
         $launched = $this->launched($stepType);
@@ -200,9 +200,8 @@ class ApprovalsContextApiTest extends WebControllerTestCase
      * launched: the run created it. They are told that they launched the
      * run (403 LAUNCHER_REFUSED_RUN), although they are on the rule's
      * approver list, and the request stays pending for another approver.
-     *
-     * @dataProvider launcherVoteProvider
      */
+    #[DataProvider('launcherVoteProvider')]
     public function testRegressionTheLauncherOfARunGets403LauncherRefusedRun(string $stepType, string $action): void
     {
         $launched = $this->launched($stepType, true);
@@ -281,9 +280,8 @@ class ApprovalsContextApiTest extends WebControllerTestCase
     /**
      * A status the filter does not know answers 422 with the valid ones, so
      * a typo never passes for "every request".
-     *
-     * @dataProvider invalidStatusProvider
      */
+    #[DataProvider('invalidStatusProvider')]
     public function testAnInvalidStatusAnswers422(mixed $status): void
     {
         $this->authenticate($this->approver);

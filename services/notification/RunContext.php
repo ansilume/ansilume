@@ -82,8 +82,8 @@ final class RunContext
         $payload = ['workflow' => [
             'id' => (string)$run->id,
             'status' => (string)$run->status,
-            'template_id' => (string)($template?->id ?? ''),
-            'template_name' => (string)($template?->name ?? ''),
+            'template_id' => (string)($template->id ?? ''),
+            'template_name' => (string)($template->name ?? ''),
             'url' => AppLinks::workflowRun((int)$run->id),
             'steps_done' => (string)self::stepsDone((int)$run->id, $stepIds),
             'steps_total' => (string)count($stepIds),
@@ -211,11 +211,11 @@ final class RunContext
      */
     public static function stepIdsOf(int $workflowTemplateId): array
     {
-        return array_map('intval', WorkflowStep::find()
+        return array_values(array_map('intval', WorkflowStep::find()
             ->select('id')
             ->where(['workflow_template_id' => $workflowTemplateId])
             ->orderBy(WorkflowTemplate::RUN_ORDER)
-            ->column());
+            ->column()));
     }
 
     /**

@@ -14,6 +14,7 @@ use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\ModelEvent;
 use yii\db\ActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The snapshot of a step execution (step_name, step_type of m000084): what
@@ -184,9 +185,7 @@ class WorkflowJobStepSnapshotTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider typeProvider
-     */
+    #[DataProvider('typeProvider')]
     public function testTheStepTypeDecidesWhetherItIsAnApprovalOrPauseStep(string $type, bool $approval, bool $pause): void
     {
         $execution = $this->saved($this->newExecution($this->step('typed', $type)));

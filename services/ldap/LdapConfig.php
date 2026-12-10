@@ -22,7 +22,7 @@ final class LdapConfig
      * @param list<string>          $binaryAttributes Attribute names (lowercased) that are returned as binary
      *                                            and must be hex-encoded before use as identifiers.
      *
-     * @SuppressWarnings(PHPMD.ExcessiveParameterList) Immutable DTO; splitting reduces cohesion without benefit.
+     * @SuppressWarnings("PHPMD.ExcessiveParameterList") Immutable DTO; splitting reduces cohesion without benefit.
      */
     public function __construct(
         public readonly bool $enabled,

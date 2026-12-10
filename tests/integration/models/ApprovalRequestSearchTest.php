@@ -7,6 +7,7 @@ namespace app\tests\integration\models;
 use app\models\ApprovalRequest;
 use app\models\ApprovalRequestSearch;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The status filter of the approval request lists (?status=): a valid status
@@ -53,9 +54,7 @@ class ApprovalRequestSearchTest extends DbTestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider statusProvider
-     */
+    #[DataProvider('statusProvider')]
     public function testAValidStatusListsTheRequestsOfThatStatusOnly(string $status): void
     {
         $search = $this->searchOf(['status' => $status]);
@@ -78,9 +77,9 @@ class ApprovalRequestSearchTest extends DbTestCase
     }
 
     /**
-     * @dataProvider noFilterProvider
      * @param array<string, mixed> $params
      */
+    #[DataProvider('noFilterProvider')]
     public function testAMissingOrEmptyStatusListsEveryRequest(array $params): void
     {
         $search = $this->searchOf($params);
@@ -108,9 +107,8 @@ class ApprovalRequestSearchTest extends DbTestCase
     /**
      * The API answers 422 with the first error; the web list ignores the
      * value and lists every request.
-     *
-     * @dataProvider invalidProvider
      */
+    #[DataProvider('invalidProvider')]
     public function testAnInvalidStatusIsAnErrorAndFiltersNothing(mixed $status): void
     {
         $search = $this->searchOf(['status' => $status]);

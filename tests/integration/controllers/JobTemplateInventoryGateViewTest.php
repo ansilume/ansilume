@@ -19,6 +19,7 @@ use app\tests\integration\CountsQueries;
 use app\tests\integration\services\TemplateInventoryLockFixtures;
 use app\tests\integration\TeamScopeFixtures;
 use yii\helpers\Html;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The job template page and form for templates gated through their
@@ -219,9 +220,7 @@ class JobTemplateInventoryGateViewTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider pageNoticeProvider
-     */
+    #[DataProvider('pageNoticeProvider')]
     public function testThePageTellsWhoMayNotChangeWhatTheTemplateRunsAndWhy(string $role, string $gate, ?string $notice): void
     {
         $template = match ($gate) {

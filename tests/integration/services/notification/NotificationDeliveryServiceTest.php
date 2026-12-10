@@ -761,10 +761,10 @@ class NotificationDeliveryServiceTest extends DbTestCase
     }
 
     /**
-     * @dataProvider invalidConfigs
      *
      * @param array<string, mixed> $config
      */
+    #[DataProvider('invalidConfigs')]
     public function testAConfigurationWithoutAWayToRetryIsRefused(array $config): void
     {
         $this->expectException(InvalidConfigException::class);

@@ -22,6 +22,7 @@ use app\tests\integration\services\RecordingNotificationDispatcher;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\NotFoundHttpException;
 use yii\web\UnauthorizedHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * inventory_id and inventory_name of /api/v1/jobs: every job names the
@@ -136,9 +137,8 @@ class JobsInventoryApiTest extends WebControllerTestCase
      * What the detail and the list answer for the runner payloads that
      * jobs have: from before 2.12.0 (no inventory_name), naming an
      * inventory that is gone, an ID as a string, none at all.
-     *
-     * @dataProvider storedPayloadProvider
      */
+    #[DataProvider('storedPayloadProvider')]
     public function testTheInventoryOfEveryRunnerPayload(string $case): void
     {
         $inventory = $this->createInventory((int)$this->admin->id);
@@ -223,9 +223,7 @@ class JobsInventoryApiTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider endpointProvider
-     */
+    #[DataProvider('endpointProvider')]
     public function testWithoutAValidTokenTheAnswerIs401(string $action, string $verb): void
     {
         [$job, $body] = $this->queuedJobAndLaunchBody();
@@ -245,9 +243,8 @@ class JobsInventoryApiTest extends WebControllerTestCase
     /**
      * A user without the endpoint's permission (job.view, job.launch,
      * job.cancel) gets 403 before anything is read or written.
-     *
-     * @dataProvider endpointProvider
      */
+    #[DataProvider('endpointProvider')]
     public function testWithoutThePermissionTheAnswerIs403(string $action, string $verb): void
     {
         [$job, $body] = $this->queuedJobAndLaunchBody();

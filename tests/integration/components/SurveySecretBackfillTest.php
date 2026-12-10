@@ -15,6 +15,7 @@ use app\tests\integration\DbTestCase;
 use yii\db\Connection;
 use yii\db\Query;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * SurveySecretBackfill against the database, with rows as releases up to
@@ -568,9 +569,9 @@ class SurveySecretBackfillTest extends DbTestCase
     }
 
     /**
-     * @dataProvider storedCursorProvider
      * @param array{template: int, job: int} $expected
      */
+    #[DataProvider('storedCursorProvider')]
     public function testAStoredCursorIsReadOnlyWhenItIsOne(mixed $stored, array $expected): void
     {
         $this->assertSame($expected, SurveySecretBackfill::cursorFrom($stored));

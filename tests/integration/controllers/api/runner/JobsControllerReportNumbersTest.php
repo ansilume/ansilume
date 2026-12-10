@@ -16,6 +16,7 @@ use app\services\RunnerReportNumbers;
 use app\tests\integration\controllers\WebControllerTestCase;
 use yii\log\Logger;
 use yii\web\JsonParser;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The whole numbers of a runner's reports: the sequence of a log chunk
@@ -80,9 +81,8 @@ class JobsControllerReportNumbersTest extends WebControllerTestCase
      * Regression: answered 500 on PHP 8.5 (ErrorException of the (int) cast);
      * up to 8.4 the chunk with 1e999 was stored at sequence 0, before the
      * job's first chunk.
-     *
-     * @dataProvider beyondTheIntRangeProvider
      */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testALogChunkWithASequenceBeyondTheIntRangeIsRefused(string $number): void
     {
         $job = $this->runningJob();
@@ -118,9 +118,7 @@ class JobsControllerReportNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noLogSequenceProvider
-     */
+    #[DataProvider('noLogSequenceProvider')]
     public function testALogChunkWithAnyOtherSequenceIsRefused(string $sequence): void
     {
         $job = $this->runningJob();
@@ -150,9 +148,7 @@ class JobsControllerReportNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider logSequenceProvider
-     */
+    #[DataProvider('logSequenceProvider')]
     public function testALogChunkWithAWholeSequenceIsStoredAsBefore(string $json, int $sequence): void
     {
         $job = $this->runningJob();
@@ -173,9 +169,8 @@ class JobsControllerReportNumbersTest extends WebControllerTestCase
     /**
      * A chunk without content writes nothing, whatever its sequence, as up to
      * PHP 8.4. Regression: answered 500 on PHP 8.5, as the cast came first.
-     *
-     * @dataProvider beyondTheIntRangeProvider
      */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAnEmptyLogChunkIsIgnoredWhateverItsSequence(string $number): void
     {
         $job = $this->runningJob();
@@ -194,9 +189,8 @@ class JobsControllerReportNumbersTest extends WebControllerTestCase
      * up to 8.4 a completion with 1e999 ended the job as succeeded with exit
      * code 0. The job keeps running: the runner's report is refused, and the
      * stale-job reclaim ends the job if no valid report follows.
-     *
-     * @dataProvider beyondTheIntRangeProvider
      */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testACompletionWithAnExitCodeBeyondTheIntRangeIsRefused(string $number): void
     {
         $job = $this->runningJob();
@@ -233,9 +227,7 @@ class JobsControllerReportNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noExitCodeProvider
-     */
+    #[DataProvider('noExitCodeProvider')]
     public function testACompletionWithAnyOtherExitCodeIsRefused(string $exitCode): void
     {
         $job = $this->runningJob();
@@ -268,9 +260,7 @@ class JobsControllerReportNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider exitCodeProvider
-     */
+    #[DataProvider('exitCodeProvider')]
     public function testACompletionWithAWholeExitCodeEndsTheJobAsBefore(string $json, string $endsAs, int $exitCode): void
     {
         $job = $this->runningJob();
@@ -290,9 +280,8 @@ class JobsControllerReportNumbersTest extends WebControllerTestCase
      * A timeout report ends the job as timed out whatever exit code it
      * carries, as up to PHP 8.4: the server writes -1. Regression: answered
      * 500 on PHP 8.5, as the cast came before the timeout was looked at.
-     *
-     * @dataProvider beyondTheIntRangeProvider
      */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testATimeoutReportEndsTheJobAsTimedOutWhateverItsExitCode(string $number): void
     {
         $job = $this->runningJob();
@@ -331,9 +320,8 @@ class JobsControllerReportNumbersTest extends WebControllerTestCase
      * with the tasks before that one saved and without host summaries; a job
      * whose first task carried such a number then ended as "did not execute
      * against any host".
-     *
-     * @dataProvider taskNumberBeyondTheIntRangeProvider
      */
+    #[DataProvider('taskNumberBeyondTheIntRangeProvider')]
     public function testATaskListWithANumberBeyondTheIntRangeIsRefusedWhole(string $field, string $number): void
     {
         $job = $this->runningJob(withTask: false);
@@ -376,9 +364,7 @@ class JobsControllerReportNumbersTest extends WebControllerTestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider noTaskNumberProvider
-     */
+    #[DataProvider('noTaskNumberProvider')]
     public function testATaskListWithAnyOtherNumberIsRefusedWhole(string $field, string $value): void
     {
         $job = $this->runningJob(withTask: false);

@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\ApprovalRuleUsage;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ApprovalRuleUsageTest extends TestCase
 {
@@ -81,9 +82,7 @@ class ApprovalRuleUsageTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider singleUseProvider
-     */
+    #[DataProvider('singleUseProvider')]
     public function testEachKindOfUseAloneMakesTheRuleInUse(int $inventories, int $templates, int $steps, int $pending, string $list): void
     {
         $usage = new ApprovalRuleUsage('gate', [], $templates, [], $steps, $pending, [], $inventories);

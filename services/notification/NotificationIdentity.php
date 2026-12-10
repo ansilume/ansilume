@@ -145,7 +145,7 @@ final class NotificationIdentity
         if (!is_array($stored) || !is_array($current)) {
             return $storedText !== $currentText;
         }
-        $keys = ChannelRegistry::definitionOf(self::text($this->template->getAttribute('channel')))?->destinationKeys
+        $keys = ChannelRegistry::definitionOf(self::text($this->template->getAttribute('channel')))->destinationKeys
             ?? array_keys($stored + $current);
         foreach ($keys as $key) {
             if (self::meaning($stored[$key] ?? null) !== self::meaning($current[$key] ?? null)) {

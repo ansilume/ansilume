@@ -13,10 +13,10 @@ class EmailChannelTest extends TestCase
 {
     private function makeTemplate(string $configJson): NotificationTemplate
     {
-        $nt = $this->getMockBuilder(NotificationTemplate::class)
+        $nt = $this->getStubBuilder(NotificationTemplate::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $nt->method('attributes')->willReturn(
             ['id', 'name', 'description', 'channel', 'config', 'subject_template',
              'body_template', 'events', 'created_by', 'created_at', 'updated_at']
@@ -88,7 +88,7 @@ class EmailChannelTest extends TestCase
         $message->method('setTextBody')->willReturnSelf();
         $message->expects($this->once())->method('send')->willReturn(true);
 
-        $mailer = $this->createMock(\yii\mail\MailerInterface::class);
+        $mailer = $this->createStub(\yii\mail\MailerInterface::class);
         $mailer->method('compose')->willReturn($message);
 
         // Capture existing mailer config (do NOT access ->mailer which triggers instantiation)
@@ -107,7 +107,7 @@ class EmailChannelTest extends TestCase
     {
         $nt = $this->makeTemplate('{"emails": ["ops@example.com"]}');
 
-        $message = $this->createMock(\yii\mail\MessageInterface::class);
+        $message = $this->createStub(\yii\mail\MessageInterface::class);
         $message->method('setFrom')->willReturnSelf();
         $message->method('setTo')->willReturnSelf();
         $message->method('setSubject')->willReturnSelf();
@@ -115,7 +115,7 @@ class EmailChannelTest extends TestCase
         $message->method('setTextBody')->willReturnSelf();
         $message->method('send')->willReturn(false);
 
-        $mailer = $this->createMock(\yii\mail\MailerInterface::class);
+        $mailer = $this->createStub(\yii\mail\MailerInterface::class);
         $mailer->method('compose')->willReturn($message);
 
         $origDef = \Yii::$app->getComponents()['mailer'] ?? null;

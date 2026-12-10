@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\ApiBodyValues;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A request body field that holds a list or an object where the endpoint
@@ -42,9 +43,7 @@ class ApiBodyValuesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider listOrObjectProvider
-     */
+    #[DataProvider('listOrObjectProvider')]
     public function testEveryFieldRefusesAListOrAnObject(mixed $value): void
     {
         foreach (self::FIELDS as $field) {
@@ -91,9 +90,9 @@ class ApiBodyValuesTest extends TestCase
      * Scalars and null are single values; a key that the endpoint does not
      * take is left to it.
      *
-     * @dataProvider acceptedBodyProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('acceptedBodyProvider')]
     public function testScalarsNullAndUnknownKeysPass(array $body): void
     {
         $this->assertNull(ApiBodyValues::listValueRefusal($body, self::FIELDS));

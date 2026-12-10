@@ -14,6 +14,7 @@ use app\services\ApprovalRuleAssignmentPolicy;
 use app\services\WorkflowStepChangeRefusedException;
 use app\tests\integration\DbTestCase;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Security rule 12 for job steps gated through their job template's
@@ -82,9 +83,8 @@ class ApprovalRuleAssignmentPolicyInventoryTest extends DbTestCase
      * job step such a job template, and could approve the job that a run
      * of another user launched. Now the step is gated (403, the inventory's
      * text), and nothing is written.
-     *
-     * @dataProvider addPathProvider
      */
+    #[DataProvider('addPathProvider')]
     public function testRegressionAnOperatorAddedAJobStepWhoseJobTemplateIsGatedThroughItsInventory(string $path): void
     {
         $this->moveOwnToGatedInventory();
@@ -104,9 +104,8 @@ class ApprovalRuleAssignmentPolicyInventoryTest extends DbTestCase
     /**
      * An admin adds the same step and gives a job step the same job
      * template.
-     *
-     * @dataProvider addPathProvider
      */
+    #[DataProvider('addPathProvider')]
     public function testAnAdminAddsAJobStepWhoseJobTemplateIsGatedThroughItsInventory(string $path): void
     {
         $this->moveOwnToGatedInventory();
@@ -137,9 +136,8 @@ class ApprovalRuleAssignmentPolicyInventoryTest extends DbTestCase
      * edit, move and remove its steps (the API's replacement of all steps
      * is WorkflowStepInventoryGateRaceApiTest's). Now its steps are for
      * admins: 403, the inventory's text, nothing written.
-     *
-     * @dataProvider changePathProvider
      */
+    #[DataProvider('changePathProvider')]
     public function testRegressionAnOperatorChangedTheStepsOfAWorkflowWithAnInventoryGatedJobStep(string $path): void
     {
         $this->moveOwnToGatedInventory();

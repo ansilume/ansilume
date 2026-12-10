@@ -497,21 +497,29 @@ section "Ansible Lint (deploy/)"
 # Judge by the exit code. ansible-lint prints "Failed: N failure(s) ... but
 # 'min' profile passed" when the required production profile fails, so a
 # grep for "passed" used to report a failing run as green.
-ALINT_RC=""
+# Every image ships ansible-lint (/opt/ansible), so one that cannot start in
+# the app container fails the check: up to 2.17.2 it was skipped as "not
+# available", and the suite passed without linting deploy/
+# (LintSuiteAnsibleLintTest).
+ALINT_RC=0
+ALINT_PROBE_RC=0
+ALINT_PROBE=""
 if command -v ansible-lint &>/dev/null; then
-    ALINT_RC=0
     ALINT_OUT=$(cd deploy && ansible-lint 2>&1) || ALINT_RC=$?
-elif dc ansible-lint --version >/dev/null 2>&1; then
-    ALINT_RC=0
-    ALINT_OUT=$(dc bash -c "cd deploy && ansible-lint 2>&1") || ALINT_RC=$?
+else
+    ALINT_PROBE=$(dc ansible-lint --version 2>&1) || ALINT_PROBE_RC=$?
+    if [[ $ALINT_PROBE_RC -eq 0 ]]; then
+        ALINT_OUT=$(dc bash -c "cd deploy && ansible-lint 2>&1") || ALINT_RC=$?
+    fi
 fi
-if [ -z "$ALINT_RC" ]; then
-    skip "ansible-lint not available"
-elif [ "$ALINT_RC" -eq 0 ]; then
+if [[ $ALINT_PROBE_RC -ne 0 ]]; then
+    fail "ansible-lint could not start (exit $ALINT_PROBE_RC)"
+    show_output_tail "$ALINT_PROBE"
+elif [[ $ALINT_RC -eq 0 ]]; then
     ok "ansible-lint (production profile) passed"
 else
     fail "ansible-lint found issues in deploy/ (exit $ALINT_RC)"
-    echo "$ALINT_OUT" | tail -30 | sed 's/^/     /'
+    tail -30 <<< "$ALINT_OUT" | sed 's/^/     /'
 fi
 
 # =============================================================================

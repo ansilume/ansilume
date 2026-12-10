@@ -20,6 +20,7 @@ use app\tests\integration\TeamScopeFixtures;
 use Symfony\Component\Yaml\Yaml;
 use yii\data\ActiveDataProvider;
 use yii\data\DataProviderInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Every paginated REST list reads ?page= as a page number, serves the rows
@@ -61,9 +62,9 @@ class ApiPaginationTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider listControllerProvider
      * @param class-string<BaseApiController> $class
      */
+    #[DataProvider('listControllerProvider')]
     public function testASecondPageIsServed(string $class): void
     {
         $this->authenticateWithAdmin();
@@ -88,9 +89,7 @@ class ApiPaginationTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider unusablePageProvider
-     */
+    #[DataProvider('unusablePageProvider')]
     public function testAnUnusablePageMeansTheFirst(mixed $page): void
     {
         $this->authenticateWithAdmin();
@@ -127,9 +126,8 @@ class ApiPaginationTest extends WebControllerTestCase
      * Regression: during the move to PHP 8.5 requestedPage() read ?page=2.5
      * as page 1 while the rows were those of page 2; ?page=2abc did the same
      * up to 2.13.1.
-     *
-     * @dataProvider textOfTheSecondPageProvider
      */
+    #[DataProvider('textOfTheSecondPageProvider')]
     public function testThePageOfMetaIsThePageOfTheRows(string $page): void
     {
         $user = $this->authenticateWithAdmin();
@@ -201,9 +199,8 @@ class ApiPaginationTest extends WebControllerTestCase
      * answers no rows now and no error: the total count decides that it is
      * past the last, so its offset, which multiplied by the page size passes
      * the int range, never reaches the query.
-     *
-     * @dataProvider pageFarPastTheLastProvider
      */
+    #[DataProvider('pageFarPastTheLastProvider')]
     public function testRegressionAPageFarPastTheLastIsEmpty(string $page, int $metaPage): void
     {
         $this->createProjects($this->authenticateWithAdmin(), 26);
@@ -222,9 +219,9 @@ class ApiPaginationTest extends WebControllerTestCase
      * page after it none, with the requested page and the list's total and
      * pages in meta.
      *
-     * @dataProvider listControllerProvider
      * @param class-string<BaseApiController> $class
      */
+    #[DataProvider('listControllerProvider')]
     public function testRegressionEveryListAnswersAPagePastTheLastWithNoRows(string $class): void
     {
         $this->seedOneOfEveryKind($this->authenticateWithAdmin());

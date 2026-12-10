@@ -18,6 +18,7 @@ use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\db\BaseActiveRecord;
 use yii\base\ModelEvent;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * InventoryWriteService: who creates, changes and deletes an inventory, what
@@ -169,9 +170,7 @@ class InventoryWriteServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidCreateProvider
-     */
+    #[DataProvider('invalidCreateProvider')]
     public function testAnInvalidCreateWritesNothing(string $case, string $attribute, string $error): void
     {
         $admin = $this->inventoryAdmin();
@@ -250,9 +249,8 @@ class InventoryWriteServiceTest extends DbTestCase
     /**
      * An admin gives, removes or replaces the rule; the audit names it
      * before and after, and the inventory's approvalRule is read anew.
-     *
-     * @dataProvider ruleChangeProvider
      */
+    #[DataProvider('ruleChangeProvider')]
     public function testAnAdminChangesTheRule(?string $from, ?string $to): void
     {
         $admin = $this->inventoryAdmin();
@@ -313,9 +311,7 @@ class InventoryWriteServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider hostChangeProvider
-     */
+    #[DataProvider('hostChangeProvider')]
     public function testAnOperatorIsRefusedAChangeOfAGatedInventorysHostsAndNothingIsWritten(string $change): void
     {
         $operator = $this->inventoryOperator();
@@ -355,9 +351,7 @@ class InventoryWriteServiceTest extends DbTestCase
         return $columns;
     }
 
-    /**
-     * @dataProvider lockedColumnProvider
-     */
+    #[DataProvider('lockedColumnProvider')]
     public function testEveryColumnButTheOpenOnesIsLocked(string $column): void
     {
         $operator = $this->inventoryOperator();

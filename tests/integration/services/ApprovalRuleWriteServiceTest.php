@@ -20,6 +20,7 @@ use yii\base\Event;
 use yii\base\ModelEvent;
 use yii\db\BaseActiveRecord;
 use yii\db\Exception as DbException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Creating, updating and deleting approval rules: created_by from the
@@ -474,9 +475,9 @@ class ApprovalRuleWriteServiceTest extends DbTestCase
      * Only a lock conflict is retried; any other database error is thrown
      * after the first attempt.
      *
-     * @dataProvider databaseErrorProvider
      * @param array<int, int|string>|null $errorInfo
      */
+    #[DataProvider('databaseErrorProvider')]
     public function testOnlyALockConflictIsRetried(?array $errorInfo, bool $retried): void
     {
         $rule = $this->storedRule();

@@ -17,6 +17,7 @@ use app\tests\integration\TeamScopeFixtures;
 use Symfony\Component\Yaml\Yaml;
 use yii\base\Module;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The test send of a notification template sends the same from the web
@@ -75,9 +76,8 @@ class NotificationTestSendParityTest extends WebControllerTestCase
      * the web's Send Test carried; and it sent for the event 'test' where
      * the web sent for the template's first event. A template that uses
      * them could not be tried through the API. Both send the same now.
-     *
-     * @dataProvider eventsProvider
      */
+    #[DataProvider('eventsProvider')]
     public function testRegressionTheApiTestSendCarriedOtherVariablesThanTheWebOne(string $events, string $event): void
     {
         $user = $this->createUserWithRole('nt-parity', 'operator');

@@ -13,6 +13,7 @@ use app\models\RunnerGroup;
 use app\models\User;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Only admins manage runners through the REST API (security rule 16). Since
@@ -61,9 +62,8 @@ class RunnerManagementRbacTest extends WebControllerTestCase
      * Regression: an operator token regenerated any runner's token and got
      * the raw token back, so took the runner over, moved runners between
      * groups, deleted them, and created and changed runner groups.
-     *
-     * @dataProvider managementRequestProvider
      */
+    #[DataProvider('managementRequestProvider')]
     public function testRegressionAnOperatorTokenIsRefusedAndNothingIsWritten(string $label): void
     {
         $fleet = $this->fleet();
@@ -72,9 +72,7 @@ class RunnerManagementRbacTest extends WebControllerTestCase
         $this->assertRefusedWithoutAWrite($fleet, $label);
     }
 
-    /**
-     * @dataProvider managementRequestProvider
-     */
+    #[DataProvider('managementRequestProvider')]
     public function testAViewerTokenIsRefusedAsBefore(string $label): void
     {
         $fleet = $this->fleet();

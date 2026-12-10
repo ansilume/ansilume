@@ -13,6 +13,7 @@ use app\tests\integration\controllers\ScheduleControllerCronRulesTest;
 use app\tests\integration\controllers\SendsJsonBody;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: POST and PUT /api/v1/schedules saved a cron expression that
@@ -34,9 +35,7 @@ class SchedulesCronRulesTest extends WebControllerTestCase
         return ScheduleControllerCronRulesTest::refusedProvider();
     }
 
-    /**
-     * @dataProvider refusedProvider
-     */
+    #[DataProvider('refusedProvider')]
     public function testCreateIs422WithTheReason(string $cron, string $reason): void
     {
         $scope = $this->teamScope();
@@ -51,9 +50,7 @@ class SchedulesCronRulesTest extends WebControllerTestCase
         $this->assertNull(Schedule::findOne(['name' => $name]));
     }
 
-    /**
-     * @dataProvider refusedProvider
-     */
+    #[DataProvider('refusedProvider')]
     public function testUpdateIs422WithTheReasonAndChangesNothing(string $cron, string $reason): void
     {
         $scope = $this->teamScope();

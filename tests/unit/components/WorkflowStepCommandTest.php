@@ -10,6 +10,7 @@ use app\components\WorkflowStepPosition;
 use app\models\WorkflowStep;
 use app\services\JobLaunchSecrets;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowStepCommand (contract C5): what one request sets on a workflow
@@ -145,9 +146,7 @@ class WorkflowStepCommandTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider formRouteProvider
-     */
+    #[DataProvider('formRouteProvider')]
     public function testAFormRouteIsEmptyZeroOrAStep(mixed $posted, ?int $route): void
     {
         $command = $this->command(WorkflowStepCommand::fromForm(['on_failure_step_id' => $posted], null, false));
@@ -176,9 +175,7 @@ class WorkflowStepCommandTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider noRouteProvider
-     */
+    #[DataProvider('noRouteProvider')]
     public function testAFormRouteThatIsNoRouteIsRefused(mixed $posted): void
     {
         $this->assertSame(
@@ -259,9 +256,7 @@ class WorkflowStepCommandTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider apiRouteProvider
-     */
+    #[DataProvider('apiRouteProvider')]
     public function testAnApiRouteIsNullZeroOrAStep(mixed $sent, ?int $route): void
     {
         $command = $this->command(WorkflowStepCommand::fromApi(['on_success_step_id' => $sent], false));
@@ -286,9 +281,7 @@ class WorkflowStepCommandTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider noApiRouteProvider
-     */
+    #[DataProvider('noApiRouteProvider')]
     public function testAnApiRouteThatIsNoRouteIsRefused(mixed $sent): void
     {
         $this->assertSame(
@@ -317,9 +310,7 @@ class WorkflowStepCommandTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider apiIdProvider
-     */
+    #[DataProvider('apiIdProvider')]
     public function testAnApiIdIsReadAsTheBulkListReadsIt(mixed $sent, ?int $id): void
     {
         $command = $this->command(WorkflowStepCommand::fromApi(['job_template_id' => $sent], false));

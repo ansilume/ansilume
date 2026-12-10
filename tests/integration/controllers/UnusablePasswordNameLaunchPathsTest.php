@@ -19,6 +19,7 @@ use app\tests\integration\services\RecordingNotificationDispatcher;
 use app\tests\integration\TeamScopeFixtures;
 use app\tests\unit\components\UnusablePasswordNames;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A job template whose password field has a name that no caller sends
@@ -76,10 +77,9 @@ class UnusablePasswordNameLaunchPathsTest extends WebControllerTestCase
      * The launch form posts the answer under the field's exact name
      * (survey[<name>], a line break as CRLF); Advanced Overrides carry what
      * the operator typed, the visible name. Both are refused with a flash.
-     *
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testTheWebLaunchIsRefusedWithAFlash(string $name, string $quoted): void
     {
         $user = $this->createUser('unusable-name-web');
@@ -114,10 +114,9 @@ class UnusablePasswordNameLaunchPathsTest extends WebControllerTestCase
     /**
      * A job trigger sends the answer under the visible variable name: 422
      * with the reason, no job and no trigger.fired entry.
-     *
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testAJobTriggerIs422(string $name, string $quoted): void
     {
         $this->swap('notificationDispatcher', new RecordingNotificationDispatcher());
@@ -146,10 +145,9 @@ class UnusablePasswordNameLaunchPathsTest extends WebControllerTestCase
      *
      * Regression (R2V2-1): once such a name was unusable, the run left the
      * answer under the exact name in plaintext.
-     *
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testAScheduledRunFailsWithTheReason(string $name, string $quoted): void
     {
         $dispatcher = new RecordingNotificationDispatcher();

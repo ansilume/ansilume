@@ -13,6 +13,7 @@ use app\services\WorkflowStepWriteService;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The id of POST /workflow-template/launch (the dashboard's quick launch
@@ -57,9 +58,7 @@ class WorkflowTemplateControllerNumbersTest extends WebControllerTestCase
         $this->session()->removeAllFlashes();
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testALaunchOfAnIdBeyondTheIntRangeFindsNoWorkflow(string $number): void
     {
         $auditBefore = $this->lastAuditId();
@@ -70,9 +69,7 @@ class WorkflowTemplateControllerNumbersTest extends WebControllerTestCase
         $this->assertNothingChanged($auditBefore);
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAMoveOfAStepIdBeyondTheIntRangeFindsNoStep(string $number): void
     {
         $auditBefore = $this->lastAuditId();
@@ -82,9 +79,7 @@ class WorkflowTemplateControllerNumbersTest extends WebControllerTestCase
         $this->assertNothingChanged($auditBefore);
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testARemovalOfAStepIdBeyondTheIntRangeRemovesNothing(string $number): void
     {
         $auditBefore = $this->lastAuditId();
@@ -116,9 +111,7 @@ class WorkflowTemplateControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noIdProvider
-     */
+    #[DataProvider('noIdProvider')]
     public function testALaunchOfAValueThatIsNoIdFindsNoWorkflow(string $value): void
     {
         $auditBefore = $this->lastAuditId();
@@ -128,9 +121,7 @@ class WorkflowTemplateControllerNumbersTest extends WebControllerTestCase
         $this->assertNothingChanged($auditBefore);
     }
 
-    /**
-     * @dataProvider noIdProvider
-     */
+    #[DataProvider('noIdProvider')]
     public function testAMoveOfAValueThatIsNoStepIdFindsNoStep(string $value): void
     {
         $auditBefore = $this->lastAuditId();
@@ -140,9 +131,7 @@ class WorkflowTemplateControllerNumbersTest extends WebControllerTestCase
         $this->assertNothingChanged($auditBefore);
     }
 
-    /**
-     * @dataProvider noIdProvider
-     */
+    #[DataProvider('noIdProvider')]
     public function testARemovalOfAValueThatIsNoStepIdRemovesNothing(string $value): void
     {
         $auditBefore = $this->lastAuditId();
@@ -167,9 +156,7 @@ class WorkflowTemplateControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider idProvider
-     */
+    #[DataProvider('idProvider')]
     public function testALaunchStartsARunAsBefore(string $value): void
     {
         $this->sendJsonText('{"id": ' . sprintf($value, $this->workflow->id) . '}');
@@ -182,9 +169,7 @@ class WorkflowTemplateControllerNumbersTest extends WebControllerTestCase
         $this->assertSame(['/workflow-job/view', 'id' => (int)$run->id], $ctrl->redirectedTo);
     }
 
-    /**
-     * @dataProvider idProvider
-     */
+    #[DataProvider('idProvider')]
     public function testAMoveMovesTheStepAsBefore(string $value): void
     {
         $this->sendJsonText('{"step_id": ' . sprintf($value, $this->second->id) . ', "direction": "up"}');
@@ -196,9 +181,7 @@ class WorkflowTemplateControllerNumbersTest extends WebControllerTestCase
         $this->assertSame([(int)$this->second->id, (int)$this->first->id], $this->stepIdsInOrder(), 'the second step comes first now');
     }
 
-    /**
-     * @dataProvider idProvider
-     */
+    #[DataProvider('idProvider')]
     public function testARemovalRemovesTheStepAsBefore(string $value): void
     {
         $this->sendJsonText('{"step_id": ' . sprintf($value, $this->second->id) . '}');

@@ -23,6 +23,7 @@ use app\services\WorkflowStepRouter;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\RestoresComponents;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A waiting job whose job template was purged no longer waits for approval.
@@ -131,9 +132,8 @@ class ApprovalPurgedTemplateTest extends DbTestCase
     /**
      * The request page offers no decision, and an approval and a rejection
      * alike close the request and cancel the job.
-     *
-     * @dataProvider decisionProvider
      */
+    #[DataProvider('decisionProvider')]
     public function testAVoteOnAWaitingJobWhoseTemplateWasPurgedClosesTheRequestAndCancelsTheJob(string $decision): void
     {
         ['job' => $job, 'request' => $request] = $this->waitingRequest([$this->approver], 1, $this->launcher);

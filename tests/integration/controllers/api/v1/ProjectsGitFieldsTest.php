@@ -15,6 +15,7 @@ use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\RestoresComponents;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Module;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * POST and PUT /api/v1/projects check the type of a project's credential
@@ -83,11 +84,21 @@ class ProjectsGitFieldsTest extends WebControllerTestCase
     }
 
     /**
+     * The URLs and credential types of {@see mismatchProvider()} without the
+     * refusal, for a manual project, which is saved.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function manualMismatchProvider(): array
+    {
+        return array_map(static fn (array $case): array => [$case[0], $case[1]], self::mismatchProvider());
+    }
+
+    /**
      * regression: the old model answered 422 with the refusal of a git
      * project and saved nothing.
-     *
-     * @dataProvider mismatchProvider
      */
+    #[DataProvider('manualMismatchProvider')]
     public function testRegressionPostOfAManualProjectWithACredentialOfAnotherTypeSavesIt(string $url, string $type): void
     {
         // Creating a manual project needs project.local-path (admins, LocalPathPolicy).
@@ -145,9 +156,9 @@ class ProjectsGitFieldsTest extends WebControllerTestCase
      * A git project is checked as before: 422 with the refusal, nothing
      * saved or audited, no sync queued.
      *
-     * @dataProvider mismatchProvider
      * @param array{error: array{message: string}} $refused
      */
+    #[DataProvider('mismatchProvider')]
     public function testPostOfAGitProjectWithACredentialOfAnotherTypeIsRefused(string $url, string $type, array $refused): void
     {
         $operator = $this->createUserWithRole('git-fields-api-git', 'operator');

@@ -22,6 +22,7 @@ use app\tests\integration\TeamScopeFixtures;
 use yii\helpers\Inflector;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Every web path that changes a workflow's steps answers the same way. A
@@ -133,9 +134,8 @@ final class WorkflowStepWebPathsTest extends WebControllerTestCase
      * add and remove steps (the create rule listed add-step and remove-step).
      * Every step path needs workflow-template.update now, as the API does;
      * a superadmin needs no role.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testRegressionEveryStepPathNeedsTheUpdatePermission(string $path): void
     {
         $s = $this->teamScope();
@@ -163,9 +163,8 @@ final class WorkflowStepWebPathsTest extends WebControllerTestCase
      * A member who may only view a job step's project gets 403 on every step
      * path before the write service is asked (which asks it again under the
      * lock, WorkflowStepChangeGuard).
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testTheTeamScopeIsCheckedBeforeTheWriteService(string $path): void
     {
         $s = $this->teamScope();
@@ -185,9 +184,8 @@ final class WorkflowStepWebPathsTest extends WebControllerTestCase
      * approval step or a gated job step (gated by its job template's rule or
      * its inventory's); an operator gets 403 with the reason, and nothing is
      * written.
-     *
-     * @dataProvider gatedPathProvider
      */
+    #[DataProvider('gatedPathProvider')]
     public function testAnOperatorMayNotChangeTheStepsOfAGatedWorkflow(string $path, string $gate): void
     {
         $s = $this->teamScope();
@@ -211,9 +209,8 @@ final class WorkflowStepWebPathsTest extends WebControllerTestCase
 
     /**
      * An admin changes the steps of the same workflows on every path.
-     *
-     * @dataProvider gatedPathProvider
      */
+    #[DataProvider('gatedPathProvider')]
     public function testAnAdminChangesTheStepsOfAGatedWorkflow(string $path, string $gate): void
     {
         $s = $this->teamScope();
@@ -234,9 +231,8 @@ final class WorkflowStepWebPathsTest extends WebControllerTestCase
     /**
      * While a run of the workflow is active, no path changes its steps, not
      * even for an admin: the refusal is shown, nothing is written.
-     *
-     * @dataProvider writeProvider
      */
+    #[DataProvider('writeProvider')]
     public function testNobodyChangesTheStepsWhileARunIsActive(string $path): void
     {
         $s = $this->teamScope();

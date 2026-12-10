@@ -21,6 +21,7 @@ use app\tests\integration\CountsQueries;
 use app\tests\integration\services\runstate\RunStateFixtures;
 use app\tests\integration\services\WorkflowEngineFixtures;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What workflow runs wait for, through the API (contract C13): every run
@@ -350,10 +351,10 @@ class WorkflowJobsStateApiTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider filterProvider
      * @param array<string, string> $filters
      * @param list<string> $expected the keys of runsInEveryState(), newest first
      */
+    #[DataProvider('filterProvider')]
     public function testEachFilterKeepsTheRunsItNames(array $filters, array $expected): void
     {
         ['workflow' => $workflow, 'runs' => $runs] = $this->runsInEveryState();
@@ -461,9 +462,9 @@ class WorkflowJobsStateApiTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider invalidFilterProvider
      * @param array<string, mixed> $filters
      */
+    #[DataProvider('invalidFilterProvider')]
     public function testAnInvalidFilterAnswers422WithItsError(array $filters, string $message): void
     {
         $this->authenticate($this->approver);

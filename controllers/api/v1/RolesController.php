@@ -244,7 +244,7 @@ class RolesController extends BaseApiController
             $form->description = (string)$body['description'];
         }
         if (array_key_exists('permissions', $body) && is_array($body['permissions'])) {
-            $form->permissions = array_values(array_map('strval', $body['permissions']));
+            $form->permissions = array_values(array_map(static fn (mixed $permission): string => (string)$permission, $body['permissions']));
         }
     }
 

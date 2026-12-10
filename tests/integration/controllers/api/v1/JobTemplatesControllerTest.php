@@ -19,6 +19,7 @@ use app\services\CredentialWriteService;
 use app\services\VaultScanService;
 use app\tests\integration\controllers\WebControllerTestCase;
 use yii\helpers\FileHelper;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integration tests for the Job Templates API controller.
@@ -296,9 +297,9 @@ class JobTemplatesControllerTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider invalidCredentialBodyProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('invalidCredentialBodyProvider')]
     public function testInvalidCredentialsAre422(array $body, string $message): void
     {
         $this->authenticateWithAdmin();
@@ -586,9 +587,7 @@ class JobTemplatesControllerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider warningCodeProvider
-     */
+    #[DataProvider('warningCodeProvider')]
     public function testIndexFilteredByAWarningListsOnlyTheAffectedTemplates(string $code): void
     {
         $this->authenticateWithAdmin();
@@ -800,9 +799,7 @@ class JobTemplatesControllerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider projectBoundInventoryTypeProvider
-     */
+    #[DataProvider('projectBoundInventoryTypeProvider')]
     public function testCreateWithAnInventoryOfAnotherProjectIs422(string $type): void
     {
         $this->authenticateWithAdmin();
@@ -830,9 +827,7 @@ class JobTemplatesControllerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider usableInventoryProvider
-     */
+    #[DataProvider('usableInventoryProvider')]
     public function testCreateAcceptsInventoriesTheRunnerCanUse(string $kind): void
     {
         $this->authenticateWithAdmin();
@@ -933,9 +928,8 @@ class JobTemplatesControllerTest extends WebControllerTestCase
      * patterns: an operator ran the playbook of another project's checkout
      * with the template's credentials, or printed a file of the runner into
      * the job log.
-     *
-     * @dataProvider refusedAnsiblePathProvider
      */
+    #[DataProvider('refusedAnsiblePathProvider')]
     public function testRegressionCreateRefusesAPlaybookOrLimitThatLeadsOutOfTheProject(string $field, string $value, string $why): void
     {
         $userId = (int)$this->authenticateWithRole('operator')->id;
@@ -952,9 +946,8 @@ class JobTemplatesControllerTest extends WebControllerTestCase
 
     /**
      * Regression: PUT /api/v1/job-templates/{id} saved them too.
-     *
-     * @dataProvider refusedAnsiblePathProvider
      */
+    #[DataProvider('refusedAnsiblePathProvider')]
     public function testRegressionUpdateRefusesAPlaybookOrLimitThatLeadsOutOfTheProject(string $field, string $value, string $why): void
     {
         $userId = (int)$this->authenticateWithRole('operator')->id;
@@ -1033,9 +1026,7 @@ class JobTemplatesControllerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider hiddenInventoryTypeProvider
-     */
+    #[DataProvider('hiddenInventoryTypeProvider')]
     public function testCreateRejectsAnInventoryOfAProjectTheCallerCannotSee(string $type): void
     {
         $scope = $this->apiTeamScope();
@@ -1050,9 +1041,7 @@ class JobTemplatesControllerTest extends WebControllerTestCase
         $this->assertNull(JobTemplate::findOne(['name' => $body['name']]));
     }
 
-    /**
-     * @dataProvider hiddenInventoryTypeProvider
-     */
+    #[DataProvider('hiddenInventoryTypeProvider')]
     public function testUpdateRejectsSwitchingToAnInventoryTheCallerCannotSee(string $type): void
     {
         $scope = $this->apiTeamScope();

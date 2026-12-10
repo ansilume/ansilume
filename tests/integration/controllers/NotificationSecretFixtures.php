@@ -22,6 +22,17 @@ trait NotificationSecretFixtures
     }
 
     /**
+     * The channels of {@see channelProvider()} with their stored config only,
+     * for the tests that compare the stored config as a whole.
+     *
+     * @return array<string, array{0: string, 1: array<string, mixed>}>
+     */
+    public static function storedConfigProvider(): array
+    {
+        return array_map(static fn (array $case): array => [$case[0], $case[1]], ChannelSecretFixtures::channels());
+    }
+
+    /**
      * A stored notification template of $channel with $config, as the form
      * and the API store it (JSON without escaped slashes).
      *

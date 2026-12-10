@@ -65,7 +65,7 @@ class VaultCheckService extends Component
 
     public function checkProject(Project $project): void
     {
-        $this->checkTemplateIds(array_map('intval', JobTemplate::find()->select('id')->andWhere(['project_id' => $project->id])->column()));
+        $this->checkTemplateIds(array_values(array_map('intval', JobTemplate::find()->select('id')->andWhere(['project_id' => $project->id])->column())));
     }
 
     /**
@@ -76,10 +76,10 @@ class VaultCheckService extends Component
      */
     public function templateIdsUsingCredential(Credential $credential): array
     {
-        return array_map('intval', JobTemplate::find()->select('id')->andWhere(['or',
+        return array_values(array_map('intval', JobTemplate::find()->select('id')->andWhere(['or',
             ['credential_id' => $credential->id],
             ['id' => (new \yii\db\Query())->select('job_template_id')->from('{{%job_template_credential}}')->where(['credential_id' => $credential->id])],
-        ])->column());
+        ])->column()));
     }
 
     /**
@@ -87,7 +87,7 @@ class VaultCheckService extends Component
      */
     public function templateIdsUsingInventory(Inventory $inventory): array
     {
-        return array_map('intval', JobTemplate::find()->select('id')->andWhere(['inventory_id' => $inventory->id])->column());
+        return array_values(array_map('intval', JobTemplate::find()->select('id')->andWhere(['inventory_id' => $inventory->id])->column()));
     }
 
     /**

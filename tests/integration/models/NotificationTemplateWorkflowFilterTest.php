@@ -11,6 +11,7 @@ use app\tests\integration\services\ScheduleFailingCommand;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\InvalidArgumentException;
 use yii\base\InvalidCallException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The workflow filter of a notification template ("for these workflows"):
@@ -120,9 +121,8 @@ class NotificationTemplateWorkflowFilterTest extends DbTestCase
     /**
      * IDs from a request are read with SubmittedId first: anything but an
      * integer is a programming error, and nothing is written.
-     *
-     * @dataProvider notIds
      */
+    #[DataProvider('notIds')]
     public function testAnIdThatIsNoIntegerIsAProgrammingError(mixed $id): void
     {
         $admin = $this->createUserWithRole('nwf-type', 'admin');

@@ -7,6 +7,7 @@ namespace app\tests\unit\services;
 use app\models\Job;
 use app\services\RunnerReportNumbers;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * RunnerReportNumbers reads the whole numbers of a runner's reports (the
@@ -51,9 +52,7 @@ class RunnerReportNumbersTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider noWholeNumberProvider
-     */
+    #[DataProvider('noWholeNumberProvider')]
     public function testNoReaderTakesAValueThatIsNoWholeNumber(mixed $value): void
     {
         $this->assertNull(RunnerReportNumbers::sequence($value));
@@ -83,9 +82,9 @@ class RunnerReportNumbersTest extends TestCase
     }
 
     /**
-     * @dataProvider rangeProvider
      * @param callable(mixed): ?int $read
      */
+    #[DataProvider('rangeProvider')]
     public function testEachReaderTakesTheWholeNumbersOfItsRangeOnly(callable $read, int $lowest, int $highest, string $message): void
     {
         $this->assertSame($lowest, $read($lowest));

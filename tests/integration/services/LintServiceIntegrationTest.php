@@ -10,6 +10,7 @@ use app\models\JobTemplate;
 use app\models\Project;
 use app\services\LintService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integration tests for LintService that exercise the real store() and
@@ -269,9 +270,7 @@ class LintServiceIntegrationTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider playbookThatAnsibleLintRewritesProvider
-     */
+    #[DataProvider('playbookThatAnsibleLintRewritesProvider')]
     public function testRegressionAPlaybookThatAnsibleLintRewritesIsLintedAsTheFileLintChecked(string $playbook, string $rewritten): void
     {
         $base = sys_get_temp_dir() . '/ansilume_lint_inttest_' . uniqid('', true);

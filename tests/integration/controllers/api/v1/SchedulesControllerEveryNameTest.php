@@ -12,6 +12,7 @@ use app\models\User;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\ScheduleAnswerFixtures;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * /api/v1/schedules with an answer stored under a password field name that
@@ -73,9 +74,7 @@ class SchedulesControllerEveryNameTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider unusableNameProvider
-     */
+    #[DataProvider('unusableNameProvider')]
     public function testGetShowsSuchAnAnswerOnlyAsThePlaceholder(string $name): void
     {
         $schedule = $this->legacySchedule($name);
@@ -89,9 +88,7 @@ class SchedulesControllerEveryNameTest extends WebControllerTestCase
         $this->assertStringNotContainsString(self::ANSWER, (string)json_encode([$view, $list]));
     }
 
-    /**
-     * @dataProvider unusableNameProvider
-     */
+    #[DataProvider('unusableNameProvider')]
     public function testAPutOfTheExtraVarsAGetReturnedKeepsTheAnswer(string $name): void
     {
         $schedule = $this->legacySchedule($name);
@@ -105,9 +102,7 @@ class SchedulesControllerEveryNameTest extends WebControllerTestCase
         $this->assertStringNotContainsString(self::ANSWER, (string)json_encode($updated));
     }
 
-    /**
-     * @dataProvider unusableNameProvider
-     */
+    #[DataProvider('unusableNameProvider')]
     public function testAPutWithANewValueReplacesTheAnswer(string $name): void
     {
         $schedule = $this->legacySchedule($name);

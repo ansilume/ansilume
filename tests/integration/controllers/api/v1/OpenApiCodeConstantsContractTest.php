@@ -11,6 +11,7 @@ use app\components\TriggerTokenResolver;
 use app\models\Runner;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The names and values web/openapi.yaml promises are the ones the code uses:
@@ -128,9 +129,9 @@ class OpenApiCodeConstantsContractTest extends TestCase
     }
 
     /**
-     * @dataProvider placeholderProvider
      * @param list<string> $keys
      */
+    #[DataProvider('placeholderProvider')]
     public function testThePlaceholderIsDocumented(array $keys): void
     {
         $this->assertStringContainsString(SurveySecrets::PLACEHOLDER, $this->stringAt($keys));

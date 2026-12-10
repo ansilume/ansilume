@@ -149,10 +149,10 @@ class ChannelSchemeRegressionTest extends TestCase
 
     private function template(string $channel, string $config): NotificationTemplate
     {
-        $template = $this->getMockBuilder(NotificationTemplate::class)
+        $template = $this->getStubBuilder(NotificationTemplate::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $template->method('attributes')->willReturn(
             ['id', 'name', 'description', 'channel', 'config', 'subject_template', 'body_template', 'events', 'created_by', 'created_at', 'updated_at']
         );

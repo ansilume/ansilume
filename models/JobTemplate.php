@@ -258,6 +258,7 @@ class JobTemplate extends ActiveRecord
             'message' => 'The selected inventory does not exist.',
             'when' => fn (self $m): bool => $m->isNewRecord || $m->isAttributeChanged('inventory_id', false),
         ]);
+        /** @var \ArrayObject<int, Validator> $validators Model::getValidators() always returns its ArrayObject */
         $validators = $this->getValidators();
         $validators->exchangeArray(array_merge([$visible], $validators->getArrayCopy()));
     }

@@ -8,6 +8,7 @@ use app\services\AuditService;
 use app\services\audit\AuditTargetInterface;
 use PHPUnit\Framework\TestCase;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class AuditServiceDispatchTest extends TestCase
 {
@@ -27,7 +28,7 @@ class AuditServiceDispatchTest extends TestCase
 
     public function testFailingTargetDoesNotBlockOthers(): void
     {
-        $badTarget  = $this->createMock(AuditTargetInterface::class);
+        $badTarget  = $this->createStub(AuditTargetInterface::class);
         $goodTarget = $this->createMock(AuditTargetInterface::class);
 
         $badTarget->method('send')->willThrowException(new \RuntimeException('fail'));
@@ -86,7 +87,7 @@ class AuditServiceDispatchTest extends TestCase
      */
     public function testRegressionADatabaseErrorOfATargetWasLoggedWithTheStatementAndItsValues(): void
     {
-        $failing = $this->createMock(AuditTargetInterface::class);
+        $failing = $this->createStub(AuditTargetInterface::class);
         $failing->method('send')->willThrowException(new \yii\db\Exception(
             "SQLSTATE[22001]: String data, right truncated: 1406 Data too long for column 'user_agent' at row 1\n"
             . "The SQL being executed was: INSERT INTO `audit_log` (`metadata`) VALUES ('{\"name\":\"marker-4711\"}')",
@@ -135,12 +136,10 @@ class AuditServiceDispatchTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider targetErrorProvider
-     */
+    #[DataProvider('targetErrorProvider')]
     public function testAFailingTargetIsLoggedWithWhatMayBeSaidAboutItsError(\Throwable $error, string $text): void
     {
-        $failing = $this->createMock(AuditTargetInterface::class);
+        $failing = $this->createStub(AuditTargetInterface::class);
         $failing->method('send')->willThrowException($error);
         $service = new AuditService();
         $service->targets = [$failing];

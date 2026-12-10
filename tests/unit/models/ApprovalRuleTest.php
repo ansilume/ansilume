@@ -39,7 +39,10 @@ class ApprovalRuleTest extends TestCase
 
     public function testGetParsedConfigReturnsEmptyForNull(): void
     {
-        $rule = $this->createPartialMock(ApprovalRule::class, []);
+        $rule = $this->getStubBuilder(ApprovalRule::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods([])
+            ->getStub();
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($rule, ['approver_config' => null]);
 
@@ -48,7 +51,10 @@ class ApprovalRuleTest extends TestCase
 
     public function testGetParsedConfigReturnsDecodedJson(): void
     {
-        $rule = $this->createPartialMock(ApprovalRule::class, []);
+        $rule = $this->getStubBuilder(ApprovalRule::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods([])
+            ->getStub();
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($rule, ['approver_config' => '{"role": "admin"}']);
 
@@ -57,7 +63,10 @@ class ApprovalRuleTest extends TestCase
 
     public function testGetParsedConfigReturnsEmptyForInvalidJson(): void
     {
-        $rule = $this->createPartialMock(ApprovalRule::class, []);
+        $rule = $this->getStubBuilder(ApprovalRule::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods([])
+            ->getStub();
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($rule, ['approver_config' => 'not-json']);
 
@@ -72,7 +81,10 @@ class ApprovalRuleTest extends TestCase
      */
     public function testCountEligibleApproversForUsersCountsNoEntryThatIsNoId(): void
     {
-        $rule = $this->createPartialMock(ApprovalRule::class, []);
+        $rule = $this->getStubBuilder(ApprovalRule::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods([])
+            ->getStub();
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($rule, [
             'approver_type' => ApprovalRule::APPROVER_TYPE_USERS,
@@ -84,7 +96,10 @@ class ApprovalRuleTest extends TestCase
 
     public function testCountEligibleApproversForUsersEmpty(): void
     {
-        $rule = $this->createPartialMock(ApprovalRule::class, []);
+        $rule = $this->getStubBuilder(ApprovalRule::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods([])
+            ->getStub();
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($rule, [
             'approver_type' => ApprovalRule::APPROVER_TYPE_USERS,
@@ -96,7 +111,10 @@ class ApprovalRuleTest extends TestCase
 
     public function testCountEligibleApproversNullForUnknownType(): void
     {
-        $rule = $this->createPartialMock(ApprovalRule::class, []);
+        $rule = $this->getStubBuilder(ApprovalRule::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods([])
+            ->getStub();
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($rule, [
             'approver_type' => 'unknown',

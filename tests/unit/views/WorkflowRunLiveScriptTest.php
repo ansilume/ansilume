@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\tests\unit\views;
 
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Guard: the run page's live script (web/js/workflow-run-live.js) writes
@@ -116,9 +117,7 @@ final class WorkflowRunLiveScriptTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider hrefData
-     */
+    #[DataProvider('hrefData')]
     public function testAnAddressFromThePollIsUsedOnlyWhenItStartsWithASingleSlash(string $href, bool $used): void
     {
         $this->assertSame($used, preg_match(self::pattern('SAFE_HREF'), $href) === 1);
@@ -139,9 +138,7 @@ final class WorkflowRunLiveScriptTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider classData
-     */
+    #[DataProvider('classData')]
     public function testACssClassFromThePollIsUsedOnlyWhenItIsLowerCaseLettersAndDashes(string $class, bool $used): void
     {
         $this->assertSame($used, preg_match(self::pattern('SAFE_CLASS'), $class) === 1);

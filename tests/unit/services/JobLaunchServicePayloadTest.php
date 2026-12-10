@@ -41,10 +41,10 @@ class JobLaunchServicePayloadTest extends TestCase
      */
     private function makeTemplate(array $attributes, ?string $inventoryName = 'web-prod'): JobTemplate
     {
-        $t = $this->getMockBuilder(JobTemplate::class)
+        $t = $this->getStubBuilder(JobTemplate::class)
             ->disableOriginalConstructor()
             ->onlyMethods([])
-            ->getMock();
+            ->getStub();
         $ref = new \ReflectionProperty(BaseActiveRecord::class, '_attributes');
         $ref->setValue($t, $attributes);
         $t->populateRelation('inventory', $inventoryName === null ? null : $this->makeInventory([
@@ -56,10 +56,10 @@ class JobLaunchServicePayloadTest extends TestCase
 
     private function makeInventory(array $attributes): Inventory
     {
-        $i = $this->getMockBuilder(Inventory::class)
+        $i = $this->getStubBuilder(Inventory::class)
             ->disableOriginalConstructor()
             ->onlyMethods([])
-            ->getMock();
+            ->getStub();
         $ref = new \ReflectionProperty(BaseActiveRecord::class, '_attributes');
         $ref->setValue($i, $attributes);
         return $i;
@@ -67,10 +67,10 @@ class JobLaunchServicePayloadTest extends TestCase
 
     private function makeJob(array $attributes): Job
     {
-        $j = $this->getMockBuilder(Job::class)
+        $j = $this->getStubBuilder(Job::class)
             ->disableOriginalConstructor()
             ->onlyMethods([])
-            ->getMock();
+            ->getStub();
         $ref = new \ReflectionProperty(BaseActiveRecord::class, '_attributes');
         $ref->setValue($j, $attributes);
         return $j;

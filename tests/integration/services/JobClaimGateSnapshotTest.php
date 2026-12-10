@@ -13,6 +13,7 @@ use app\services\JobClaimRefusedException;
 use app\tests\integration\DbTestCase;
 use yii\db\ActiveRecord;
 use yii\db\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The claim gate (JobClaimGate::check()) reads the job template, the
@@ -106,9 +107,8 @@ class JobClaimGateSnapshotTest extends DbTestCase
      * commits kept the template gated, but when they landed between the
      * template read and the inventory read, the gate saw neither rule, and
      * a job queued before the rule, never approved, ran.
-     *
-     * @dataProvider sessionLevelProvider
      */
+    #[DataProvider('sessionLevelProvider')]
     public function testRegressionARuleMovedFromTheInventoryToTheTemplateBetweenTheReadsLetAnUnapprovedJobRun(?string $sessionLevel): void
     {
         $fixtures = $this->unapprovedJobOfAGatedInventory();
@@ -138,9 +138,8 @@ class JobClaimGateSnapshotTest extends DbTestCase
      * the rule from the inventory the job was launched with. Read in
      * statements of their own, the template row named the old inventory and
      * the inventory row had no rule any more, and the job ran.
-     *
-     * @dataProvider sessionLevelProvider
      */
+    #[DataProvider('sessionLevelProvider')]
     public function testRegressionARuleMovedToAnotherInventoryBetweenTheReadsLetAnUnapprovedJobRun(?string $sessionLevel): void
     {
         $fixtures = $this->unapprovedJobOfAGatedInventory();

@@ -11,6 +11,7 @@ use app\models\WorkflowTemplate;
 use app\services\WorkflowStepChangeSummary;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: the web application parses JSON bodies, and the step type
@@ -39,9 +40,7 @@ class WorkflowTemplateControllerStepTypeTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider stepTypeThatIsNoTypeProvider
-     */
+    #[DataProvider('stepTypeThatIsNoTypeProvider')]
     public function testAddStepRefusesAStepTypeThatIsNoType(mixed $type, string $flash): void
     {
         $s = $this->teamScope();

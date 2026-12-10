@@ -11,6 +11,7 @@ use app\models\WorkflowJob;
 use app\services\JobCancellationService;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * JobClaimService never claims the job of a workflow step whose run is no
@@ -49,9 +50,8 @@ class JobClaimEndedRunTest extends DbTestCase
      * Regression: claim() took the queued job of a canceled run (its cancel
      * had failed after the run was claimed), and the playbook of a canceled
      * or deleted workflow ran.
-     *
-     * @dataProvider endedRunProvider
      */
+    #[DataProvider('endedRunProvider')]
     public function testRegressionAJobOfARunThatEndedIsNeverClaimed(string $status): void
     {
         ['run' => $run, 'job' => $job] = $this->runWaitingForItsJob($this->operator, $this->template);

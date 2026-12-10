@@ -9,6 +9,7 @@ use app\components\NotificationTestVariables;
 use app\components\ShownSecretField;
 use app\models\AuditLog;
 use app\models\NotificationTemplate;
+use app\models\User;
 use app\services\notification\NotificationIdentity;
 use app\services\notification\NotificationTemplateFormPost;
 use app\services\notification\NotificationTemplateFormView;
@@ -142,7 +143,8 @@ class NotificationTemplateController extends BaseController
     public function actionTest(int $id): Response
     {
         $model = $this->findModel($id);
-        $launchedBy = \Yii::$app->user->identity?->username ?? NotificationTestVariables::NO_USER;
+        $identity = \Yii::$app->user->identity;
+        $launchedBy = $identity instanceof User ? $identity->username : NotificationTestVariables::NO_USER;
 
         try {
             // The event asks the template's channel which events it sends.

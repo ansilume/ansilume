@@ -16,6 +16,7 @@ use yii\web\ForbiddenHttpException;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Web UI for assigning one vault password to several job templates from the
@@ -107,9 +108,7 @@ class CredentialAssignmentControllerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider unusableSecretProvider
-     */
+    #[DataProvider('unusableSecretProvider')]
     public function testIndexFlagsAVaultWithoutAUsableSecret(?string $secretData): void
     {
         $userId = (int)$this->loginWithRole('operator')->id;

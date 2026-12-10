@@ -22,6 +22,7 @@ use yii\web\BadRequestHttpException;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * How an inbound trigger call presents its token, with the real launch
@@ -58,9 +59,7 @@ class TriggerControllerTokenTransportTest extends WebControllerTestCase
 
     // ── Transports ───────────────────────────────────────────────────────────
 
-    /**
-     * @dataProvider transportProvider
-     */
+    #[DataProvider('transportProvider')]
     public function testFireTakesTheTokenFromEveryTransportAndAuditsHowItCame(string $transport): void
     {
         $user = $this->createUserWithRole('trigger_user', 'operator');
@@ -79,9 +78,7 @@ class TriggerControllerTokenTransportTest extends WebControllerTestCase
         $this->assertStringNotContainsString($raw, (string)json_encode($fired->attributes), 'the audit never holds the token');
     }
 
-    /**
-     * @dataProvider transportProvider
-     */
+    #[DataProvider('transportProvider')]
     public function testFireWorkflowTakesTheTokenFromEveryTransportAndAuditsHowItCame(string $transport): void
     {
         $user = $this->createUserWithRole('trigger_user', 'operator');
@@ -165,9 +162,9 @@ class TriggerControllerTokenTransportTest extends WebControllerTestCase
      * Regression: an empty ?token= answered 404 and notified operators of an
      * invalid token; token[]=x is no token either.
      *
-     * @dataProvider missingTokenProvider
      * @param callable(\yii\web\Request): void $present
      */
+    #[DataProvider('missingTokenProvider')]
     public function testACallWithoutAUsableTokenIs400(string $action, callable $present): void
     {
         /** @var \yii\web\Request $request */
@@ -198,9 +195,7 @@ class TriggerControllerTokenTransportTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider unknownTokenProvider
-     */
+    #[DataProvider('unknownTokenProvider')]
     public function testAnUnknownTokenIs404AndNotifiesWithItsFirstSixCharactersOnly(string $action, string $transport): void
     {
         $unknown = 'abcdef' . str_repeat('0', 58);
@@ -245,9 +240,7 @@ class TriggerControllerTokenTransportTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider headerTransportProvider
-     */
+    #[DataProvider('headerTransportProvider')]
     public function testRegressionATokenInAHeaderLaunches(string $transport): void
     {
         $user = $this->createUserWithRole('trigger_user', 'operator');
@@ -384,9 +377,8 @@ class TriggerControllerTokenTransportTest extends WebControllerTestCase
      * That half needs the arguments in traces, which phpunit.xml keeps
      * (zend.exception_ignore_args = 0); with the setting On, an action
      * that took the path as its argument would pass as well (fix round 4).
-     *
-     * @dataProvider verbProvider
      */
+    #[DataProvider('verbProvider')]
     public function testAnyOtherPathIs404WithoutEchoingIt(string $verb): void
     {
         $path = 'fire/' . str_repeat('c0ffee', 10) . 'beef';

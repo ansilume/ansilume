@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\tests\unit\docker;
 
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: the Ansible deploy role's nginx template drifted from
@@ -34,9 +35,7 @@ class NginxConfigParityTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider directiveProvider
-     */
+    #[DataProvider('directiveProvider')]
     public function testDeployTemplateMatchesTheImageConfig(string $directive): void
     {
         $root = dirname(__DIR__, 3);

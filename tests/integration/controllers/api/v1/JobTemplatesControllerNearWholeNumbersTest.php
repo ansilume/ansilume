@@ -14,6 +14,7 @@ use app\models\User;
 use app\tests\integration\controllers\SendsJsonNumbers;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A whole-number field of POST and PUT /api/v1/job-templates sent as a JSON
@@ -85,9 +86,8 @@ class JobTemplatesControllerNearWholeNumbersTest extends WebControllerTestCase
     /**
      * Regression: "verbosity": 4.999999999999999 created a template at
      * verbosity 4.
-     *
-     * @dataProvider nearWholeNumberProvider
      */
+    #[DataProvider('nearWholeNumberProvider')]
     public function testRegressionACreateWithANumberWhoseTextReadsAsAWholeNumberIs422(string $field, string $number): void
     {
         $audits = $this->templateAuditCount();
@@ -125,9 +125,8 @@ class JobTemplatesControllerNearWholeNumbersTest extends WebControllerTestCase
      * Regression: such an ID named the project or inventory of its text, or
      * of its truncation, and created the template there. It is refused as
      * a fraction of the ID is, which the text shows.
-     *
-     * @dataProvider idProvider
      */
+    #[DataProvider('idProvider')]
     public function testRegressionAnIdWhoseTextReadsAsAnIdIsRefusedAsAFractionIs(string $field, string $where): void
     {
         $id = $field === 'project_id' ? (int)$this->project->id : (int)$this->inventory->id;

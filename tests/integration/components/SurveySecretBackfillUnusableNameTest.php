@@ -9,6 +9,7 @@ use app\components\SurveySecrets;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\ScheduleAnswerFixtures;
 use app\tests\unit\components\UnusablePasswordNames;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * m000081 (SurveySecretBackfill::runMigration()) lists a job template whose
@@ -58,8 +59,17 @@ class SurveySecretBackfillUnusableNameTest extends DbTestCase
     }
 
     /**
-     * @dataProvider unicodeNameProvider
+     * The names of {@see unicodeNameProvider()} without their quoted form,
+     * which the migration's messages do not show.
+     *
+     * @return array<string, array{0: string}>
      */
+    public static function unusableNameProvider(): array
+    {
+        return array_map(static fn (array $case): array => [$case[0]], self::unicodeNameProvider());
+    }
+
+    #[DataProvider('unusableNameProvider')]
     public function testTheMigrationListsTheTemplateAndSealsOnlyTheAnswerUnderItsExactName(string $name): void
     {
         $userId = (int)$this->createUser('backfill-unusable')->id;

@@ -15,6 +15,7 @@ use app\services\WorkflowStepReorderService;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Module;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Where the Add Step form of the workflow template page puts a new step.
@@ -141,9 +142,9 @@ class WorkflowTemplateStepOrderTest extends WebControllerTestCase
      * A Position left empty or out puts the step after the current last
      * step.
      *
-     * @dataProvider emptyPositionProvider
      * @param array<string, mixed> $position
      */
+    #[DataProvider('emptyPositionProvider')]
     public function testAPositionLeftEmptyOrOutPutsTheStepAtTheEnd(array $position, bool $json): void
     {
         $s = $this->teamScope();
@@ -265,9 +266,8 @@ class WorkflowTemplateStepOrderTest extends WebControllerTestCase
      * The form has no Step Order since 2.11, and a posted one, whatever its
      * value, is ignored: the step goes where the Position says (the end
      * here), and nothing answers 500.
-     *
-     * @dataProvider postedStepOrderProvider
      */
+    #[DataProvider('postedStepOrderProvider')]
     public function testRegressionAPostedStepOrderIsIgnoredNeverA500(mixed $order, bool $json): void
     {
         $s = $this->teamScope();

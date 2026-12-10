@@ -54,7 +54,7 @@ class RunnersController extends BaseApiController
 
         $page = $this->requestedPage();
 
-        /** @var Runner[] $runners */
+        /** @var list<Runner> $runners */
         $runners = $this->modelsOfPage($dp, $page);
         $reregistrations = $this->reregistrations(array_map(static fn (Runner $r): int => (int)$r->id, $runners));
 

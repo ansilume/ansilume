@@ -10,6 +10,7 @@ use yii\db\BaseActiveRecord;
 use yii\helpers\Json;
 use yii\web\AssetManager;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The branch of a git project (scm_branch) cannot start with "-" nor hold
@@ -42,9 +43,7 @@ class ProjectBranchFormatTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider acceptedBranchProvider
-     */
+    #[DataProvider('acceptedBranchProvider')]
     public function testABranchThatStartsWithNoDashAndHoldsNoWhitespaceIsAccepted(string $branch): void
     {
         $project = $this->project($branch);
@@ -85,9 +84,8 @@ class ProjectBranchFormatTest extends TestCase
 
     /**
      * regression: the old model accepted each of these branches.
-     *
-     * @dataProvider refusedBranchProvider
      */
+    #[DataProvider('refusedBranchProvider')]
     public function testRegressionABranchThatStartsWithADashOrHoldsWhitespaceIsRefused(string $branch): void
     {
         $project = $this->project($branch);
@@ -105,9 +103,8 @@ class ProjectBranchFormatTest extends TestCase
      * typed under Git and then hidden by switching the form to Manual (no
      * SCM), or one stored through the API before 2.11.0, kept a manual
      * project from being saved, with the error on a field the form hides.
-     *
-     * @dataProvider refusedBranchProvider
      */
+    #[DataProvider('refusedBranchProvider')]
     public function testRegressionTheBranchOfAManualProjectIsNotChecked(string $branch): void
     {
         $project = $this->project($branch, Project::SCM_TYPE_MANUAL);
@@ -174,9 +171,7 @@ class ProjectBranchFormatTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider emptyBranchProvider
-     */
+    #[DataProvider('emptyBranchProvider')]
     public function testAnEmptyBranchIsNotCheckedForTheFormat(?string $branch): void
     {
         $project = $this->project($branch);
@@ -222,10 +217,10 @@ class ProjectBranchFormatTest extends TestCase
 
     private function project(mixed $branch, string $scmType = Project::SCM_TYPE_GIT): Project
     {
-        $project = $this->getMockBuilder(Project::class)
+        $project = $this->getStubBuilder(Project::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $project->method('attributes')->willReturn(
             ['id', 'name', 'description', 'scm_type', 'scm_url', 'scm_branch',
              'local_path', 'scm_credential_id', 'status', 'last_synced_at',

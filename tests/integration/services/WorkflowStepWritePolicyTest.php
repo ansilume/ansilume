@@ -12,6 +12,7 @@ use app\models\WorkflowStep;
 use app\models\WorkflowTemplate;
 use app\services\ApprovalRuleAssignmentPolicy;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Rule 12 on the step write path (contract C6): the steps of a workflow with
@@ -71,9 +72,7 @@ class WorkflowStepWritePolicyTest extends DbTestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider ruleProvider
-     */
+    #[DataProvider('ruleProvider')]
     public function testEveryRowOfTheRule(string $action, string $kind, string $role, ?string $refusal): void
     {
         $workflow = $this->workflowOf($kind);

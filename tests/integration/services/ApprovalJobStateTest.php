@@ -13,6 +13,7 @@ use app\services\ApprovalJobState;
 use app\services\ApprovalSettlement;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * ApprovalJobState for jobs without a job template. An approval step's
@@ -94,9 +95,8 @@ class ApprovalJobStateTest extends DbTestCase
     /**
      * A template-less job of a step running in an active run waits only as
      * the placeholder of an approval step.
-     *
-     * @dataProvider stepProvider
      */
+    #[DataProvider('stepProvider')]
     public function testATemplateLessJobOfAWorkflowStepWaitsOnlyAsAnApprovalPlaceholder(
         ?string $snapshotType,
         ?string $liveType,

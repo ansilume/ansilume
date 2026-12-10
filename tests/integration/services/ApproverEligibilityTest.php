@@ -18,6 +18,7 @@ use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\rbac\DbManager;
 use yii\rbac\Role;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Who may decide on an approval: listed, active, a superadmin or holding
@@ -126,9 +127,8 @@ class ApproverEligibilityTest extends DbTestCase
     /**
      * A superadmin or admin launcher is no exception: nobody approves their
      * own launch.
-     *
-     * @dataProvider launcherKinds
      */
+    #[DataProvider('launcherKinds')]
     public function testTheLauncherNeverDecidesOnTheirOwnJob(string $kind): void
     {
         $launcher = $kind === 'superadmin' ? $this->superadmin() : (int)$this->createUserWithRole('launcher', $kind)->id;

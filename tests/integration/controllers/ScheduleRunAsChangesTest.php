@@ -16,6 +16,7 @@ use app\services\ScheduleSecrets;
 use app\tests\integration\ScheduleAnswerFixtures;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What makes a schedule run as the user who changes it, through the edit
@@ -90,9 +91,9 @@ class ScheduleRunAsChangesTest extends WebControllerTestCase
      * Regression: editing another user's schedule let the editor approve its
      * job: the form kept the schedule's creator, whatever the editor changed.
      *
-     * @dataProvider armingFormProvider
      * @param array<string, string> $fields
      */
+    #[DataProvider('armingFormProvider')]
     public function testAFormChangeOfWhatOrWhenItRunsMakesItRunAsTheEditor(array $fields): void
     {
         $this->submitForm($this->withAnotherTemplate($fields));
@@ -127,9 +128,9 @@ class ScheduleRunAsChangesTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider keepingFormProvider
      * @param array<string, string> $fields
      */
+    #[DataProvider('keepingFormProvider')]
     public function testAFormSaveThatChangesNothingThatRunsKeepsTheOwner(array $fields): void
     {
         $this->submitForm($fields);
@@ -175,9 +176,9 @@ class ScheduleRunAsChangesTest extends WebControllerTestCase
      * Regression: editing another user's schedule let the editor approve its
      * job: PUT kept the schedule's creator, whatever the caller changed.
      *
-     * @dataProvider armingBodyProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('armingBodyProvider')]
     public function testAnApiChangeOfWhatOrWhenItRunsMakesItRunAsTheCaller(array $body): void
     {
         $data = $this->put($this->withAnotherTemplate($body));
@@ -214,9 +215,9 @@ class ScheduleRunAsChangesTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider keepingBodyProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('keepingBodyProvider')]
     public function testAnApiSaveThatChangesNothingThatRunsKeepsTheOwner(array $body): void
     {
         if (($body['job_template_id'] ?? null) === 'SAME_TEMPLATE') {

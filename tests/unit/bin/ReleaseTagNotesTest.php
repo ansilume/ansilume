@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\tests\unit\bin;
 
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * bin/release --notes puts a text into the annotated tag, below its subject
@@ -79,8 +80,8 @@ class ReleaseTagNotesTest extends TestCase
      * commits, tags or pushes anything.
      *
      * @param list<string> $args
-     * @dataProvider refusedArgumentsProvider
      */
+    #[DataProvider('refusedArgumentsProvider')]
     public function testRefusedArgumentsChangeNothing(array $args): void
     {
         $head = $this->repository->git(['rev-parse', 'HEAD']);

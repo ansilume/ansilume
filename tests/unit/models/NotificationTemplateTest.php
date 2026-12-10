@@ -12,10 +12,10 @@ class NotificationTemplateTest extends TestCase
 {
     private function makeModel(array $attrs = []): NotificationTemplate
     {
-        $m = $this->getMockBuilder(NotificationTemplate::class)
+        $m = $this->getStubBuilder(NotificationTemplate::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $m->method('attributes')->willReturn(
             ['id', 'name', 'description', 'channel', 'config', 'subject_template',
              'body_template', 'events', 'created_by', 'created_at', 'updated_at']

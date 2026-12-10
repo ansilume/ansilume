@@ -19,6 +19,7 @@ use app\tests\integration\TeamScopeFixtures;
 use yii\log\Logger;
 use yii\web\JsonParser;
 use yii\web\Request;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: an integer field of POST and PUT /api/v1/job-templates sent as
@@ -92,9 +93,7 @@ class JobTemplatesControllerIntRangeTest extends WebControllerTestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testACreateWithANumberBeyondTheIntRangeIs422AndWritesNothing(string $field, string $number): void
     {
         $this->loginAs($this->admin);
@@ -111,9 +110,7 @@ class JobTemplatesControllerIntRangeTest extends WebControllerTestCase
         $this->assertSame([], $errors, 'nothing was logged as an error');
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAnUpdateWithANumberBeyondTheIntRangeIs422AndWritesNothing(string $field, string $number): void
     {
         $template = $this->template(null);
@@ -151,9 +148,8 @@ class JobTemplatesControllerIntRangeTest extends WebControllerTestCase
      * one: the lock refuses it before validation. (Up to PHP 8.4 the cast
      * wrapped it to another int, a change too, but made 1e999 0, which a
      * field stored as 0 took for no change.)
-     *
-     * @dataProvider lockedFieldProvider
      */
+    #[DataProvider('lockedFieldProvider')]
     public function testTheLockOfAGatedTemplateRefusesSuchANumberFirst(string $field, string $number): void
     {
         $operator = $this->createUserWithRole('api-ir-operator', 'operator');
@@ -208,9 +204,9 @@ class JobTemplatesControllerIntRangeTest extends WebControllerTestCase
      * a review found that they said the lock's 403 always came before these
      * 422s. Nothing is written and nothing is audited either way.
      *
-     * @dataProvider valueTheCastReadsAsTheStoredOneProvider
      * @param array<string, int> $stored
      */
+    #[DataProvider('valueTheCastReadsAsTheStoredOneProvider')]
     public function testTheLockTakesAValueThatTheCastReadsAsTheStoredOneForNoChange(string $json, array $stored, int $status, string $message): void
     {
         $operator = $this->createUserWithRole('api-ir-cast-operator', 'operator');
@@ -326,9 +322,7 @@ class JobTemplatesControllerIntRangeTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider wholeNumberProvider
-     */
+    #[DataProvider('wholeNumberProvider')]
     public function testAWholeNumberKeepsItsAnswer(string $field, string $number): void
     {
         $this->loginAs($this->admin);
@@ -390,9 +384,7 @@ class JobTemplatesControllerIntRangeTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noWholeNumberProvider
-     */
+    #[DataProvider('noWholeNumberProvider')]
     public function testAValueThatIsNoWholeNumberIs422(string $value, string $message): void
     {
         $template = $this->template(null);
@@ -433,9 +425,7 @@ class JobTemplatesControllerIntRangeTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider emptyValueProvider
-     */
+    #[DataProvider('emptyValueProvider')]
     public function testAnEmptyValueKeepsItsAnswer(string $field, string $value, int $status, ?string $message): void
     {
         $template = $this->template(null);

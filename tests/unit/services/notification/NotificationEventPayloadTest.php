@@ -8,6 +8,7 @@ use app\models\NotificationTemplate;
 use app\services\notification\NotificationEventPayload;
 use app\tests\integration\controllers\api\v1\OpenApiSchemaAssertions;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The event payload of the webhook channel ({"payload": "event"}): the
@@ -214,11 +215,11 @@ class NotificationEventPayloadTest extends TestCase
      * The events of projects, schedules, runners and triggers carry their
      * object, a schedule's job template from the refs.
      *
-     * @dataProvider objectEvents
      * @param array<string, string> $variables
      * @param array<string, int> $refs
      * @param array<string, mixed> $object
      */
+    #[DataProvider('objectEvents')]
     public function testEveryOtherGroupCarriesItsObject(string $event, array $variables, array $refs, string $name, array $object): void
     {
         $payload = NotificationEventPayload::build($event, $variables + ['app.url' => self::BASE, 'event_id' => self::EVENT_ID], $refs);
@@ -303,9 +304,8 @@ class NotificationEventPayloadTest extends TestCase
      * An object whose ID the variables do not hold is left out, rather than
      * sent without an ID: such as an event of a delivery written before
      * its producer named the object.
-     *
-     * @dataProvider eventsWithoutTheirObject
      */
+    #[DataProvider('eventsWithoutTheirObject')]
     public function testAnObjectWithoutItsIdIsLeftOut(string $event): void
     {
         $payload = NotificationEventPayload::build($event, ['app.url' => self::BASE, 'event' => $event, 'job.status' => 'failed', 'schedule.name' => 'Nightly'], []);

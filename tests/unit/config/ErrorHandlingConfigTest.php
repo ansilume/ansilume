@@ -8,6 +8,7 @@ use app\components\ConsoleErrorHandler;
 use app\components\QueueLogBehavior;
 use app\components\WebErrorHandler;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Guard: every application config logs uncaught database errors without
@@ -47,9 +48,7 @@ class ErrorHandlingConfigTest extends TestCase
         return ['console' => ['console.php'], 'tests (a console application)' => ['test.php']];
     }
 
-    /**
-     * @dataProvider consoleConfigProvider
-     */
+    #[DataProvider('consoleConfigProvider')]
     public function testTheConsoleUsesItsErrorHandler(string $file): void
     {
         $this->assertSame(['class' => ConsoleErrorHandler::class], $this->components($file)['errorHandler'] ?? null);
@@ -69,9 +68,8 @@ class ErrorHandlingConfigTest extends TestCase
     /**
      * Each queue that a worker of the console runs logs its jobs with
      * QueueLogBehavior.
-     *
-     * @dataProvider workerQueueProvider
      */
+    #[DataProvider('workerQueueProvider')]
     public function testTheQueueWorkersLogJobsWithTheQueueLogBehavior(string $id): void
     {
         $queue = $this->components('console.php')[$id] ?? null;
@@ -93,9 +91,8 @@ class ErrorHandlingConfigTest extends TestCase
      * pushes jobs, and the tests run none, so neither has one now. Every
      * queue of the application counts, the notification queue as the queue
      * of project syncs.
-     *
-     * @dataProvider configProvider
      */
+    #[DataProvider('configProvider')]
     public function testEveryQueueLogBehaviourIsTheQueueLogBehavior(string $file): void
     {
         $queues = array_filter(

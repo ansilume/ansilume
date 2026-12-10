@@ -11,6 +11,7 @@ use app\models\WorkflowTemplate;
 use app\services\notification\NotificationIdentity;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Whom a notification template delivers as (NotificationIdentity): the user
@@ -50,11 +51,11 @@ class NotificationIdentityTest extends DbTestCase
      * Changing a key that says where the template delivers, of any channel,
      * makes the editor the user it delivers as, recorded as {from, to}.
      *
-     * @dataProvider destinationChanges
      *
      * @param array<string, mixed> $stored
      * @param array<string, mixed> $submitted
      */
+    #[DataProvider('destinationChanges')]
     public function testEditingTheDestinationMakesTheEditorTheIdentity(string $channel, array $stored, array $submitted): void
     {
         $template = $this->adminTemplate($channel, $stored);
@@ -122,11 +123,11 @@ class NotificationIdentityTest extends DbTestCase
      * map are the same, a scalar is compared by its text, as the channels
      * read it, and a map whatever the order of its keys.
      *
-     * @dataProvider sameDestinations
      *
      * @param array<string, mixed> $stored
      * @param array<string, mixed> $submitted
      */
+    #[DataProvider('sameDestinations')]
     public function testRegressionTheSameDestinationInAnotherShapeKeepsTheIdentity(string $channel, array $stored, array $submitted): void
     {
         $template = $this->adminTemplate($channel, $stored);
@@ -196,10 +197,10 @@ class NotificationIdentityTest extends DbTestCase
      * the events and a save that changes nothing keep the user it delivers
      * as.
      *
-     * @dataProvider keepingChanges
      *
      * @param array<string, mixed> $attributes
      */
+    #[DataProvider('keepingChanges')]
     public function testRenamingKeepsTheIdentity(array $attributes): void
     {
         $template = $this->adminTemplate('webhook', ['url' => 'https://hooks.example.com/a', 'headers' => ['Authorization' => 'Bearer a']]);
@@ -233,10 +234,10 @@ class NotificationIdentityTest extends DbTestCase
      * What the template delivers: its channel, its events, its level, its
      * workflow scope and its workflow filter.
      *
-     * @dataProvider whatChanges
      *
      * @param array<string, mixed> $attributes
      */
+    #[DataProvider('whatChanges')]
     public function testChangingWhatItDeliversMakesTheEditorTheIdentity(array $attributes): void
     {
         $template = $this->adminTemplate('email', ['emails' => ['ops@example.com']]);

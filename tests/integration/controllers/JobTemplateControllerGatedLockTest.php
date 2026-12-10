@@ -24,6 +24,7 @@ use yii\web\AssetManager;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What a gated job template runs is for admins, in the web UI: an operator
@@ -151,9 +152,8 @@ class JobTemplateControllerGatedLockTest extends WebControllerTestCase
     /**
      * A forged post (the locked form disables these fields) is refused with
      * 403 before anything is saved, the rename sent with it too.
-     *
-     * @dataProvider lockedChangeProvider
      */
+    #[DataProvider('lockedChangeProvider')]
     public function testAnyOtherChangeOfAGatedTemplateIsA403AndSavesNothing(string $change): void
     {
         $before = $this->snapshot($this->template);
@@ -341,9 +341,7 @@ class JobTemplateControllerGatedLockTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider pageNoticeProvider
-     */
+    #[DataProvider('pageNoticeProvider')]
     public function testThePageTellsWhoMayNotChangeWhatTheTemplateRuns(string $role, bool $gated, bool $notice): void
     {
         $template = $gated ? $this->template : $this->template(null);

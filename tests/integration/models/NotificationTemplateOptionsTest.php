@@ -11,6 +11,7 @@ use app\models\WorkflowTemplate;
 use app\services\notification\ChannelDefinition;
 use app\services\notification\ChannelRegistry;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The options of a notification template from migration m000091: its
@@ -85,9 +86,7 @@ class NotificationTemplateOptionsTest extends DbTestCase
         $this->assertSame(NotificationTemplate::WORKFLOW_SCOPE_ALL, $stored->workflow_scope);
     }
 
-    /**
-     * @dataProvider validOptions
-     */
+    #[DataProvider('validOptions')]
     public function testEveryLevelAndScopeIsValid(string $level, string $scope): void
     {
         $template = $this->newTemplate();
@@ -112,9 +111,8 @@ class NotificationTemplateOptionsTest extends DbTestCase
      * Only the listed words: in another case, as another type (a JSON
      * true is no level, as a loose comparison with 'all' would take it),
      * or as a list.
-     *
-     * @dataProvider invalidOptions
      */
+    #[DataProvider('invalidOptions')]
     public function testValidationRefusesAnotherLevelOrScope(string $attribute, mixed $value): void
     {
         $template = $this->newTemplate();

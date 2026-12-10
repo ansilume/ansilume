@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\ApproverConfigIds;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * ApproverConfigIds reads the team and the users that an approval rule's
@@ -26,9 +27,7 @@ class ApproverConfigIdsTest extends TestCase
         return ['an int' => [7], 'digits' => ['7'], 'a leading zero' => ['07'], 'a plus sign' => ['+7'], 'a whole float' => [7.0]];
     }
 
-    /**
-     * @dataProvider idProvider
-     */
+    #[DataProvider('idProvider')]
     public function testEveryFormOfAnIdNamesThatTeamAndUser(mixed $id): void
     {
         $this->assertSame(7, ApproverConfigIds::teamOf(['team_id' => $id]));
@@ -61,9 +60,7 @@ class ApproverConfigIdsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider noIdProvider
-     */
+    #[DataProvider('noIdProvider')]
     public function testAnyOtherValueNamesNobody(mixed $value): void
     {
         $this->assertNull(ApproverConfigIds::teamOf(['team_id' => $value]));

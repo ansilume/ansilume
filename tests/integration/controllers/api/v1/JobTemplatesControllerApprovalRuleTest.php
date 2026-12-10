@@ -19,6 +19,7 @@ use app\tests\integration\RestoresComponents;
 use app\tests\integration\services\RecordingNotificationDispatcher;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\NotFoundHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The approval rule of job templates in the REST API (only users who may
@@ -85,9 +86,8 @@ class JobTemplatesControllerApprovalRuleTest extends WebControllerTestCase
     /**
      * Regression: an operator could set or remove a template's approval rule
      * through the API, removing the gate of every launch.
-     *
-     * @dataProvider changedRuleProvider
      */
+    #[DataProvider('changedRuleProvider')]
     public function testAnOperatorCannotChangeOrRemoveTheRule(string $change): void
     {
         $template = $this->gatedTemplate();
@@ -117,9 +117,7 @@ class JobTemplatesControllerApprovalRuleTest extends WebControllerTestCase
         return ['as a number' => ['int'], 'as text' => ['string']];
     }
 
-    /**
-     * @dataProvider sameRuleProvider
-     */
+    #[DataProvider('sameRuleProvider')]
     public function testAnOperatorMaySendTheStoredRuleAgain(string $form): void
     {
         $template = $this->gatedTemplate();
@@ -189,9 +187,7 @@ class JobTemplatesControllerApprovalRuleTest extends WebControllerTestCase
         return ['a superadmin' => ['superadmin'], 'a custom role with approval-rule.update' => ['custom']];
     }
 
-    /**
-     * @dataProvider assignerProvider
-     */
+    #[DataProvider('assignerProvider')]
     public function testEveryHolderOfTheAssignPermissionMayChangeTheRule(string $kind): void
     {
         $template = $this->gatedTemplate();
@@ -223,9 +219,7 @@ class JobTemplatesControllerApprovalRuleTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidRuleProvider
-     */
+    #[DataProvider('invalidRuleProvider')]
     public function testAnInvalidRuleIs422(mixed $submitted, string $message): void
     {
         $template = $this->gatedTemplate();

@@ -15,6 +15,7 @@ use app\services\WorkflowStepChangeSummary;
 use app\services\WorkflowStepRouter;
 use app\services\WorkflowStepWriteService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The warnings of a step change (WorkflowStepChangeSummary, the web's
@@ -65,9 +66,9 @@ class WorkflowStepChangeWarningsTest extends DbTestCase
      * Steps Build and Deploy; Build's branches $branches, where -1 stands
      * for Deploy. The admin adds an approval step after Build.
      *
-     * @dataProvider skippingBranchProvider
      * @param array<string, int|null> $branches
      */
+    #[DataProvider('skippingBranchProvider')]
     public function testRegressionAnApprovalStepAddedAfterABranchThatLeadsPastItWarns(array $branches): void
     {
         [$build, $deploy] = [$this->jobStep('Build', 10), $this->jobStep('Deploy', 20)];

@@ -6,6 +6,7 @@ namespace app\tests\unit\docker;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: every service, the bundled runners included, shared one Docker
@@ -58,9 +59,7 @@ class ComposeIsolationTest extends TestCase
         return ['build' => [false], 'prebuilt' => [true]];
     }
 
-    /**
-     * @dataProvider composeFileProvider
-     */
+    #[DataProvider('composeFileProvider')]
     public function testRunnersOnlyJoinTheRunnersNetwork(string $file): void
     {
         $compose = $this->compose($file);
@@ -86,9 +85,7 @@ class ComposeIsolationTest extends TestCase
         $this->assertNotTrue($compose['networks']['runners']['internal'] ?? false, 'playbooks need outbound access');
     }
 
-    /**
-     * @dataProvider composeFileProvider
-     */
+    #[DataProvider('composeFileProvider')]
     public function testOnlyNginxBridgesBothNetworks(string $file): void
     {
         $compose = $this->compose($file);
@@ -102,9 +99,7 @@ class ComposeIsolationTest extends TestCase
         }
     }
 
-    /**
-     * @dataProvider composeFileProvider
-     */
+    #[DataProvider('composeFileProvider')]
     public function testRedisRequiresThePasswordWhenOneIsSet(string $file): void
     {
         $redis = $this->compose($file)['services']['redis'];
@@ -127,9 +122,8 @@ class ComposeIsolationTest extends TestCase
      * job/reclaim-stale must stay out of the loop until runners report
      * progress while a job runs: today a healthy job that prints nothing for
      * JOB_PROGRESS_TIMEOUT seconds would be failed by the sweep.
-     *
-     * @dataProvider composeFileProvider
      */
+    #[DataProvider('composeFileProvider')]
     public function testScheduleRunnerRunsTheSafePeriodicTasks(string $file): void
     {
         $command = implode(' ', (array)$this->compose($file)['services']['schedule-runner']['command']);
@@ -154,9 +148,8 @@ class ComposeIsolationTest extends TestCase
      * Regression: in the deploy role's default build mode the runners
      * bind-mounted the install directory read-write, so a playbook could read
      * .env and change the PHP code that php-fpm executes.
-     *
-     * @dataProvider deployModeProvider
      */
+    #[DataProvider('deployModeProvider')]
     public function testDeployRunnersAreIsolated(bool $prebuilt): void
     {
         $compose = $this->renderDeployTemplate($prebuilt);
@@ -242,9 +235,7 @@ class ComposeIsolationTest extends TestCase
         $this->assertArrayHasKey('web_assets', $compose['volumes']);
     }
 
-    /**
-     * @dataProvider deployModeProvider
-     */
+    #[DataProvider('deployModeProvider')]
     public function testDeployRedisAndScheduleRunner(bool $prebuilt): void
     {
         $services = $this->renderDeployTemplate($prebuilt)['services'];

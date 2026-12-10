@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\tests\unit\bin;
 
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Runs the real report_runner_transport() from bin/diagnose in bash, with
@@ -64,9 +65,7 @@ class DiagnoseRunnerTransportTest extends TestCase
         return ['not seen since the upgrade' => [''], 'unexpected value' => ['carrier-pigeon']];
     }
 
-    /**
-     * @dataProvider unknownTransportProvider
-     */
+    #[DataProvider('unknownTransportProvider')]
     public function testAnUnknownTransportIsInformational(string $transport): void
     {
         $this->assertSame(
@@ -89,9 +88,7 @@ class DiagnoseRunnerTransportTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider plaintextAgeProvider
-     */
+    #[DataProvider('plaintextAgeProvider')]
     public function testRecentPlainHttpAsksForCredentialRotationAfterTheFix(string $age, bool $rotate): void
     {
         $expected = ["  ✓ Runner 'edge-4' (remote): HTTPS"];

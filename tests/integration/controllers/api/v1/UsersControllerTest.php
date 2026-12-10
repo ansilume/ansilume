@@ -13,6 +13,7 @@ use app\services\UserDeletionService;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\CountsQueries;
 use yii\rbac\DbManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integration tests for the Users API controller.
@@ -405,9 +406,8 @@ class UsersControllerTest extends WebControllerTestCase
      * regression: POST /api/v1/users ignored a role that is not a string: it
      * created the user without a role and answered 201, as if the role had
      * been taken. Now it answers 422 and creates nothing.
-     *
-     * @dataProvider roleThatIsNotAStringProvider
      */
+    #[DataProvider('roleThatIsNotAStringProvider')]
     public function testRegressionCreatingAUserWithARoleThatIsNotAStringIs422AndCreatesNothing(mixed $role): void
     {
         $this->authenticateWithAdmin();
@@ -426,9 +426,8 @@ class UsersControllerTest extends WebControllerTestCase
      * string: it saved the rest of the request, kept the roles and answered
      * 200, as if the role had been taken. Now it answers 422 and changes
      * nothing.
-     *
-     * @dataProvider roleThatIsNotAStringProvider
      */
+    #[DataProvider('roleThatIsNotAStringProvider')]
     public function testRegressionUpdatingAUserWithARoleThatIsNotAStringIs422AndChangesNothing(mixed $role): void
     {
         $this->authenticateWithAdmin();
@@ -465,9 +464,8 @@ class UsersControllerTest extends WebControllerTestCase
      * (UserForm::roleOptions()): a name in another case or with spaces names
      * no role, although the database, which compares names without regard
      * to case or trailing spaces, finds admin for some of them.
-     *
-     * @dataProvider roleNamedInexactlyProvider
      */
+    #[DataProvider('roleNamedInexactlyProvider')]
     public function testARoleNameIsComparedExactly(string $role): void
     {
         $this->authenticateWithAdmin();
@@ -495,9 +493,8 @@ class UsersControllerTest extends WebControllerTestCase
     /**
      * null and '' leave the roles alone, as no "role" does: POST assigns
      * none, PUT keeps the user's roles and saves the rest of the request.
-     *
-     * @dataProvider noRoleProvider
      */
+    #[DataProvider('noRoleProvider')]
     public function testANullOrEmptyRoleLeavesTheRolesAlone(?string $role): void
     {
         $this->authenticateWithAdmin();
@@ -1014,9 +1011,8 @@ class UsersControllerTest extends WebControllerTestCase
      * gives them, removed the approver role; a client that sent back the
      * role it read kept only the first by name. A role the user has keeps
      * every role assigned to them.
-     *
-     * @dataProvider secondRoleProvider
      */
+    #[DataProvider('secondRoleProvider')]
     public function testRegressionARoleTheUserHasKeepsEveryAssignedRole(string $prefix): void
     {
         $this->authenticateWithAdmin();

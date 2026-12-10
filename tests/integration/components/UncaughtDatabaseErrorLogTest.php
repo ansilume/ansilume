@@ -19,6 +19,7 @@ use yii\queue\Queue;
 use yii\queue\redis\Queue as RedisQueue;
 use yii\redis\SocketException;
 use yii\web\NotFoundHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * An uncaught exception is logged by the error handler of config/web.php or
@@ -83,9 +84,8 @@ class UncaughtDatabaseErrorLogTest extends TestCase
 
     /**
      * Regression: an uncaught database error was logged with its SQL (web).
-     *
-     * @dataProvider databaseErrorProvider
      */
+    #[DataProvider('databaseErrorProvider')]
     public function testRegressionTheWebErrorHandlerLoggedADatabaseErrorWithItsSql(\Throwable $error, string $category, string $expected): void
     {
         $handler = $this->handler('web.php');
@@ -98,9 +98,8 @@ class UncaughtDatabaseErrorLogTest extends TestCase
     /**
      * Regression: an uncaught database error was logged with its SQL
      * (console: schedule/run, maintenance/run, migrations, the workers).
-     *
-     * @dataProvider databaseErrorProvider
      */
+    #[DataProvider('databaseErrorProvider')]
     public function testRegressionTheConsoleErrorHandlerLoggedADatabaseErrorWithItsSql(\Throwable $error, string $category, string $expected): void
     {
         $handler = $this->handler('console.php');
@@ -114,9 +113,8 @@ class UncaughtDatabaseErrorLogTest extends TestCase
      * Regression: a queue job's database error was logged with its SQL.
      * The log line keeps yii2-queue's form, and the event keeps the error
      * for every other handler.
-     *
-     * @dataProvider databaseErrorProvider
      */
+    #[DataProvider('databaseErrorProvider')]
     public function testRegressionTheQueueLoggedADatabaseErrorOfAJobWithItsSql(\Throwable $error, string $category, string $expected): void
     {
         $event = $this->jobEvent($error);

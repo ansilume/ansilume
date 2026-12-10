@@ -21,6 +21,7 @@ use app\services\WorkflowCancellationService;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\CountsQueries;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The run page's data, as the page renders it and the poll answers it: the
@@ -151,9 +152,9 @@ class PollPayloadTest extends WebControllerTestCase
      * Resume only while the run is paused, Cancel until it has finished, and
      * each only for a viewer who may use it.
      *
-     * @dataProvider actionData
      * @param array{resume: bool, cancel: bool} $expected
      */
+    #[DataProvider('actionData')]
     public function testTheActionsSayWhatTheViewerCanDoNow(string $status, string $state, bool $mayResume, bool $mayCancel, array $expected): void
     {
         $finished = $status !== WorkflowJob::STATUS_RUNNING;

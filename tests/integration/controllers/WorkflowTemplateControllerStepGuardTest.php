@@ -33,6 +33,7 @@ use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The steps of a workflow in the web UI: gated steps (approval steps, and
@@ -490,9 +491,7 @@ class WorkflowTemplateControllerStepGuardTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider refusedStepProvider
-     */
+    #[DataProvider('refusedStepProvider')]
     public function testTheStepRulesOfTheModelAreShownAsFlashes(string $case, string $message): void
     {
         $s = $this->teamScope();

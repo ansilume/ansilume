@@ -12,6 +12,7 @@ use app\components\RunnerSecretVars;
 use app\helpers\FileHelper;
 use app\tests\unit\components\SilentController;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Runs real ansible-playbook the way the runner does (PlaybookEnvironment,
@@ -179,9 +180,9 @@ class RunnerSecretVarsAnsibleTest extends TestCase
      * the log and in task names, and 12345678901234.5 as ********.5. They
      * arrive as the claim payload brings them, decoded from JSON.
      *
-     * @dataProvider resultFormatProvider
      * @param array<string, string> $env
      */
+    #[DataProvider('resultFormatProvider')]
     public function testFloatAnswersAreMaskedInEveryFormAnsiblePrintsThem(array $env, string $varLine): void
     {
         $answers = json_decode((string)json_encode(self::FLOAT_ANSWERS), true);
@@ -283,7 +284,7 @@ class RunnerSecretVarsAnsibleTest extends TestCase
         $cmd = ['ansible-playbook', '-i', 'localhost,', '-c', 'local', $playbook, ...$args];
 
         $posts = [];
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('post')->willReturnCallback(static function (string $path, array $body) use (&$posts): array {
             $posts[] = $body;
             return ['ok' => true];

@@ -237,12 +237,38 @@ not yet reviewed by GitHub.
 - [ ] **Yii 2.0.56** when released (DateValidator fix for PHP 8.5.12+), together
       with yii2-redis. **Yii 2.0 ends 2027-11-23** (security only since
       2026-11-23): put it on the roadmap.
+      Checked 2026-12-10: not released (latest 2.0.55 of 2026-05-09; master
+      "2.0.56 under development", the fix #21121 merged 2026-10-21). Ansilume
+      is not affected: the images have no intl, and both date rules
+      (`JobSearchForm`, `AnalyticsQuery`) use `php:Y-m-d`, which never reaches
+      `IntlDateFormatter`. 2.0.56 brings a session strict mode that asks the
+      session backend whether an ID exists (yii2-redis 2.1.3, already locked):
+      check it against `RedisSession` when it comes. Dependabot proposes it
+      (`~2.0.49`). yiiframework.com/release-cycle: >= 2.0.50 security fixes
+      only since 2026-11-23, end of life 2027-11-23.
+      Decided 2026-12-10 (user): stay on Yii 2.0.* until it is no longer
+      maintained (2027-11-23); no move to Yii 22 (yii2's next major, branch
+      `22.0`, PHP 8.3+, expected end of 2026) or Yii3 (a separate framework,
+      a rewrite) before then. Take the 2.0.x patch releases as they come.
 - [ ] **PHP 8.6**: blocked until ezyang/htmlpurifier releases `~8.6.0`; then
       phpredis/pcov through PIE or phpize (fpm images are ZTS, no PECL).
-- [ ] **Dev-tool majors**: PHPStan 2 (also fix `bin/tests-phpstan.sh`, which
+- [x] **Dev-tool majors**: PHPStan 2 (also fix `bin/tests-phpstan.sh`, which
       uses `|| true` and a marker instead of the exit code), PHPUnit 12.5/13.x
       (1,198 `@dataProvider` doc comments, 40 stub helpers), phpcs 4 (exit
       codes, STDERR), phpcpd 9 (PHP 8.4, new findings); unlocks PHP 8.4 syntax.
+      Done 2026-12-10: PHPStan 2.4.0 + strict-rules 2.1.3, PHPUnit 13.5.2,
+      phpcs 4.0.4, phpcpd 9.2.0; 1198 `@dataProvider` and 33 `@requires`
+      converted to attributes in 442 files; PHPStan 2 findings fixed (the
+      `ReflectionConstant::getAttributes()` workaround of `PhpDeprecations`
+      dropped, PHPStan 2.4 knows it); phpcpd 9 clones removed; the suites
+      judge phpcs 4's bit mask and PHPStan's exit code (docs/ci.md). It does
+      not unlock the new syntax yet: probe files of property hooks, asymmetric
+      visibility, `new Foo()->bar()` and `|>` pass `php -l`, PHPStan 2.4,
+      PHPUnit 13.5 (a stub and a mock of an interface with a property hook),
+      php-cs-fixer 3.95, PHPMD 3.0.0 and phpcpd 9.2.0, but phpcs 4.0.4 reports
+      false errors on a property hook with a body (here and in Scrutinizer's
+      `tests` node), and Scrutinizer's analyzer is untested; CLAUDE.md keeps
+      PHP 8.3 syntax and says how to find out.
 - [x] **Symfony stays on 7.4 LTS only by hand**: composer.json names only
       symfony/yaml; php-cs-fixer, phpmd, pdepend, symfony/mailer and
       yii2-queue 2.3.9 allow 8.x of the others, so a plain `composer update`

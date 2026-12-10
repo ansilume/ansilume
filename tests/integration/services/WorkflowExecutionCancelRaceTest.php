@@ -19,6 +19,7 @@ use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Event;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A step that starts while its run is canceled. The cancel claims the run
@@ -90,9 +91,8 @@ class WorkflowExecutionCancelRaceTest extends DbTestCase
      * said "the run was canceled", and its job's cancel named the reason
      * workflow_canceled and no user. Both come from the run's cancel now:
      * the template's message, its reason, and the admin who deleted it.
-     *
-     * @dataProvider writeEventProvider
      */
+    #[DataProvider('writeEventProvider')]
     public function testRegressionAStepStartedWhileItsWorkflowTemplateWasDeletedIsAbandonedForThatReason(string $event): void
     {
         $admin = $this->createUserWithRole('wf-cancel-race-admin', 'admin');

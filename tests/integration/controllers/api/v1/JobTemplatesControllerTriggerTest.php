@@ -12,6 +12,7 @@ use app\models\User;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\CountsQueries;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Whom a job template's inbound trigger runs as, in the API:
@@ -71,9 +72,7 @@ class JobTemplatesControllerTriggerTest extends WebControllerTestCase
         ]);
     }
 
-    /**
-     * @dataProvider mayChangeProvider
-     */
+    #[DataProvider('mayChangeProvider')]
     public function testViewAndIndexSayWhomTheTriggerRunsAsToCallersWhoMayChangeTheTemplate(
         string $memberRole,
         string $caller,
@@ -97,9 +96,8 @@ class JobTemplatesControllerTriggerTest extends WebControllerTestCase
     /**
      * Regression: viewers and team viewers learned from the API whether a
      * template has a trigger and whom it runs as.
-     *
-     * @dataProvider mayOnlyViewProvider
      */
+    #[DataProvider('mayOnlyViewProvider')]
     public function testViewAndIndexSayNothingAboutTheTriggerToCallersWhoMayOnlyViewTheTemplate(
         string $memberRole,
         string $caller,
@@ -160,9 +158,7 @@ class JobTemplatesControllerTriggerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider changingCallerProvider
-     */
+    #[DataProvider('changingCallerProvider')]
     public function testCreateAndUpdateResponsesSayWhomTheTriggerRunsAs(string $caller): void
     {
         $s = $this->teamScope();

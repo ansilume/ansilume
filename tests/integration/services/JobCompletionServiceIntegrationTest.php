@@ -18,6 +18,7 @@ use app\services\NotificationDispatcher;
 use app\services\RunnerReportNumbers;
 use app\services\WorkflowExecutionService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integration tests for JobCompletionService using a real database.
@@ -252,9 +253,8 @@ class JobCompletionServiceIntegrationTest extends DbTestCase
      * model, which still said running, and saved over the canceled job, so
      * it ended as succeeded or failed although the cancel had succeeded,
      * with a job.finished audit entry, a webhook and a notification on top.
-     *
-     * @dataProvider staleCompletionProvider
      */
+    #[DataProvider('staleCompletionProvider')]
     public function testACompletionDoesNotOverwriteACancelThatCommittedAfterTheLoad(int $exitCode, bool $withTaskResults): void
     {
         $job = $this->makeRunningJob();
@@ -381,9 +381,9 @@ class JobCompletionServiceIntegrationTest extends DbTestCase
      * A report that ends the job of a workflow step moves the run on, once:
      * the engine ends the step and follows its route.
      *
-     * @dataProvider reportProvider
      * @param \Closure(JobCompletionService, Job): void $report
      */
+    #[DataProvider('reportProvider')]
     public function testAReportThatEndsTheJobOfAWorkflowStepMovesTheRunOn(\Closure $report): void
     {
         $user = $this->createUser();
@@ -426,9 +426,8 @@ class JobCompletionServiceIntegrationTest extends DbTestCase
      * with it, with nothing left to move them on. The failure is logged
      * (its class, SQLSTATE and driver error code, never its message) and
      * the run moves on.
-     *
-     * @dataProvider failingAnnouncementProvider
      */
+    #[DataProvider('failingAnnouncementProvider')]
     public function testRegressionACompletionAdvancesItsWorkflowWhenNotificationsFail(string $component, string $what): void
     {
         $user = $this->createUser();

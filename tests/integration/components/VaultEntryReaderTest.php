@@ -11,6 +11,7 @@ use app\components\VaultEntryReader;
 use app\models\ProjectVaultEntry;
 use app\tests\integration\DbTestCase;
 use app\tests\unit\components\vault\TemporaryTree;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * VaultEntryReader reads scanned entries from the checkout as it is now, one
@@ -109,9 +110,7 @@ class VaultEntryReaderTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider inlineFixtureProvider
-     */
+    #[DataProvider('inlineFixtureProvider')]
     public function testAnInlineEntryGivesTheValueOnItsLine(string $fixture): void
     {
         $this->put($this->root, 'group_vars/all.yml', self::fixtureContent($fixture));
@@ -238,9 +237,8 @@ class VaultEntryReaderTest extends DbTestCase
     /**
      * The scan never follows symlinks, so an entry behind one cannot be what
      * the scan saw: Ansible would read another file than the scanned one.
-     *
-     * @dataProvider symlinkProvider
      */
+    #[DataProvider('symlinkProvider')]
     public function testASymlinkAnywhereOnThePathGivesNoEnvelope(string $link): void
     {
         $vault = self::fixtureContent('file-1.1.yml');

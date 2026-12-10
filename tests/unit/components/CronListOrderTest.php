@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\CronListOrder;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The model of how the cron library walks minute and hour lists, and the
@@ -38,10 +39,10 @@ class CronListOrderTest extends TestCase
     }
 
     /**
-     * @dataProvider listProvider
      * @param list<string> $items
      * @param list<int>|null $skipped
      */
+    #[DataProvider('listProvider')]
     public function testSkipped(array $items, bool $minutes, ?array $skipped): void
     {
         $this->assertSame($skipped, CronListOrder::skipped($items, $minutes, 0, $minutes ? 59 : 23));
@@ -85,9 +86,9 @@ class CronListOrderTest extends TestCase
      * shorter lists the library walks in order (every sixth and every fourth
      * minute and minute 3 got none).
      *
-     * @dataProvider suggestionProvider
      * @param list<int> $values
      */
+    #[DataProvider('suggestionProvider')]
     public function testSuggestion(array $values, bool $minutes, int $room, ?string $suggestion): void
     {
         $largest = $minutes ? 59 : 23;

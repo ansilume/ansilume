@@ -12,6 +12,7 @@ use app\services\InventoryRuleAssignment;
 use app\services\JobTemplateRuleAssignment;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The approval rule a request submits for an inventory: only admins assign
@@ -72,9 +73,8 @@ class InventoryRuleAssignmentTest extends DbTestCase
      * spelling that the integer rule reads as the ID ("+5", "5\n" and 5.0 are
      * 5); a value that is no rule ID stays as it is, for the model's integer
      * rule to refuse.
-     *
-     * @dataProvider submittedValueProvider
      */
+    #[DataProvider('submittedValueProvider')]
     public function testAnAdminsValueIsAppliedAsTheRuleItStandsFor(mixed $submitted, string $expected): void
     {
         $admin = $this->inventoryAdmin();
@@ -117,9 +117,8 @@ class InventoryRuleAssignmentTest extends DbTestCase
     /**
      * Any change of the rule by a user who may not assign rules is refused,
      * and the attribute stays as it is.
-     *
-     * @dataProvider changeProvider
      */
+    #[DataProvider('changeProvider')]
     public function testANonAdminIsRefusedEveryChangeOfTheRule(string $change, bool $gated): void
     {
         $operator = $this->inventoryOperator();

@@ -17,6 +17,7 @@ use app\tests\integration\DbTestCase;
 use yii\base\ModelEvent;
 use yii\base\Event;
 use yii\db\ActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowStepWriteService::add() (contract C5): the step as the command
@@ -82,9 +83,9 @@ class WorkflowStepWriteAddTest extends DbTestCase
     }
 
     /**
-     * @dataProvider positionProvider
      * @param list<string> $order
      */
+    #[DataProvider('positionProvider')]
     public function testAStepIsAddedWhereItsPositionPutsIt(string $position, array $order, int $to): void
     {
         $build = $this->namedStep((int)$this->workflow->id, 'Build', 10);
@@ -240,9 +241,9 @@ class WorkflowStepWriteAddTest extends DbTestCase
     }
 
     /**
-     * @dataProvider invalidStepProvider
      * @param array<string, mixed> $posted
      */
+    #[DataProvider('invalidStepProvider')]
     public function testTheModelsRulesRefuseAStep(array $posted, string $message): void
     {
         $refusal = $this->refusalOf(fn () => $this->writer()->add($this->workflow, $this->formCommand($posted), (int)$this->admin->id, WorkflowStepWriteService::SOURCE_WEB));

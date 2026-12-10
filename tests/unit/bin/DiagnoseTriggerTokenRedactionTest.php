@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\tests\unit\bin;
 
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * bin/diagnose prints the last log lines of every container, and its output
@@ -62,9 +63,7 @@ class DiagnoseTriggerTokenRedactionTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider logLineProvider
-     */
+    #[DataProvider('logLineProvider')]
     public function testRedactMasksPathTokens(string $line, string $expected): void
     {
         $this->assertSame($expected, $this->redact($line));

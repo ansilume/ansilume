@@ -25,6 +25,7 @@ use yii\web\AssetManager;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Exercises JobTemplateController actions.
@@ -292,9 +293,9 @@ class JobTemplateControllerActionTest extends WebControllerTestCase
      * queries, so the former unqualified attributes pass as well; this fails
      * once a select or join change lets the columns clash.
      *
-     * @dataProvider inventoryFilteredSortProvider
      * @param list<string> $expected template keys in listed order
      */
+    #[DataProvider('inventoryFilteredSortProvider')]
     public function testIndexSortsTheListFilteredByInventoryOfAnotherProject(?string $sort, array $expected): void
     {
         $user = $this->createUser();
@@ -1030,9 +1031,7 @@ class JobTemplateControllerActionTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider storedAnsiblePathProvider
-     */
+    #[DataProvider('storedAnsiblePathProvider')]
     public function testCloningATemplateWithAStoredPathThatLeadsOutOfTheProjectFails(string $field, string $value, string $why): void
     {
         $user = $this->createUser();
@@ -1410,9 +1409,7 @@ class JobTemplateControllerActionTest extends WebControllerTestCase
         return ['another team\'s project' => ['foreign'], 'a project the team only views' => ['viewed']];
     }
 
-    /**
-     * @dataProvider projectTheUserMayNotOperateProvider
-     */
+    #[DataProvider('projectTheUserMayNotOperateProvider')]
     public function testUpdateCannotMoveATemplateIntoAProjectTheUserMayNotOperate(string $target): void
     {
         $scope = $this->teamScope();
@@ -1446,9 +1443,7 @@ class JobTemplateControllerActionTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider hiddenInventoryTypeProvider
-     */
+    #[DataProvider('hiddenInventoryTypeProvider')]
     public function testCreateRejectsAnInventoryOfAProjectTheUserCannotSee(string $type): void
     {
         $scope = $this->teamScope();

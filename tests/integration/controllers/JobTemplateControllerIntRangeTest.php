@@ -25,6 +25,7 @@ use yii\web\NotFoundHttpException;
 use yii\web\Request;
 use yii\web\Response;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: the job template form posted as JSON, which the request's
@@ -114,9 +115,7 @@ class JobTemplateControllerIntRangeTest extends WebControllerTestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testACreateWithANumberBeyondTheIntRangeShowsTheFormWithTheError(string $field, string $number): void
     {
         $this->loginAs($this->admin);
@@ -132,9 +131,7 @@ class JobTemplateControllerIntRangeTest extends WebControllerTestCase
         $this->assertSame($audits, $this->templateAuditCount(), 'nothing was audited');
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAnUpdateWithANumberBeyondTheIntRangeShowsTheFormWithTheError(string $field, string $number): void
     {
         $template = $this->template(null);
@@ -190,9 +187,7 @@ class JobTemplateControllerIntRangeTest extends WebControllerTestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider lockedFieldProvider
-     */
+    #[DataProvider('lockedFieldProvider')]
     public function testTheLockOfAGatedTemplateRefusesSuchANumberFirst(string $field, string $number): void
     {
         $operator = $this->createUserWithRole('ir-operator', 'operator');
@@ -224,9 +219,8 @@ class JobTemplateControllerIntRangeTest extends WebControllerTestCase
      * could clear: its integer rule refuses it before the check and before
      * the lock of a gated template, also for a user the lock applies to, and
      * the form shows the error; nothing is saved.
-     *
-     * @dataProvider numberProvider
      */
+    #[DataProvider('numberProvider')]
     public function testTheProjectsErrorComesBeforeTheLock(string $number): void
     {
         $operator = $this->createUserWithRole('ir-project-operator', 'operator');

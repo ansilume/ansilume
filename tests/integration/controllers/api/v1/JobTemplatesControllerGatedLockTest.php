@@ -16,6 +16,7 @@ use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Event;
 use yii\base\Model;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What a gated job template runs is for admins, in the REST API: for
@@ -133,9 +134,7 @@ class JobTemplatesControllerGatedLockTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider lockedChangeProvider
-     */
+    #[DataProvider('lockedChangeProvider')]
     public function testAnyOtherChangeOfAGatedTemplateIs403AndWritesNothing(string $change): void
     {
         $before = $this->snapshot($this->template);

@@ -811,9 +811,9 @@ class DiagnoseReachesItsEndTest extends TestCase
     }
 
     /**
-     * @dataProvider notificationWorkerInPlaceProvider
      * @param array<string, string> $env
      */
+    #[DataProvider('notificationWorkerInPlaceProvider')]
     public function testNoNotificationWorkerIsMissingWhereTheStackHasItOrNeedsNone(array $env): void
     {
         $this->writeEnv(self::env());

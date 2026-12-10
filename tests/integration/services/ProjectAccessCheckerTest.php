@@ -10,6 +10,7 @@ use app\models\TeamProject;
 use app\services\ProjectAccessChecker;
 use app\tests\integration\CountsQueries;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integration tests for ProjectAccessChecker using real DB records.
@@ -544,9 +545,8 @@ class ProjectAccessCheckerTest extends DbTestCase
      * the team restriction, several queries per call that changed nothing on
      * an installation without teams. Every approval vote paid them once per
      * approver.
-     *
-     * @dataProvider filterProvider
      */
+    #[DataProvider('filterProvider')]
     public function testWithoutRestrictedProjectsAFilterCostsOnlyTheRestrictionLookup(string $filter): void
     {
         $this->assertFalse($this->checker->hasRestrictedProjects(), 'precondition');
@@ -560,9 +560,7 @@ class ProjectAccessCheckerTest extends DbTestCase
         $this->assertLessThanOrEqual(1, $queries, 'the restricted-project lookup only');
     }
 
-    /**
-     * @dataProvider filterProvider
-     */
+    #[DataProvider('filterProvider')]
     public function testWithRestrictedProjectsAFilterIsNullForAnRbacAdminAndASuperadmin(string $filter): void
     {
         $owner = $this->createUser('owner');
@@ -584,9 +582,8 @@ class ProjectAccessCheckerTest extends DbTestCase
     /**
      * The ID of a user who no longer exists gets the restriction of a user
      * without teams.
-     *
-     * @dataProvider filterProvider
      */
+    #[DataProvider('filterProvider')]
     public function testWithRestrictedProjectsAFilterRestrictsAnUnknownUserLikeAUserWithoutTeams(string $filter): void
     {
         $owner = $this->createUser('owner');

@@ -19,6 +19,7 @@ use app\tests\integration\controllers\ChannelSecretFixtures;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The options and the identity of a notification template in the REST API
@@ -113,9 +114,9 @@ class NotificationTemplatesApiTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider eventsProvider
      * @param list<string> $answered
      */
+    #[DataProvider('eventsProvider')]
     public function testEventsAreAListOrCommaSeparatedText(mixed $events, string $stored, array $answered): void
     {
         $operator = $this->createUserWithRole('nt-api-events', 'operator');
@@ -147,9 +148,8 @@ class NotificationTemplatesApiTest extends WebControllerTestCase
     /**
      * Events that are neither text nor a list of names are refused, and
      * nothing is written: on create no template, on update no change.
-     *
-     * @dataProvider malformedEventsProvider
      */
+    #[DataProvider('malformedEventsProvider')]
     public function testEventsOfAnotherFormAreRefused(mixed $events): void
     {
         $operator = $this->createUserWithRole('nt-api-events-form', 'operator');
@@ -190,9 +190,8 @@ class NotificationTemplatesApiTest extends WebControllerTestCase
      * "Array to string conversion" warning the error handler turned into an
      * exception: the API answered 500. It answers 422 now, and writes
      * nothing.
-     *
-     * @dataProvider textFieldProvider
      */
+    #[DataProvider('textFieldProvider')]
     public function testRegressionAListForATextFieldWasAServerError(string $field): void
     {
         $operator = $this->createUserWithRole('nt-api-list-field', 'operator');
@@ -311,9 +310,8 @@ class NotificationTemplatesApiTest extends WebControllerTestCase
      * workflow_template_ids is a list of IDs, each read as the integer rule
      * reads it (SubmittedId): anything else is refused with 422, on create
      * and on update, and nothing is written.
-     *
-     * @dataProvider malformedIdsProvider
      */
+    #[DataProvider('malformedIdsProvider')]
     public function testWorkflowTemplateIdsMustBeAListOfIds(mixed $ids): void
     {
         $operator = $this->createUserWithRole('nt-api-ids-form', 'operator');

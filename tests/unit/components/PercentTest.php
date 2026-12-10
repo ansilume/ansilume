@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\Percent;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Percent rounds a share as the exact decimal share rounds, an exact half
@@ -38,9 +39,7 @@ class PercentTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider rateProvider
-     */
+    #[DataProvider('rateProvider')]
     public function testARateHasTwoDecimalsAndAnExactHalfRoundsUp(int $part, int $whole, float $rate): void
     {
         $this->assertSame($rate, Percent::rate($part, $whole));
@@ -89,9 +88,7 @@ class PercentTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider quotaProvider
-     */
+    #[DataProvider('quotaProvider')]
     public function testTheUseOfAQuotaIsAWholePercentOfAtMost100(int $used, int $quota, int $percent): void
     {
         $this->assertSame($percent, Percent::ofQuota($used, $quota));

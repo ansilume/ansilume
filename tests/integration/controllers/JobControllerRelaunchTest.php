@@ -17,6 +17,7 @@ use app\models\User;
 use app\services\RelaunchService;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Re-launch of a job from the job page, with its password answers, and what
@@ -156,9 +157,8 @@ class JobControllerRelaunchTest extends WebControllerTestCase
      * Stored answers are not handed to a playbook or hosts they were not
      * entered for: a template moved to another project (another team may
      * operate it) or pointed at other hosts.
-     *
-     * @dataProvider changedTargetProvider
      */
+    #[DataProvider('changedTargetProvider')]
     public function testAnswersAreNotReusedWhenTheTemplateNoLongerRunsWhereTheJobRan(string $attribute): void
     {
         $template = $this->createPasswordSurveyTemplate((int)$this->user->id);
@@ -264,9 +264,8 @@ class JobControllerRelaunchTest extends WebControllerTestCase
      * does not run before it is approved. Since 2.12.0 an inventory's rule
      * makes many re-launches wait; the launch from the template page has
      * always said "is waiting for approval" (info).
-     *
-     * @dataProvider gateProvider
      */
+    #[DataProvider('gateProvider')]
     public function testRegressionARelaunchThatWaitsForApprovalSaidItWasRelaunchedLikeAQueuedJob(string $gatedBy): void
     {
         $template = $this->plainTemplate();
@@ -306,9 +305,8 @@ class JobControllerRelaunchTest extends WebControllerTestCase
     /**
      * Regression: the button shows for finished jobs only, but the action
      * launched any job again, a running one included.
-     *
-     * @dataProvider unfinishedStatusProvider
      */
+    #[DataProvider('unfinishedStatusProvider')]
     public function testAJobThatHasNotFinishedIsNotRelaunched(string $status): void
     {
         $template = $this->plainTemplate();

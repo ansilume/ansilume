@@ -8,6 +8,7 @@ use app\components\CronExpressionRules;
 use app\models\Schedule;
 use Cron\CronExpression;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: the cron library accepts expressions that it then never runs,
@@ -44,9 +45,7 @@ class CronExpressionRulesTest extends TestCase
         return array_combine($accepted, array_map(static fn (string $cron): array => [$cron], $accepted));
     }
 
-    /**
-     * @dataProvider acceptedProvider
-     */
+    #[DataProvider('acceptedProvider')]
     public function testAnExpressionThatRunsAsItSaysHasNoProblem(string $cron): void
     {
         $this->assertTrue(CronExpression::isValidExpression($cron), 'the library accepts it');
@@ -191,9 +190,7 @@ class CronExpressionRulesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider refusedProvider
-     */
+    #[DataProvider('refusedProvider')]
     public function testAnExpressionTheLibraryAcceptsButRunsOtherwiseIsRefused(string $cron, string $problem): void
     {
         $this->assertTrue(CronExpression::isValidExpression($cron), 'the library accepts it');
@@ -228,9 +225,8 @@ class CronExpressionRulesTest extends TestCase
      * day-of-month, month and day-of-week fields refuse, and a weekday range
      * ending with Sunday as 0 (5-0, Friday to Sunday) to put the smaller value
      * first, which makes it Sunday to Friday; it is told 5-7 now.
-     *
-     * @dataProvider suggestionProvider
      */
+    #[DataProvider('suggestionProvider')]
     public function testWhatARefusalSuggestsIsAccepted(string $cron, string $followed): void
     {
         $this->assertNotSame($cron, $followed);
@@ -310,9 +306,7 @@ class CronExpressionRulesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider libraryRefusesProvider
-     */
+    #[DataProvider('libraryRefusesProvider')]
     public function testAnExpressionTheLibraryRefusesIsInvalid(string $cron): void
     {
         $this->assertSame(CronExpressionRules::INVALID, CronExpressionRules::problem($cron));
@@ -368,9 +362,9 @@ class CronExpressionRulesTest extends TestCase
     }
 
     /**
-     * @dataProvider libraryQuirkProvider
      * @param list<string>|string $runs the next two runs, or the message of the library's RuntimeException
      */
+    #[DataProvider('libraryQuirkProvider')]
     public function testTheLibraryStillRunsTheseOtherwiseThanCron(string $cron, array|string $runs): void
     {
         $cron = new CronExpression($cron);

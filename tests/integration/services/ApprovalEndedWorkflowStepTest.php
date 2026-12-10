@@ -24,6 +24,7 @@ use app\services\WorkflowTemplateDeletionService;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\RestoresComponents;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The job of a workflow step whose step or run has ended no longer waits
@@ -138,9 +139,7 @@ class ApprovalEndedWorkflowStepTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider endedProvider
-     */
+    #[DataProvider('endedProvider')]
     public function testAVoteOnTheJobOfAnEndedStepOrRunClosesTheRequestAndCancelsTheJob(
         string $stepType,
         string $stepStatus,
@@ -256,9 +255,8 @@ class ApprovalEndedWorkflowStepTest extends DbTestCase
     /**
      * A vote and a timeout cancel the job of an ended run for the reason
      * the run was canceled for.
-     *
-     * @dataProvider runCancelProvider
      */
+    #[DataProvider('runCancelProvider')]
     public function testTheJobOfAnEndedRunIsCanceledForTheReasonTheRunWasCanceledFor(
         ?string $runCancelReason,
         bool $workflowDeleted,

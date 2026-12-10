@@ -237,6 +237,17 @@ class NotificationTemplateIdentityTest extends WebControllerTestCase
     }
 
     /**
+     * The channels and stored configs of {@see formShapes()} without what
+     * the form posts: the API test sends back what GET answered.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function storedShapes(): array
+    {
+        return array_map(static fn (array $case): array => [$case[0], $case[1]], self::formShapes());
+    }
+
+    /**
      * Regression (review of the workflow notifications, access finding 1):
      * a rename in the edit form made the saver the user a template delivers
      * as, because the form posts the same destination in another shape for
@@ -272,7 +283,7 @@ class NotificationTemplateIdentityTest extends WebControllerTestCase
      * as [] (a JSON client reads either as an empty array), keeps the user
      * the template delivers as.
      */
-    #[DataProvider('formShapes')]
+    #[DataProvider('storedShapes')]
     public function testARenameThroughTheApiWithTheConfigAsGetAnsweredItKeepsTheIdentity(string $channel, string $stored): void
     {
         $template = $this->templateOf($this->operator, $channel, $stored);

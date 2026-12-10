@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\tests\unit\docker;
 
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: nginx wrote the access log in the predefined "combined"
@@ -91,9 +92,7 @@ class NginxLogMaskingTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider configProvider
-     */
+    #[DataProvider('configProvider')]
     public function testRequestUrisAreMasked(string $file): void
     {
         $maps = $this->maps($file);
@@ -105,9 +104,7 @@ class NginxLogMaskingTest extends TestCase
         }
     }
 
-    /**
-     * @dataProvider configProvider
-     */
+    #[DataProvider('configProvider')]
     public function testReferrersAreMasked(string $file): void
     {
         $maps = $this->maps($file);
@@ -122,9 +119,8 @@ class NginxLogMaskingTest extends TestCase
      * A log line has the fields of "combined", in its order: a line without
      * a token is the combined line, and one with tokens differs only by the
      * masks, in the request and the referrer of the same line.
-     *
-     * @dataProvider configProvider
      */
+    #[DataProvider('configProvider')]
     public function testTheLogLineKeepsTheCombinedFormat(string $file): void
     {
         $config = $this->config($file);
@@ -142,9 +138,7 @@ class NginxLogMaskingTest extends TestCase
         );
     }
 
-    /**
-     * @dataProvider configProvider
-     */
+    #[DataProvider('configProvider')]
     public function testTheAccessLogUsesTheMaskedFormatInTheHttpContext(string $file): void
     {
         $config = $this->config($file);
@@ -187,9 +181,8 @@ class NginxLogMaskingTest extends TestCase
     /**
      * Named captures are variables of the whole request in nginx, so two
      * maps must not share a name.
-     *
-     * @dataProvider configProvider
      */
+    #[DataProvider('configProvider')]
     public function testCaptureNamesAreUnique(string $file): void
     {
         preg_match_all('/\(\?<(\w+)>/', $this->config($file), $names);

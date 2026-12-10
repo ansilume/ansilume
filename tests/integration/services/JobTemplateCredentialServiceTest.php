@@ -12,6 +12,7 @@ use app\models\JobTemplateVaultCheck;
 use app\services\JobTemplateCredentialService;
 use app\tests\integration\DbTestCase;
 use app\tests\unit\components\vault\TemporaryTree;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class JobTemplateCredentialServiceTest extends DbTestCase
 {
@@ -236,9 +237,9 @@ class JobTemplateCredentialServiceTest extends DbTestCase
     }
 
     /**
-     * @dataProvider invalidIdsProvider
      * @param list<mixed> $ids
      */
+    #[DataProvider('invalidIdsProvider')]
     public function testInvalidIdsAreRejectedAndNothingIsWritten(array $ids, string $message): void
     {
         $primary = $this->createCredential($this->userId, Credential::TYPE_SSH_KEY);

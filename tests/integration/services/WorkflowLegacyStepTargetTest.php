@@ -19,6 +19,7 @@ use app\services\WorkflowAccessDeniedException;
 use app\services\WorkflowExecutionService;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: older versions saved a job template ID on approval and pause
@@ -52,9 +53,7 @@ class WorkflowLegacyStepTargetTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider leftoverProvider
-     */
+    #[DataProvider('leftoverProvider')]
     public function testALeftoverTemplateLeavesTheWorkflowListedViewableAndLaunchable(string $stepType, string $leftover): void
     {
         $s = $this->teamScope();
@@ -90,9 +89,8 @@ class WorkflowLegacyStepTargetTest extends DbTestCase
     /**
      * The approver can decide, and the decision moves the run on: it does
      * not wait at the approval step for ever.
-     *
-     * @dataProvider leftoverTemplateProvider
      */
+    #[DataProvider('leftoverTemplateProvider')]
     public function testTheApproversOfALegacyApprovalStepStayEligible(string $leftover): void
     {
         $s = $this->teamScope();
@@ -122,9 +120,8 @@ class WorkflowLegacyStepTargetTest extends DbTestCase
 
     /**
      * Control: a job step on such a template still fails closed.
-     *
-     * @dataProvider leftoverTemplateProvider
      */
+    #[DataProvider('leftoverTemplateProvider')]
     public function testAJobStepOnSuchATemplateStillFailsClosed(string $target): void
     {
         $s = $this->teamScope();

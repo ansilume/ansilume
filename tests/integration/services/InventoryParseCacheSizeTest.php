@@ -11,6 +11,7 @@ use app\tests\integration\DbTestCase;
 use yii\base\Event;
 use yii\db\BaseActiveRecord;
 use yii\db\Exception as DbException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * How much of a parse InventoryService::resolveAndCache() keeps.
@@ -157,9 +158,9 @@ class InventoryParseCacheSizeTest extends DbTestCase
      * Any other database error is thrown as before, and nothing is kept:
      * the message, which says "too long" here, does not count.
      *
-     * @dataProvider otherDatabaseErrorProvider
      * @param array{0: string, 1: int, 2: string} $errorInfo
      */
+    #[DataProvider('otherDatabaseErrorProvider')]
     public function testAnyOtherDatabaseErrorIsThrownAsBefore(array $errorInfo): void
     {
         $inventory = $this->inventory();

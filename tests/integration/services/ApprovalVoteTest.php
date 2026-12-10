@@ -18,6 +18,7 @@ use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Event;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Votes (ApprovalService::recordDecision() through ApprovalSettlement): one
@@ -160,9 +161,8 @@ class ApprovalVoteTest extends DbTestCase
      * Regression: the launcher could approve their own job. A rule that
      * lists the launcher let them decide on their own launch, admins and
      * superadmins included.
-     *
-     * @dataProvider launcherProvider
      */
+    #[DataProvider('launcherProvider')]
     public function testRegressionTheLauncherCouldApproveTheirOwnJob(string $kind): void
     {
         $launcher = $this->launcherOfKind($kind);
@@ -252,9 +252,8 @@ class ApprovalVoteTest extends DbTestCase
      * template is gated. A vote and the check behind the request page's note
      * (ApprovalSettlement::check() through ApprovalService::decisionRefusal())
      * now name the run; the request stays for the other approver.
-     *
-     * @dataProvider workflowStepProvider
      */
+    #[DataProvider('workflowStepProvider')]
     public function testRegressionTheLauncherOfAWorkflowRunWasToldYouLaunchedThisJob(string $stepType): void
     {
         $launcher = $this->approverUser('run-launcher');
@@ -509,9 +508,7 @@ class ApprovalVoteTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider notEligibleProvider
-     */
+    #[DataProvider('notEligibleProvider')]
     public function testAVoterWhoIsNoEligibleApproverIsRefused(string $kind): void
     {
         $voter = match ($kind) {

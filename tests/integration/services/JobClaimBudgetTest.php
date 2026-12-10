@@ -11,6 +11,7 @@ use app\services\JobClaimService;
 use app\services\WebhookService;
 use app\tests\integration\DbTestCase;
 use yii\db\Query;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The time budget of a claim request (JobClaimService::CLAIM_BUDGET_SECONDS):
@@ -67,9 +68,8 @@ class JobClaimBudgetTest extends DbTestCase
      * runner had stopped waiting. That job stayed running with nobody
      * running it: the reclaim takes back only the jobs of a runner that went
      * offline, and this one kept polling.
-     *
-     * @dataProvider failureProvider
      */
+    #[DataProvider('failureProvider')]
     public function testRegressionAJobClaimedAfterASlowFailureWasHandedOutAfterItsRunnerGaveUp(string $failure): void
     {
         $claims = $this->claimsOnATestClock();
@@ -133,9 +133,8 @@ class JobClaimBudgetTest extends DbTestCase
     /**
      * After a failure the claim request goes on to the next job only while
      * less than the budget has passed since the request began.
-     *
-     * @dataProvider failureDurationProvider
      */
+    #[DataProvider('failureDurationProvider')]
     public function testAfterAFailureTheClaimGoesOnOnlyWithinTheBudget(float $seconds, bool $goesOn): void
     {
         $claims = $this->claimsOnATestClock();

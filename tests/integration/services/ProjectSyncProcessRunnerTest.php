@@ -10,6 +10,8 @@ use app\models\ProjectSyncLog;
 use app\services\ProjectSyncProcessRunner;
 use app\tests\integration\DbTestCase;
 use app\tests\unit\ProcessStartFailure;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 
 /**
  * Integration tests for the runner that drives git subprocesses with a hard
@@ -277,10 +279,8 @@ class ProjectSyncProcessRunnerTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider signalDeliveryProvider
-     * @requires extension pcntl
-     */
+    #[DataProvider('signalDeliveryProvider')]
+    #[RequiresPhpExtension('pcntl')]
     public function testASignalInterruptingTheSelectDoesNotAbortTheRun(bool $asyncSignals): void
     {
         $project = $this->makeProject();
@@ -291,7 +291,7 @@ class ProjectSyncProcessRunnerTest extends DbTestCase
         pcntl_signal(SIGALRM, static function () use (&$alarms): void {
             $alarms++;
         });
-        $this->useYiiErrorHandler($interruptions);
+        $restoreErrorHandler = $this->useYiiErrorHandler($interruptions);
         // The child stays silent for two seconds, so the runner is waiting in
         // stream_select() when the alarm goes off after one.
         pcntl_alarm(1);
@@ -304,7 +304,7 @@ class ProjectSyncProcessRunnerTest extends DbTestCase
             );
         } finally {
             pcntl_alarm(0);
-            restore_error_handler();
+            $restoreErrorHandler();
             pcntl_signal_dispatch();
             pcntl_signal(SIGALRM, $previousHandler);
             pcntl_async_signals($previousAsync);
@@ -329,9 +329,8 @@ class ProjectSyncProcessRunnerTest extends DbTestCase
      * still aborts the run. Here a real one without a test seam: with more
      * than FD_SETSIZE (1024) descriptors open, the git pipes get numbers
      * select() cannot watch.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testOtherStreamSelectErrorsStillAbortTheRun(): void
     {
         $project = $this->makeProject();
@@ -346,7 +345,7 @@ class ProjectSyncProcessRunnerTest extends DbTestCase
                 }
                 $handles[] = $handle;
             }
-            $this->useYiiErrorHandler($interruptions);
+            $restoreErrorHandler = $this->useYiiErrorHandler($interruptions);
             try {
                 (new ProjectSyncProcessRunner())->run($project, ['sh', '-c', 'echo never-read'], [], 5);
                 $this->fail('The FD_SETSIZE error must reach the caller.');
@@ -356,7 +355,7 @@ class ProjectSyncProcessRunnerTest extends DbTestCase
                     $e->getMessage()
                 );
             } finally {
-                restore_error_handler();
+                $restoreErrorHandler();
             }
         } finally {
             array_map('fclose', $handles);
@@ -368,10 +367,19 @@ class ProjectSyncProcessRunnerTest extends DbTestCase
     /**
      * Installs Yii's own error handler, which the queue worker runs under and
      * which turns warnings into yii\base\ErrorException, and counts the
-     * "Interrupted system call" warnings it sees. Pair with
-     * restore_error_handler().
+     * "Interrupted system call" warnings it sees. Returns a callable that
+     * puts the previous handler and error reporting level back.
+     *
+     * Yii throws only for errors that error_reporting() includes. The
+     * processes report every error (php.ini sets no error_reporting, so
+     * E_ALL), but PHPUnit 13 lowers the level to the fatal errors while a
+     * test runs and decides on the rest in its own handler: without E_ALL
+     * here Yii's handler returned false, stream_select() returned false
+     * without a throw, and the FD_SETSIZE run ended as a timeout instead.
+     *
+     * @return callable(): void
      */
-    private function useYiiErrorHandler(int &$interruptions): void
+    private function useYiiErrorHandler(int &$interruptions): callable
     {
         $yii = \Yii::$app->getErrorHandler();
         set_error_handler(
@@ -383,6 +391,12 @@ class ProjectSyncProcessRunnerTest extends DbTestCase
                 return $yii->handleError($code, $message, $file, $line);
             }
         );
+        $previousLevel = error_reporting(E_ALL);
+
+        return static function () use ($previousLevel): void {
+            error_reporting($previousLevel);
+            restore_error_handler();
+        };
     }
 
     /**

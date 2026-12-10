@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\LintVerdict;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class LintVerdictTest extends TestCase
 {
@@ -27,9 +28,7 @@ class LintVerdictTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider resultProvider
-     */
+    #[DataProvider('resultProvider')]
     public function testStoredResultsAreClassified(?int $exitCode, ?string $output, string $expected): void
     {
         $this->assertSame($expected, LintVerdict::of($exitCode, $output));

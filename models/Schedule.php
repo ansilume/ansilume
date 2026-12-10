@@ -131,6 +131,7 @@ class Schedule extends ActiveRecord
         }
         try {
             new \DateTimeZone($timezone);
+            // @phpstan-ignore catch.neverThrown (DateTimeZone throws a ValueError for a NUL byte; its stub declares only Exception)
         } catch (\Exception | \ValueError $e) {
             return 'UTC';
         }

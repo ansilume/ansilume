@@ -12,6 +12,7 @@ use app\models\WorkflowTemplate;
 use app\services\ApprovalRuleAssignmentPolicy;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Only admins (approval-rule.update, superadmins) assign approval rules to
@@ -107,9 +108,7 @@ class ApprovalRuleAssignmentPolicyTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider submittedValueProvider
-     */
+    #[DataProvider('submittedValueProvider')]
     public function testNormalizeRuleId(mixed $submitted, mixed $expected): void
     {
         $this->assertSame($expected, ApprovalRuleAssignmentPolicy::normalizeRuleId($submitted));

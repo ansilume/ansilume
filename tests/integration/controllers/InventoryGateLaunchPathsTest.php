@@ -29,6 +29,7 @@ use app\tests\integration\services\LaunchGateFixtures;
 use app\tests\integration\services\RecordingNotificationDispatcher;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Every launch path waits for the approval rule of a job template's
@@ -121,9 +122,8 @@ class InventoryGateLaunchPathsTest extends WebControllerTestCase
      * inventory had an approval rule, without approval: the launch read only
      * the template's own rule. Now the job waits for the inventory's rule,
      * and its request says so.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testRegressionEveryLaunchPathQueuedAnInventoryGatedJobWithoutApproval(string $path): void
     {
         $answer = $this->launchVia($path, fn () => $this->gateInventoryOf($this->template, $this->rule));
@@ -143,9 +143,8 @@ class InventoryGateLaunchPathsTest extends WebControllerTestCase
      * A launch that meets two different rules (the template's own and its
      * inventory's) is refused on every path, with nothing written, and each
      * path answers it as it answers any refused launch.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testEveryLaunchPathAnswersTwoDifferentRulesWithTheRefusal(string $path): void
     {
         $other = $this->listRule((int)$this->launcher->id, [$this->createUserWithRole('paths-other', 'operator')]);

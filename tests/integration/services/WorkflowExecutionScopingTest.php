@@ -19,6 +19,7 @@ use app\services\WorkflowAccessDeniedException;
 use app\services\WorkflowExecutionService;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: the workflow engine launched every job step as the launcher
@@ -250,9 +251,8 @@ class WorkflowExecutionScopingTest extends DbTestCase
      * Regression: resume() and cancel() looked at the run's state before
      * checking access, so a user who may not even see the run learned that
      * it was finished, or not waiting at a pause step.
-     *
-     * @dataProvider stateOfARunProvider
      */
+    #[DataProvider('stateOfARunProvider')]
     public function testAUserWithoutAccessLearnsNothingAboutTheStateOfARun(string $action, string $status): void
     {
         $s = $this->teamScope();

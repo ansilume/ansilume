@@ -10,6 +10,7 @@ use app\models\User;
 use app\tests\integration\controllers\WebControllerTestCase;
 use yii\base\InlineAction;
 use yii\filters\VerbFilter;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Every REST action declares the permission it requires, and the base
@@ -232,9 +233,7 @@ class ApiAccessRulesTest extends WebControllerTestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider ruleProvider
-     */
+    #[DataProvider('ruleProvider')]
     public function testGateEnforcesTheRule(string $name, string $action, string $permission): void
     {
         $this->authenticateWith([]);

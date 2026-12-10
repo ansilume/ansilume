@@ -8,6 +8,7 @@ use app\components\JobInventory;
 use app\models\Job;
 use PHPUnit\Framework\TestCase;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * JobInventory without the database: the inventory ID a decoded runner
@@ -45,10 +46,10 @@ class JobInventoryTest extends TestCase
     }
 
     /**
-     * @dataProvider payloadProvider
      *
      * @param array<string, mixed> $payload
      */
+    #[DataProvider('payloadProvider')]
     public function testIdOfReadsAPositiveIdOnly(array $payload, ?int $expected): void
     {
         $this->assertSame($expected, JobInventory::idOf($payload));

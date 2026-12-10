@@ -50,6 +50,7 @@ use yii\web\ForbiddenHttpException;
 use yii\web\JsonParser;
 use yii\web\NotFoundHttpException;
 use yii\web\Request;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A list or an object where a request gives an ID or another whole number:
@@ -200,9 +201,9 @@ class ListsForWholeNumbersTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider apiProvider
      * @param array<string, mixed> $answer
      */
+    #[DataProvider('apiProvider')]
     public function testAListInAnApiBodyIsRefusedAndNothingIsWritten(
         string $endpoint,
         string $field,
@@ -247,9 +248,9 @@ class ListsForWholeNumbersTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider apiPostProvider
      * @param array<string, mixed> $answer
      */
+    #[DataProvider('apiPostProvider')]
     public function testAListInAnotherApiBodyNamesNothingAndNothingIsWritten(string $request, string $json, int $status, array $answer): void
     {
         [$run, $stored] = $this->apiPost($request, $json);
@@ -302,9 +303,8 @@ class ListsForWholeNumbersTest extends WebControllerTestCase
     /**
      * The form is rendered with the real views, so a value it cannot show
      * would fail the page.
-     *
-     * @dataProvider formProvider
      */
+    #[DataProvider('formProvider')]
     public function testAListInAFormShowsTheFormWithTheErrorAndNothingIsWritten(
         string $form,
         string $field,
@@ -353,9 +353,7 @@ class ListsForWholeNumbersTest extends WebControllerTestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider ruleFromAnOperatorProvider
-     */
+    #[DataProvider('ruleFromAnOperatorProvider')]
     public function testAListAsTheRuleFromAUserWhoMayNotAssignRulesIsRefused(string $where, string $json, string $action): void
     {
         $this->loginAs($this->createUserWithRole('lists-operator', 'operator'));
@@ -391,9 +389,8 @@ class ListsForWholeNumbersTest extends WebControllerTestCase
      * The inventory form's empty list is no project, as its empty choice is
      * (TeamScopingTrait, and the model's default rule): the inventory is
      * saved without one.
-     *
-     * @dataProvider listProvider
      */
+    #[DataProvider('listProvider')]
     public function testAListAsTheProjectOfTheInventoryFormIsNoProject(string $json): void
     {
         $ctrl = $this->formController('inventory');
@@ -433,9 +430,7 @@ class ListsForWholeNumbersTest extends WebControllerTestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider webPostProvider
-     */
+    #[DataProvider('webPostProvider')]
     public function testAListAsTheIdOfAWebPostNamesNothingAndNothingIsWritten(string $post, string $json): void
     {
         $auditBefore = $this->lastAuditId();

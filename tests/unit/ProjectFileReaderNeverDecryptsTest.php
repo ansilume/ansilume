@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\tests\unit;
 
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The project file reader shows what the checkout holds and nothing more:
@@ -98,9 +99,8 @@ class ProjectFileReaderNeverDecryptsTest extends TestCase
 
     /**
      * The guard catches each kind of call it is for.
-     *
-     * @dataProvider forbiddenCodeProvider
      */
+    #[DataProvider('forbiddenCodeProvider')]
     public function testTheGuardFindsWhatItIsFor(string $code): void
     {
         $this->assertNotSame([], self::findings("<?php\n" . $code . "\n"), $code);
@@ -124,9 +124,7 @@ class ProjectFileReaderNeverDecryptsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider allowedCodeProvider
-     */
+    #[DataProvider('allowedCodeProvider')]
     public function testTheGuardLetsTheReaderDoItsWork(string $code): void
     {
         $this->assertSame([], self::findings("<?php\n" . $code . "\n"), $code);

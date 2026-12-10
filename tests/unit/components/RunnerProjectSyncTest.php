@@ -12,6 +12,7 @@ use app\tests\unit\GitRemoteFixture;
 use app\tests\unit\ProcessStartFailure;
 use app\tests\unit\TemporaryEnvironment;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The runner's own git sync before a job, with real git against local
@@ -56,9 +57,9 @@ class RunnerProjectSyncTest extends TestCase
     }
 
     /**
-     * @dataProvider nothingToSyncProvider
      * @param array<string, mixed> $payload
      */
+    #[DataProvider('nothingToSyncProvider')]
     public function testNothingIsSyncedWithoutGitMetadata(array $payload): void
     {
         $this->assertNull($this->sync($payload));

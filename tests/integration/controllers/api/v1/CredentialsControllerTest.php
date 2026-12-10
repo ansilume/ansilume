@@ -14,6 +14,7 @@ use app\models\User;
 use app\services\CredentialService;
 use app\services\CredentialWriteService;
 use app\tests\integration\controllers\WebControllerTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * REST API for credentials: secrets never leave the server, the secret of
@@ -181,9 +182,9 @@ class CredentialsControllerTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider invalidCreateBodyProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('invalidCreateBodyProvider')]
     public function testInvalidCreateBodiesAre422(array $body, string $message): void
     {
         $this->authenticateWithRoles(['admin']);
@@ -345,9 +346,7 @@ class CredentialsControllerTest extends WebControllerTestCase
         return ['zero' => ['0'], 'false' => ['false'], 'empty' => [''], 'garbage' => ['please']];
     }
 
-    /**
-     * @dataProvider nonForcingValueProvider
-     */
+    #[DataProvider('nonForcingValueProvider')]
     public function testOnlyATrueForceValueForcesTheDelete(string $force): void
     {
         $admin = $this->authenticateWithRoles(['admin']);

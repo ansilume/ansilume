@@ -9,6 +9,7 @@ use app\controllers\ApprovalController;
 use app\controllers\JobController;
 use app\controllers\WorkflowJobController;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The links of notifications (AppLinks): from params.appBaseUrl (APP_URL)
@@ -105,9 +106,7 @@ class AppLinksTest extends TestCase
         return ['not set' => [null], 'empty' => [''], 'a slash only' => ['/']];
     }
 
-    /**
-     * @dataProvider noAppBaseUrlProvider
-     */
+    #[DataProvider('noAppBaseUrlProvider')]
     public function testRegressionWithoutAppBaseUrlALinkIsAPathInAWebRequestToo(?string $appBaseUrl): void
     {
         if ($appBaseUrl === null) {
@@ -166,9 +165,9 @@ class AppLinksTest extends TestCase
     }
 
     /**
-     * @dataProvider pageProvider
      * @param class-string $controller
      */
+    #[DataProvider('pageProvider')]
     public function testEachLinkOpensItsPage(string $path, string $controller): void
     {
         \Yii::$app->params['appBaseUrl'] = 'https://ansilume.example.com';

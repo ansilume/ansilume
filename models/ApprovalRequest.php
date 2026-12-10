@@ -298,7 +298,10 @@ class ApprovalRequest extends ActiveRecord
             ->all();
         foreach ($rows as $row) {
             $kind = strtolower($row['decision']) === ApprovalDecision::DECISION_APPROVED ? 'approved' : 'rejected';
-            $counts[(int)$row['request_id']][$kind] += (int)$row['votes'];
+            $requestId = (int)$row['request_id'];
+            if (isset($counts[$requestId])) {
+                $counts[$requestId][$kind] += (int)$row['votes'];
+            }
         }
 
         return $counts;

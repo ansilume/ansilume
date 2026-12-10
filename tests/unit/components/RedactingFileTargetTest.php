@@ -11,6 +11,7 @@ use yii\db\IntegrityException;
 use yii\log\FileTarget;
 use yii\log\Logger;
 use yii\redis\SocketException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * RedactingFileTarget writes an exception logged as such whose chain holds a
@@ -66,9 +67,8 @@ class RedactingFileTargetTest extends TestCase
      * An exception with a database error in its chain is written as the
      * error handlers log one: ExceptionLogText::of(), under the level and
      * category it was logged with.
-     *
-     * @dataProvider databaseErrorProvider
      */
+    #[DataProvider('databaseErrorProvider')]
     public function testADatabaseErrorIsWrittenAsExceptionLogTextWordsIt(\Throwable $error, string $expected): void
     {
         foreach ([Logger::LEVEL_ERROR => 'error', Logger::LEVEL_WARNING => 'warning'] as $level => $name) {
@@ -99,9 +99,7 @@ class RedactingFileTargetTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider otherMessageProvider
-     */
+    #[DataProvider('otherMessageProvider')]
     public function testAnyOtherMessageIsWrittenAsYiisFileTargetWritesIt(mixed $value): void
     {
         $message = $this->message($value, Logger::LEVEL_ERROR);

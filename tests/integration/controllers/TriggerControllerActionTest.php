@@ -16,6 +16,7 @@ use app\services\WorkflowRunVars;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Wiring of the workflow trigger {@see TriggerController::actionFireWorkflow()}
@@ -160,9 +161,9 @@ class TriggerControllerActionTest extends WebControllerTestCase
      * the key, also when they are empty or no object: the launch refuses
      * what it cannot take (422) instead of the trigger dropping it.
      *
-     * @dataProvider workflowBodyProvider
      * @param array<string, mixed> $expected
      */
+    #[DataProvider('workflowBodyProvider')]
     public function testFireWorkflowForwardsTheExtraVarsOfTheBodyAsSent(string $body, array $expected): void
     {
         $owner = $this->createUserWithRole('wf_owner', 'operator');

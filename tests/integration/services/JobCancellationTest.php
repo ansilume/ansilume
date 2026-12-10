@@ -10,6 +10,7 @@ use app\models\JobTemplate;
 use app\models\User;
 use app\services\JobCancellationService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integration tests for job cancellation, through the service the web and
@@ -40,9 +41,7 @@ class JobCancellationTest extends DbTestCase
         return [$user, $tpl];
     }
 
-    /**
-     * @dataProvider cancelableStatusProvider
-     */
+    #[DataProvider('cancelableStatusProvider')]
     public function testCancelFromCancelableStatus(string $status): void
     {
         [$user, $tpl] = $this->scaffold();
@@ -72,9 +71,7 @@ class JobCancellationTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider terminalStatusProvider
-     */
+    #[DataProvider('terminalStatusProvider')]
     public function testCannotCancelFromTerminalStatus(string $status): void
     {
         [$user, $tpl] = $this->scaffold();

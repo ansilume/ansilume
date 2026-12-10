@@ -20,6 +20,7 @@ use yii\base\Module;
 use yii\web\NotFoundHttpException;
 use yii\web\UnauthorizedHttpException;
 use yii\web\UrlManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The trigger token endpoints of the REST API: generate (or replace) and
@@ -60,9 +61,7 @@ class TriggerTokensControllerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider mayChangeJobTemplateProvider
-     */
+    #[DataProvider('mayChangeJobTemplateProvider')]
     public function testGeneratingAJobTemplateTokenReturnsItOnceAndRunsTheTriggerAsTheCaller(string $caller, string $key): void
     {
         $s = $this->teamScope();
@@ -158,9 +157,7 @@ class TriggerTokensControllerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider jobTemplateTheMemberMayNotChangeProvider
-     */
+    #[DataProvider('jobTemplateTheMemberMayNotChangeProvider')]
     public function testJobTemplateTokensNeedOperatorAccessToTheProject(string $action, string $key): void
     {
         $s = $this->teamScope();
@@ -191,9 +188,7 @@ class TriggerTokensControllerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider everyActionProvider
-     */
+    #[DataProvider('everyActionProvider')]
     public function testAViewerIsStoppedByTheAccessRules(string $action): void
     {
         $s = $this->teamScope('viewer');
@@ -205,9 +200,7 @@ class TriggerTokensControllerTest extends WebControllerTestCase
         $this->assertNoTokenAudit($id);
     }
 
-    /**
-     * @dataProvider everyActionProvider
-     */
+    #[DataProvider('everyActionProvider')]
     public function testACallWithoutAnApiTokenIs401(string $action): void
     {
         $s = $this->teamScope();
@@ -216,9 +209,7 @@ class TriggerTokensControllerTest extends WebControllerTestCase
         $this->send($action, (int)$s['open']->id);
     }
 
-    /**
-     * @dataProvider everyActionProvider
-     */
+    #[DataProvider('everyActionProvider')]
     public function testAnUnknownTemplateIs404(string $action): void
     {
         $s = $this->teamScope();
@@ -278,9 +269,7 @@ class TriggerTokensControllerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider workflowTheMemberMayNotChangeProvider
-     */
+    #[DataProvider('workflowTheMemberMayNotChangeProvider')]
     public function testWorkflowTemplateTokensNeedOperatorAccessToEveryJobStep(string $action, string $key): void
     {
         $s = $this->teamScope();
@@ -325,9 +314,8 @@ class TriggerTokensControllerTest extends WebControllerTestCase
      * verb but the action's own answers 405 in the API's error shape, before
      * authentication: nothing is generated, revoked or audited, and the API
      * token is not even marked as used.
-     *
-     * @dataProvider otherVerbOnTheDefaultRouteProvider
      */
+    #[DataProvider('otherVerbOnTheDefaultRouteProvider')]
     public function testAnyOtherVerbOnTheDefaultRouteIs405AndChangesNothing(string $action, string $other, string $allowed): void
     {
         $s = $this->teamScope();
@@ -348,9 +336,8 @@ class TriggerTokensControllerTest extends WebControllerTestCase
     /**
      * The verb is checked first: a request without an API token gets the
      * 405 as well, not a 401.
-     *
-     * @dataProvider everyActionProvider
      */
+    #[DataProvider('everyActionProvider')]
     public function testTheVerbIsCheckedBeforeAuthentication(string $action): void
     {
         $s = $this->teamScope();
@@ -390,9 +377,8 @@ class TriggerTokensControllerTest extends WebControllerTestCase
      * generated, revoked or audited. A verb filter for the whole API is
      * planned separately; until then these paths answer like the rest of
      * the API.
-     *
-     * @dataProvider otherVerbOnTheDocumentedPathProvider
      */
+    #[DataProvider('otherVerbOnTheDocumentedPathProvider')]
     public function testAnyOtherVerbOnTheDocumentedPathIs404AndChangesNothing(string $other, string $action): void
     {
         $s = $this->teamScope();
@@ -417,9 +403,8 @@ class TriggerTokensControllerTest extends WebControllerTestCase
     /**
      * The 405 does not depend on the request path: without a request URI,
      * as in a console run, it names the action's own verb as well.
-     *
-     * @dataProvider everyActionProvider
      */
+    #[DataProvider('everyActionProvider')]
     public function testWithoutARequestUriThe405NamesTheActionsOwnVerb(string $action): void
     {
         $s = $this->teamScope();

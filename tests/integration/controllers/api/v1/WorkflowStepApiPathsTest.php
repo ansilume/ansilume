@@ -17,6 +17,7 @@ use app\services\WorkflowStepChangeGuard;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\services\InventoryGatedStepFixtures;
 use app\tests\integration\services\WorkflowStepWriteFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Durable guard of the API's step write paths (security rule 12, contracts
@@ -102,9 +103,7 @@ class WorkflowStepApiPathsTest extends WebControllerTestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider lockedPathProvider
-     */
+    #[DataProvider('lockedPathProvider')]
     public function testAnOperatorMayNotChangeTheStepsOfAGatedWorkflow(string $path, string $gate): void
     {
         $workflow = $this->workflow();
@@ -140,9 +139,7 @@ class WorkflowStepApiPathsTest extends WebControllerTestCase
         return array_combine($paths, array_map(static fn (string $path): array => [$path], $paths));
     }
 
-    /**
-     * @dataProvider pathProvider
-     */
+    #[DataProvider('pathProvider')]
     public function testNobodyChangesTheStepsWhileARunIsActive(string $path): void
     {
         $workflow = $this->workflow();
@@ -159,9 +156,8 @@ class WorkflowStepApiPathsTest extends WebControllerTestCase
     /**
      * The same requests go through for an admin when no run is active: the
      * refusals above are the guard's and the policy's, not the cases'.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testAnAdminChangesTheStepsOfAGatedWorkflow(string $path): void
     {
         $workflow = $this->workflow();

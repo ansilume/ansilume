@@ -11,6 +11,7 @@ use app\models\Schedule;
 use app\services\ScheduleSecrets;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\ScheduleAnswerFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * ScheduleSecrets::prepare(): password answers in the extra vars of a
@@ -178,9 +179,8 @@ class ScheduleSecretsPrepareTest extends DbTestCase
 
     /**
      * An explicit null or empty value clears the extra vars and every answer.
-     *
-     * @dataProvider clearingValueProvider
      */
+    #[DataProvider('clearingValueProvider')]
     public function testExtraVarsWithoutKeysClearEveryAnswer(?string $value): void
     {
         $schedule = $this->storedSchedule();
@@ -428,9 +428,7 @@ class ScheduleSecretsPrepareTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider answerChangeProvider
-     */
+    #[DataProvider('answerChangeProvider')]
     public function testAnswersChangedTellsWhetherAnAnswerWasEnteredAnewOrDropped(?string $extraVars, bool $submitted, bool $changed): void
     {
         $schedule = $this->storedSchedule();

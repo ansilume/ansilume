@@ -10,6 +10,7 @@ use app\models\NotificationThread;
 use app\models\WorkflowJob;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The delivery outbox (NotificationDelivery) and the threads of status
@@ -90,10 +91,10 @@ class NotificationDeliveryTest extends DbTestCase
     }
 
     /**
-     * @dataProvider invalidDeliveries
      *
      * @param array<string, mixed> $attributes
      */
+    #[DataProvider('invalidDeliveries')]
     public function testValidationRefusesWhatNoDeliveryHolds(array $attributes, string $attribute): void
     {
         $delivery = new NotificationDelivery();
@@ -224,10 +225,10 @@ class NotificationDeliveryTest extends DbTestCase
     }
 
     /**
-     * @dataProvider invalidThreads
      *
      * @param array<string, mixed> $attributes
      */
+    #[DataProvider('invalidThreads')]
     public function testValidationRefusesWhatNoThreadHolds(array $attributes, string $attribute): void
     {
         $thread = $this->newThread(1, 1);

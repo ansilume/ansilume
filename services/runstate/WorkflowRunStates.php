@@ -344,7 +344,7 @@ final class WorkflowRunStates extends Component
         $startedAt = self::intOrNull($execution->started_at);
 
         return match ($state) {
-            Display::STATE_AWAITING_APPROVAL => $wait?->requestedAt ?? $startedAt,
+            Display::STATE_AWAITING_APPROVAL => $wait->requestedAt ?? $startedAt,
             Display::STATE_PAUSED => $startedAt,
             Display::STATE_QUEUED => self::intOrNull($job['queued_at'] ?? null) ?? self::intOrNull($job['created_at'] ?? null),
             default => null,
@@ -358,7 +358,7 @@ final class WorkflowRunStates extends Component
     {
         $status = (string)$run->status;
         $active = $run->isActive();
-        $state = $active ? ($current?->state ?? Display::STATE_RUNNING) : $status;
+        $state = $active ? ($current->state ?? Display::STATE_RUNNING) : $status;
 
         return new RunState(
             runId: (int)$run->id,

@@ -102,7 +102,7 @@ final class E2eNotificationDeliveriesSeeder
     {
         $identity = $this->identity();
         $template = $this->template($userId, (int)$identity->id);
-        $workflows = WorkflowTemplate::find()->where(['name' => self::WORKFLOWS])->orderBy(['id' => SORT_ASC])->all();
+        $workflows = array_values(WorkflowTemplate::find()->where(['name' => self::WORKFLOWS])->orderBy(['id' => SORT_ASC])->all());
         NotificationWorkflowFilter::write($template, array_map(static fn (WorkflowTemplate $w): int => (int)$w->id, $workflows), $userId);
         $count = $this->deliveries($template, (int)$identity->id, $workflows);
 

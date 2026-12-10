@@ -55,7 +55,7 @@ final class ProcessStarter
      * (NOT_STARTED, NOT_STARTED_IN).
      *
      * @param array<int, string> $command The command, a repository URL with its credentials included.
-     * @param array<int, mixed> $descriptors
+     * @param array<int, list<string>|resource> $descriptors
      * @param array<int, resource>|null $pipes
      * @param-out array<int, resource> $pipes
      * @param array<string, string>|null $env
@@ -77,7 +77,7 @@ final class ProcessStarter
             return true;
         }, E_WARNING);
         try {
-            $process = proc_open($command, $descriptors, $pipes, $cwd, $env);
+            $process = proc_open(array_values($command), $descriptors, $pipes, $cwd, $env);
         } catch (\ValueError $e) {
             $process = false;
             $warning = $e->getMessage();

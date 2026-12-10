@@ -12,16 +12,21 @@ use PHPUnit\Framework\TestCase;
  * Runs the real bin/tests-style.sh without a Docker stack, with a stand-in
  * for php whose phpcs, PHP-CS-Fixer, PHPMD or PHPCPD prints what the case
  * gives it and exits with the case's code, as the real tool does: phpcs
- * 3.13 exits 0 without errors, 1 or 2 with them, 3 when it cannot run and
- * 255 on a fatal error; a dry run of PHP-CS-Fixer 3.94 exits 0 without
+ * 4.0.4 exits with a bit mask, 0 without errors, 1 with errors phpcbf can
+ * fix, 2 with errors it cannot fix, 3 with both, 16 when it cannot run (a
+ * standard that is not installed, a path that does not exist), 64 when its
+ * requirements are not met and 255 on a fatal error; a dry run of PHP-CS-Fixer 3.94 exits 0 without
  * files to fix, 8 with them, 4, 16, 32 or 64 for a file it cannot lint, a
  * config it cannot use, an invalid rule option or an exception while
  * fixing, 1 on a PHP version newer than it supports and 255 on a fatal
  * error; PHPMD 3 exits 0 without violations, 2 with them, and 1, 3 or 255
- * when it did not complete; phpcpd 7.0.1 exits 0 without clones, 1 with
- * them ("Found N code clones"), 1 for an argument error or "No files found
- * to scan" too, and 255 on a fatal error. The outputs of phpcpd are those
- * of 7.0.1.
+ * when it did not complete; phpcpd 9.2.0 exits 0 without clones, 1 with
+ * them ("Found N code clones"), 1 for an unknown option or "No files found
+ * to scan" too, and 255 on a fatal error. The outputs of phpcs and phpcpd
+ * are those of 4.0.4 and 9.2.0 (2026-12-10). The --version probe of each
+ * tool exits 0 with its version; a tool that cannot start (a fatal error,
+ * phpcs 4's 64 for requirements it does not meet, a vendor/ without the dev
+ * packages) exits otherwise.
  *
  * Regression: a phpcs or php-cs-fixer that crashed counted as passed. The
  * suite read the number of findings of phpcs ("A TOTAL OF N ERRORS") and of
@@ -36,10 +41,21 @@ use PHPUnit\Framework\TestCase;
  * line it prints, passed that too. SuiteCountFallbackTest keeps the
  * fallback to 0 out of every suite.
  *
+ * Regression: phpcs 4 exits 3 for errors that phpcbf can fix in part,
+ * which phpcs 3 used for a run that could not start: read with the codes of
+ * phpcs 3, a run with findings was reported as "did not complete", and a
+ * ruleset or standard phpcs 4 cannot use (exit 16) was no case of its own.
+ *
  * Regression: a phpcpd that crashed was reported as clones, "PHPCPD: ?
  * clone(s) found (exit 255)", with nothing under it but its version: the
  * check took every code but 0 for clones, and phpcpd ran without
  * -d display_errors=stderr, so its fatal error went to the log only.
+ *
+ * Regression: a tool that could not start passed the suite. Each check
+ * skipped its tool as "not available" when its --version probe failed, and
+ * the summary passes with skips: phpcs, PHP-CS-Fixer, PHPMD and PHPCPD that
+ * could not start printed "All checks passed." and exited 0 with no check
+ * run.
  */
 class StyleSuiteExitStatusTest extends TestCase
 {
@@ -49,12 +65,21 @@ class StyleSuiteExitStatusTest extends TestCase
     private const STUB_PHP = <<<'BASH'
         #!/usr/bin/env bash
         # php for StyleSuiteExitStatusTest: phpcs, PHP-CS-Fixer, PHPMD and PHPCPD
-        # print $STUBS/<tool>.out and exit with $STUBS/<tool>.rc; every call is
-        # noted in $STUBS/calls.
+        # print $STUBS/<tool>.out and exit with $STUBS/<tool>.rc, their --version
+        # probes $STUBS/<binary>.version.out and .rc where the case gives them;
+        # every call is noted in $STUBS/calls.
         printf '%s\n' "$*" >> "$STUBS/calls"
         stub() { cat "$STUBS/$1.out"; exit "$(cat "$STUBS/$1.rc")"; }
         case "$*" in
-            *" --version") echo "stub 1.0" ;;
+            *" --version")
+                binary="$*"
+                binary="${binary% --version}"
+                binary="${binary##*/}"
+                if [[ -f "$STUBS/$binary.version.rc" ]]; then
+                    cat "$STUBS/$binary.version.out"
+                    exit "$(cat "$STUBS/$binary.version.rc")"
+                fi
+                echo "stub 1.0" ;;
             *"vendor/bin/phpcs "*) stub phpcs ;;
             *"vendor/bin/php-cs-fixer fix "*) stub fixer ;;
             *"vendor/bin/phpmd "*) stub phpmd ;;
@@ -68,10 +93,10 @@ class StyleSuiteExitStatusTest extends TestCase
         'phpcs' => [0, ''],
         'fixer' => [0, "Found 0 of 543 files that can be fixed in 2.091 seconds, 324.00 MB memory used\n"],
         'phpmd' => [0, ''],
-        'phpcpd' => [0, "7.0.1\nNo code clones found.\n\nTime: 00:00.249, Memory: 53.00 MB\n"],
+        'phpcpd' => [0, self::PHPCPD_HEAD . self::PHPCPD_PROGRESS . "No code clones found.\n\nTime: 00:00.334, Memory: 106.00 MB\n"],
     ];
 
-    /** The runs of the tools, after the --version probes, which need no -d display_errors=stderr. */
+    /** The runs of the tools, after their --version probes. */
     private const TOOL_RUNS = [
         'vendor/bin/phpcs ',
         'vendor/bin/php-cs-fixer fix ',
@@ -79,10 +104,18 @@ class StyleSuiteExitStatusTest extends TestCase
         'vendor/bin/phpcpd ',
     ];
 
-    /** What phpcpd 7.0.1 prints, after its version, when PHP shows the fatal error it ended with. */
+    /** The first line phpcpd 9.2.0 prints. */
+    private const PHPCPD_HEAD = "Copy/Paste Detector 9.2.0\n";
+
+    /** The progress bar of phpcpd 9.2.0, one line that redraws itself with carriage returns. */
+    private const PHPCPD_PROGRESS = " 271/542 [===============>               ] 50% Loading & Processing\r"
+        . " 542/542 [==============================>] 100% Loading & Processing\n";
+
+    /** What phpcpd 9.2.0 prints, after its version, when PHP shows the fatal error it ended with. */
     private const PHPCPD_FATAL = "Fatal error: Allowed memory size of 20971520 bytes exhausted (tried to allocate 2097152 bytes)"
-        . " in /var/www/vendor/systemsdk/phpcpd/src/Detector/Strategy/DefaultStrategy.php on line 64\n"
-        . "Stack trace:\n#0 /var/www/vendor/systemsdk/phpcpd/src/Detector/Strategy/DefaultStrategy.php(64): array_keys()\n#1 {main}\n";
+        . " in /var/www/vendor/systemsdk/phpcpd/src/Detector/Strategy/DefaultStrategy.php on line 235\n"
+        . "Stack trace:\n#0 /var/www/vendor/systemsdk/phpcpd/src/Detector/Detector.php(46):"
+        . " Systemsdk\\PhpCPD\\Detector\\Strategy\\DefaultStrategy->processFile()\n#1 {main}\n";
 
     /** The summary report of phpcs up to its total. */
     private const PHPCS_SUMMARY = "\nPHP CODE SNIFFER REPORT SUMMARY\n"
@@ -99,6 +132,9 @@ class StyleSuiteExitStatusTest extends TestCase
     private const UNSUPPORTED_PHP = 'PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0.'
         . ' Add `Config::setUnsupportedPhpVersionAllowed(true)` to allow executions on unsupported PHP versions.'
         . ' Such execution may be unstable and you may experience code modified in a wrong way.';
+
+    /** What the suite says under a check of a tool that ran without the stack. */
+    private const NO_STACK = '     The app container is not running, so the suite ran PHP on this host: start the stack (docker compose up -d).';
 
     /** The summary when only the case's tool failed its check. */
     private const ONE_FAILED = 'Results: 3 passed  1 failed  0 skipped';
@@ -149,15 +185,27 @@ class StyleSuiteExitStatusTest extends TestCase
                 'PSR-12 check passed',
             ],
             'phpcs: a ruleset it cannot read' => [
-                'phpcs', 3,
+                'phpcs', 16,
                 "ERROR: Ruleset /var/www/phpcs.xml is not valid\n- On line 3, column 1: Couldn't find end of Start Tag ruleset line 2\n\nRun \"phpcs --help\" for usage information\n",
-                "✘  PSR-12: phpcs did not complete (exit 3)\n     ERROR: Ruleset /var/www/phpcs.xml is not valid\n",
+                "✘  PSR-12: phpcs did not complete (exit 16)\n     ERROR: Ruleset /var/www/phpcs.xml is not valid\n",
                 'PSR-12 check passed',
             ],
             'phpcs: a standard that is not installed' => [
-                'phpcs', 3,
-                "ERROR: the \"PSR12\" coding standard is not installed. The installed coding standards are MySource, PEAR, PSR1, PSR2, Squiz and Zend\n",
-                "✘  PSR-12: phpcs did not complete (exit 3)\n     ERROR: the \"PSR12\" coding standard is not installed.",
+                'phpcs', 16,
+                "ERROR: the \"PSR12\" coding standard is not installed.\n\nThe installed coding standards are PEAR, PSR1, PSR2, Squiz and Zend\n",
+                "✘  PSR-12: phpcs did not complete (exit 16)\n     ERROR: the \"PSR12\" coding standard is not installed.\n",
+                'PSR-12 check passed',
+            ],
+            'phpcs: a path that does not exist' => [
+                'phpcs', 16,
+                "ERROR: The file \"services\" does not exist.\n\nRun \"phpcs --help\" for usage information\n\n",
+                "✘  PSR-12: phpcs did not complete (exit 16)\n     ERROR: The file \"services\" does not exist.\n",
+                'error(s) found',
+            ],
+            'phpcs: requirements not met' => [
+                'phpcs', 64,
+                "ERROR: PHP_CodeSniffer requires the tokenizer, libxml, xmlwriter and SimpleXML extensions to be enabled. Please enable xmlwriter.\n",
+                "✘  PSR-12: phpcs did not complete (exit 64)\n",
                 'PSR-12 check passed',
             ],
             'phpcs: a report that a fatal error cut off' => [
@@ -220,24 +268,85 @@ class StyleSuiteExitStatusTest extends TestCase
                 'PHPMD passed',
             ],
             'phpcpd: a fatal error the log kept, after its version' => [
-                'phpcpd', 255, '7.0.1',
-                "✘  PHPCPD did not complete (exit 255)\n     7.0.1\n",
+                'phpcpd', 255, self::PHPCPD_HEAD,
+                "✘  PHPCPD did not complete (exit 255)\n     Copy/Paste Detector 9.2.0\n",
                 'clone(s) found',
             ],
             'phpcpd: a fatal error that PHP shows' => [
-                'phpcpd', 255, "7.0.1\n" . self::PHPCPD_FATAL,
-                "✘  PHPCPD did not complete (exit 255)\n     7.0.1\n     Fatal error: Allowed memory size of 20971520 bytes exhausted",
+                'phpcpd', 255, self::PHPCPD_HEAD . self::PHPCPD_FATAL,
+                "✘  PHPCPD did not complete (exit 255)\n     Copy/Paste Detector 9.2.0\n     Fatal error: Allowed memory size of 20971520 bytes exhausted",
                 'clone(s) found',
             ],
             'phpcpd: no files to scan' => [
-                'phpcpd', 1, "7.0.1\nNo files found to scan\n",
-                "✘  PHPCPD did not complete (exit 1)\n     7.0.1\n     No files found to scan\n",
+                'phpcpd', 1, self::PHPCPD_HEAD . "No files found to scan\n",
+                "✘  PHPCPD did not complete (exit 1)\n     Copy/Paste Detector 9.2.0\n     No files found to scan\n",
                 'clone(s) found',
             ],
-            'phpcpd: an argument error' => [
-                'phpcpd', 1, "7.0.1\nUnknown option \"--frobnicate\"\n",
-                "✘  PHPCPD did not complete (exit 1)\n     7.0.1\n     Unknown option \"--frobnicate\"\n",
+            'phpcpd: an unknown option' => [
+                'phpcpd', 1, self::PHPCPD_HEAD . "Unknown option \"--frobnicate\". Most similar options are --quiet, --verbose, --algorithm, --fuzzy, --log-json\n",
+                "✘  PHPCPD did not complete (exit 1)\n     Copy/Paste Detector 9.2.0\n     Unknown option \"--frobnicate\". Most similar options are",
                 'clone(s) found',
+            ],
+        ];
+    }
+
+    #[DataProvider('startFailureProvider')]
+    public function testRegressionAToolThatCannotStartFailsItsCheck(
+        string $binary,
+        int $exitCode,
+        string $output,
+        string $reported
+    ): void {
+        file_put_contents("{$this->directory}/{$binary}.version.rc", (string)$exitCode);
+        file_put_contents("{$this->directory}/{$binary}.version.out", $output);
+
+        [$status, $suite] = $this->runSuite('phpcs', 0, '');
+
+        $this->assertStringContainsString($reported, $suite);
+        $this->assertStringContainsString(self::NO_STACK . "\n", $suite, 'the stand-in docker has no stack');
+        $this->assertStringNotContainsString('not available', $suite);
+        $this->assertStringNotContainsString('All checks passed', $suite);
+        $this->assertStringContainsString(self::ONE_FAILED, $suite, 'the other checks still run');
+        $this->assertStringNotContainsString('ended early', $suite);
+        $this->assertSame(1, $status, $suite);
+        $this->assertSame(
+            [],
+            array_values(array_filter(
+                $this->calls(),
+                static fn (string $call): bool => str_contains($call, "vendor/bin/{$binary} ") && !str_ends_with($call, ' --version')
+            )),
+            'no run of a tool whose probe failed'
+        );
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: int, 2: string, 3: string}>
+     */
+    public static function startFailureProvider(): array
+    {
+        return [
+            'phpcs: requirements not met' => [
+                'phpcs', 64,
+                "ERROR: PHP_CodeSniffer requires the tokenizer, libxml, xmlwriter and SimpleXML extensions to be enabled. Please enable xmlwriter.\n",
+                "✘  PSR-12: phpcs could not start (exit 64)\n"
+                . "     ERROR: PHP_CodeSniffer requires the tokenizer, libxml, xmlwriter and SimpleXML extensions to be enabled. Please enable xmlwriter.\n",
+            ],
+            'phpcs: a vendor/ without the dev packages' => [
+                'phpcs', 1, "Could not open input file: vendor/bin/phpcs\n",
+                "✘  PSR-12: phpcs could not start (exit 1)\n     Could not open input file: vendor/bin/phpcs\n",
+            ],
+            'PHP-CS-Fixer: a fatal error' => [
+                'php-cs-fixer', 255,
+                "PHP Fatal error:  Uncaught Error: Class \"PhpCsFixer\\Console\\Application\" not found in /var/www/vendor/friendsofphp/php-cs-fixer/php-cs-fixer:104\n",
+                "✘  PHP-CS-Fixer could not start (exit 255)\n     PHP Fatal error:  Uncaught Error: Class",
+            ],
+            'PHPMD: a fatal error without output' => [
+                'phpmd', 255, '',
+                "✘  PHPMD could not start (exit 255)\n     (no output)\n",
+            ],
+            'PHPCPD: a vendor/ without the dev packages' => [
+                'phpcpd', 1, "Could not open input file: vendor/bin/phpcpd\n",
+                "✘  PHPCPD could not start (exit 1)\n     Could not open input file: vendor/bin/phpcpd\n",
             ],
         ];
     }
@@ -282,8 +391,11 @@ class StyleSuiteExitStatusTest extends TestCase
         $summary = self::PHPCS_SUMMARY . "----------------------------------------------------------------------\n"
             . "A TOTAL OF 3 ERRORS AND 0 WARNINGS WERE FOUND IN 1 FILE\n"
             . "----------------------------------------------------------------------\n";
-        [$fixableStatus, $fixable] = $this->runSuite('phpcs', 2, $summary . "PHPCBF CAN FIX 3 OF THESE SNIFF VIOLATIONS AUTOMATICALLY\n");
-        [$phpcsStatus, $phpcs] = $this->runSuite('phpcs', 1, $summary);
+        $canFix = static fn (int $count): string => $summary . "PHPCBF CAN FIX {$count} OF THESE SNIFF VIOLATIONS AUTOMATICALLY\n"
+            . "----------------------------------------------------------------------\n";
+        [$fixableStatus, $fixable] = $this->runSuite('phpcs', 1, $canFix(3));
+        [$phpcsStatus, $phpcs] = $this->runSuite('phpcs', 2, $summary);
+        [$bothStatus, $both] = $this->runSuite('phpcs', 3, $canFix(2));
         [$fixerStatus, $fixer] = $this->runSuite(
             'fixer',
             8,
@@ -291,13 +403,16 @@ class StyleSuiteExitStatusTest extends TestCase
             . "Found 2 of 543 files that can be fixed in 2.091 seconds, 324.00 MB memory used\n"
         );
 
-        foreach ([$fixable, $phpcs] as $suite) {
+        foreach ([$fixable, $phpcs, $both] as $suite) {
+            $this->assertStringNotContainsString('did not complete', $suite);
             $this->assertStringContainsString("✘  PSR-12: 3 error(s) found\n", $suite);
             $this->assertStringContainsString("     A TOTAL OF 3 ERRORS AND 0 WARNINGS WERE FOUND IN 1 FILE\n", $suite);
             $this->assertStringContainsString(self::ONE_FAILED, $suite);
         }
         $this->assertSame(1, $fixableStatus, $fixable);
         $this->assertSame(1, $phpcsStatus, $phpcs);
+        $this->assertStringContainsString("     PHPCBF CAN FIX 2 OF THESE SNIFF VIOLATIONS AUTOMATICALLY\n", $both);
+        $this->assertSame(1, $bothStatus, $both);
         $this->assertStringContainsString(
             "✘  PHP-CS-Fixer: 2 file(s) need fixing — run: php vendor/bin/php-cs-fixer fix\n"
             . "        1) services/ExampleService.php\n        2) models/Example.php\n",
@@ -321,31 +436,36 @@ class StyleSuiteExitStatusTest extends TestCase
 
     /**
      * An exit 1 with "Found N code clones" is clones: phpcpd writes "clones"
-     * for one clone too.
+     * for one clone too. The output is that of phpcpd 9.2.0, which marks a
+     * clone whose variable names differ "[inconsistent]".
      */
     public function testClonesAreCountedAndListed(): void
     {
         [$status, $suite] = $this->runSuite(
             'phpcpd',
             1,
-            "7.0.1\nFound 2 code clones with 34 duplicated lines in 3 files:\n\n"
-            . "  - /var/www/services/ExampleService.php:10-27 (17 lines)\n    /var/www/services/OtherService.php:20-37\n\n"
-            . "  - /var/www/services/ExampleService.php:60-77 (17 lines)\n    /var/www/models/Example.php:40-57\n\n"
-            . "0.14% duplicated lines out of 24644 total lines of code.\n"
-            . "Average code clone size is 17 lines, the largest code clone has 17 lines\n\nTime: 00:00.249, Memory: 53.00 MB\n"
+            self::PHPCPD_HEAD . self::PHPCPD_PROGRESS . "Found 2 code clones with 72 duplicated lines in 4 files:\n\n"
+            . "  - /var/www/config/services.php:178-218 (40 lines) [inconsistent]\n    /var/www/config/test.php:231-271\n\n"
+            . "  - /var/www/services/ExampleService.php:49-81 (32 lines)\n    /var/www/services/OtherService.php:101-133\n\n"
+            . "0.07% duplicated lines out of 99336 total lines of code.\n"
+            . "Average code clone size is 36 lines, the largest code clone has 40 lines\n\nTime: 00:00.334, Memory: 106.00 MB\n"
         );
         [$oneStatus, $one] = $this->runSuite(
             'phpcpd',
             1,
-            "7.0.1\nFound 1 code clones with 23 duplicated lines in 2 files:\n\n"
-            . "  - /var/www/services/ExampleService.php:2-25 (23 lines)\n    /var/www/services/OtherService.php:2-25\n\n"
-            . "0.09% duplicated lines out of 24644 total lines of code.\n"
-            . "Average code clone size is 23 lines, the largest code clone has 23 lines\n\nTime: 00:00.249, Memory: 53.00 MB\n"
+            self::PHPCPD_HEAD . self::PHPCPD_PROGRESS . "Found 1 code clones with 31 duplicated lines in 2 files:\n\n"
+            . "  - /var/www/services/ExampleService.php:5-36 (31 lines) [inconsistent]\n    /var/www/services/OtherService.php:5-36\n\n"
+            . "0.03% duplicated lines out of 99336 total lines of code.\n"
+            . "Average code clone size is 31 lines, the largest code clone has 31 lines\n\nTime: 00:00.334, Memory: 106.00 MB\n"
         );
 
         $this->assertStringContainsString(
-            "✘  PHPCPD: 2 clone(s) found\n     7.0.1\n     Found 2 code clones with 34 duplicated lines in 3 files:\n     \n"
-            . "       - /var/www/services/ExampleService.php:10-27 (17 lines)\n",
+            "✘  PHPCPD: 2 clone(s) found\n     Copy/Paste Detector 9.2.0\n",
+            $suite
+        );
+        $this->assertStringContainsString(
+            "     Found 2 code clones with 72 duplicated lines in 4 files:\n     \n"
+            . "       - /var/www/config/services.php:178-218 (40 lines) [inconsistent]\n",
             $suite
         );
         $this->assertStringNotContainsString('did not complete', $suite);
@@ -360,8 +480,8 @@ class StyleSuiteExitStatusTest extends TestCase
      * The app container's php.ini only logs errors, so a tool that ends with
      * a fatal error prints nothing of it unless PHP runs with
      * -d display_errors=stderr: every run of a tool has it (StyleSuitePhpmdTest
-     * shows the difference with the real PHPMD). The --version probes need
-     * none: a probe that fails skips its tool.
+     * shows the difference with the real PHPMD), and so does every --version
+     * probe, under whose failed check the fatal error shows.
      */
     public function testEveryToolRunsWithPhpShowingItsErrors(): void
     {
@@ -369,6 +489,16 @@ class StyleSuiteExitStatusTest extends TestCase
         $this->assertSame(0, $status, $suite);
 
         $runs = array_values(array_filter($this->calls(), static fn (string $call): bool => !str_ends_with($call, ' --version')));
+        $probes = array_values(array_filter($this->calls(), static fn (string $call): bool => str_ends_with($call, ' --version')));
+        $this->assertSame(
+            [
+                '-d display_errors=stderr vendor/bin/phpcs --version',
+                '-d display_errors=stderr vendor/bin/php-cs-fixer --version',
+                '-d display_errors=stderr vendor/bin/phpmd --version',
+                '-d display_errors=stderr vendor/bin/phpcpd --version',
+            ],
+            $probes
+        );
         foreach (self::TOOL_RUNS as $tool) {
             $this->assertNotEmpty(
                 array_filter($runs, static fn (string $call): bool => str_contains($call, $tool)),

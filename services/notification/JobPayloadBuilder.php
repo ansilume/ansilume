@@ -50,17 +50,17 @@ class JobPayloadBuilder
                 // a job's report arrives on the runner→nginx path (Host:
                 // nginx), whose host must not reach a notification.
                 'url' => AppLinks::job((int)$job->id),
-                'template_id' => (string)($template?->id ?? ''),
+                'template_id' => (string)($template->id ?? ''),
             ],
             'template' => [
-                'id' => (string)($template?->id ?? ''),
-                'name' => (string)($template?->name ?? ''),
+                'id' => (string)($template->id ?? ''),
+                'name' => (string)($template->name ?? ''),
             ],
             'project' => [
-                'id' => (string)($project?->id ?? ''),
-                'name' => (string)($project?->name ?? ''),
+                'id' => (string)($project->id ?? ''),
+                'name' => (string)($project->name ?? ''),
             ],
-            'launched_by' => (string)($launcher?->username ?? ''),
+            'launched_by' => (string)($launcher->username ?? ''),
         ] + ($run?->payload() ?? []) + [NotificationDispatcher::REFS => $refs];
     }
 }

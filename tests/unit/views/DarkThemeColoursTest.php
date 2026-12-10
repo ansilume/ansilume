@@ -6,6 +6,7 @@ namespace app\tests\unit\views;
 
 use app\services\runstate\Display;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Guard: no badge or chart colour that the dark theme hides.
@@ -101,9 +102,7 @@ final class DarkThemeColoursTest extends TestCase
         $this->assertSame([], $findings, "Colours the dark theme hides:\n" . implode("\n", $findings));
     }
 
-    /**
-     * @dataProvider hiddenLineData
-     */
+    #[DataProvider('hiddenLineData')]
     public function testThePatternsFindEveryHiddenColour(string $line): void
     {
         $this->assertNotSame([], self::hiddenIn($line), $line);
@@ -125,9 +124,7 @@ final class DarkThemeColoursTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider shownLineData
-     */
+    #[DataProvider('shownLineData')]
     public function testThePatternsLeaveVisibleColoursAlone(string $line): void
     {
         $this->assertSame([], self::hiddenIn($line), $line);

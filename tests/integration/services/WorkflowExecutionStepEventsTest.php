@@ -15,6 +15,7 @@ use app\models\WorkflowStep;
 use app\services\WorkflowRunEvents;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A step that ends with its job announces it the same way, whichever path
@@ -72,9 +73,8 @@ class WorkflowExecutionStepEventsTest extends DbTestCase
      * Regression (see the class description): a rejection through
      * onApprovalResolved() writes the step's audit entry and sends its
      * notification, also when an On Failure branch goes on.
-     *
-     * @dataProvider closedGateProvider
      */
+    #[DataProvider('closedGateProvider')]
     public function testRegressionAClosedGateReachedThroughADecisionIsAnnounced(string $stepType, string $requestStatus): void
     {
         ['run' => $run, 'step' => $step, 'onFailure' => $onFailure] = $this->gatedRun($stepType);
@@ -107,9 +107,8 @@ class WorkflowExecutionStepEventsTest extends DbTestCase
 
     /**
      * The cancel path announces a closed gate the same way, as it did.
-     *
-     * @dataProvider stepTypeProvider
      */
+    #[DataProvider('stepTypeProvider')]
     public function testAClosedGateReachedThroughACancelIsAnnouncedTheSameWay(string $stepType): void
     {
         ['run' => $run, 'step' => $step] = $this->gatedRun($stepType);

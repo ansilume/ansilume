@@ -17,6 +17,7 @@ use app\services\ApprovalService;
 use app\services\MaintenanceService;
 use app\tests\integration\DbTestCase;
 use yii\caching\CacheInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The fixture of the E2E spec for an approval request whose job's template
@@ -220,9 +221,9 @@ class E2eDeletedTemplateApprovalSeederTest extends DbTestCase
     }
 
     /**
-     * @dataProvider notSeededProvider
      * @param \Closure(self): void $arrange
      */
+    #[DataProvider('notSeededProvider')]
     public function testWithoutTheSeededTemplateNoJobIsMade(\Closure $arrange): void
     {
         $arrange($this);

@@ -6,6 +6,7 @@ namespace app\tests\unit\components\vault;
 
 use app\components\vault\RepoPath;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class RepoPathTest extends TestCase
 {
@@ -38,9 +39,7 @@ class RepoPathTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider normalizeProvider
-     */
+    #[DataProvider('normalizeProvider')]
     public function testNormalize(string $path, ?string $expected): void
     {
         $this->assertSame($expected, RepoPath::normalize($path));

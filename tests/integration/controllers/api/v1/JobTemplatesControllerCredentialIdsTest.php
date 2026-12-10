@@ -18,6 +18,7 @@ use app\services\JobTemplateCredentialService;
 use app\tests\integration\controllers\SendsJsonNumbers;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * An entry of credential_ids, the additional credentials of POST and PUT
@@ -99,9 +100,8 @@ class JobTemplatesControllerCredentialIdsTest extends WebControllerTestCase
     /**
      * Regression: [2.9999999999999996] named credential #3, [true] #1, and
      * the other entries credential A, which the create attached (201).
-     *
-     * @dataProvider noCredentialIdProvider
      */
+    #[DataProvider('noCredentialIdProvider')]
     public function testRegressionACreateWithAnEntryThatIsNoCredentialIdIs422(string $entry): void
     {
         $audits = $this->templateAuditCount();
@@ -121,9 +121,8 @@ class JobTemplatesControllerCredentialIdsTest extends WebControllerTestCase
     /**
      * Regression: such an entry changed the additional credentials of the
      * template to credential A, #3 or #1 (200).
-     *
-     * @dataProvider noCredentialIdProvider
      */
+    #[DataProvider('noCredentialIdProvider')]
     public function testRegressionAnUpdateWithAnEntryThatIsNoCredentialIdIs422AndWritesNothing(string $entry): void
     {
         $template = $this->template(null);
@@ -174,9 +173,8 @@ class JobTemplatesControllerCredentialIdsTest extends WebControllerTestCase
      * the credentials, for a user without approval-rule.update: 403 with
      * GatedJobTemplateLock::CHANGE_REFUSED, before the save's 422, and
      * nothing is written.
-     *
-     * @dataProvider noCredentialIdProvider
      */
+    #[DataProvider('noCredentialIdProvider')]
     public function testRegressionTheLockCountsAnEntryThatIsNoCredentialIdAsAChange(string $entry): void
     {
         $template = $this->template((int)$this->rule->id);

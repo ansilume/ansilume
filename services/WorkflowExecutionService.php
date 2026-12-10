@@ -75,6 +75,7 @@ class WorkflowExecutionService extends Component
      * @throws WorkflowLaunchRejectedException when the launch is refused for a reason the caller can fix
      * @throws \RuntimeException when the run cannot be saved (nothing is written), or the execution of
      *     its start step cannot (the run then ends as failed; see executeStep())
+     * @throws \yii\db\Exception when the database refuses a write of the run
      */
     public function launch(
         WorkflowTemplate $template,
@@ -171,6 +172,7 @@ class WorkflowExecutionService extends Component
         // A step that the run's cancel ended meanwhile announces nothing:
         // the run's workflow.canceled covers it.
         $wjs->refresh();
+        // @phpstan-ignore identical.alwaysTrue (refresh() reloads the status from the database, which PHPStan does not see)
         if ($wjs->status === WorkflowJobStep::STATUS_RUNNING) {
             (new WorkflowRunEvents())->stepStarted($wfJob, $wjs);
         }
@@ -278,6 +280,7 @@ class WorkflowExecutionService extends Component
      *
      * @throws WorkflowAccessDeniedException when $userId may not operate every job step
      * @throws \RuntimeException when the run is already finished
+     * @throws \yii\db\Exception when the database refuses a write of the run, its steps or jobs
      */
     public function cancel(WorkflowJob $wfJob, int $userId): void
     {

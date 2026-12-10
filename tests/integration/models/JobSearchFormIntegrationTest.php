@@ -8,6 +8,7 @@ use app\models\Job;
 use app\models\JobSearchForm;
 use app\tests\integration\DbTestCase;
 use yii\data\ActiveDataProvider;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integration tests for JobSearchForm::search() — verifies filtering logic
@@ -206,9 +207,8 @@ class JobSearchFormIntegrationTest extends DbTestCase
      * listed. On PHP 8.5, which the suites run, only the two sets with a NUL
      * byte fail on the unfixed code; the sets of whitespace pin the bug of
      * PHP 8.3, which the unfixed code has on PHP 8.3 only.
-     *
-     * @dataProvider whitespaceOnlyDateProvider
      */
+    #[DataProvider('whitespaceOnlyDateProvider')]
     public function testRegressionAWhitespaceOnlyDateFromIsNoFilter(string $value): void
     {
         [$template, $user] = $this->makeFixtures();

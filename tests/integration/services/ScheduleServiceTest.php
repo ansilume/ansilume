@@ -16,6 +16,7 @@ use app\services\ScheduleService;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\RestoresComponents;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ScheduleServiceTest extends DbTestCase
 {
@@ -257,9 +258,8 @@ class ScheduleServiceTest extends DbTestCase
      * did not catch, or looped until PHP ran out of memory, so schedule/run
      * stopped at that row on every tick and the schedules after it never
      * launched. Such a row is now skipped.
-     *
-     * @dataProvider negativeStepProvider
      */
+    #[DataProvider('negativeStepProvider')]
     public function testRunDueSkipsAStoredNegativeStepAndLaunchesTheSchedulesAfterIt(string $cron): void
     {
         [$template, $user] = $this->makeFixtures();
@@ -430,9 +430,7 @@ class ScheduleServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider templateTheCreatorMayNotOperateProvider
-     */
+    #[DataProvider('templateTheCreatorMayNotOperateProvider')]
     public function testRunDueRefusesAScheduleWhoseCreatorMayNotOperateTheProject(string $key): void
     {
         $scope = $this->teamScope();
@@ -455,9 +453,7 @@ class ScheduleServiceTest extends DbTestCase
         return ['the creator\'s team project' => ['own'], 'an open project' => ['open']];
     }
 
-    /**
-     * @dataProvider templateTheCreatorMayOperateProvider
-     */
+    #[DataProvider('templateTheCreatorMayOperateProvider')]
     public function testRunDueLaunchesAsACreatorWhoMayOperateTheProject(string $key): void
     {
         $scope = $this->teamScope();
@@ -581,9 +577,7 @@ class ScheduleServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider templateAccessProvider
-     */
+    #[DataProvider('templateAccessProvider')]
     public function testTemplateAccessFollowsTheTemplatesProject(string $key, string $expected): void
     {
         $scope = $this->teamScope();
@@ -626,9 +620,7 @@ class ScheduleServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider scheduleAccessProvider
-     */
+    #[DataProvider('scheduleAccessProvider')]
     public function testScheduleAccessFollowsTheTemplatesProject(string $key, bool $view, bool $operate): void
     {
         $scope = $this->teamScope();

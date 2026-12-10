@@ -113,7 +113,6 @@ class TotpService extends Component
         }
 
         $totp = TOTP::createFromSecret($secret);
-        /** @var non-empty-string $code Validated by preg_match above */
         return $totp->verify($code, null, max(0, $this->window));
     }
 
@@ -221,6 +220,8 @@ class TotpService extends Component
         if (empty($user->recovery_codes)) {
             return [];
         }
+        // A JSON list of hash strings, as this service stores them.
+        /** @var string[]|null $codes */
         $codes = json_decode($user->recovery_codes, true);
         return is_array($codes) ? $codes : [];
     }

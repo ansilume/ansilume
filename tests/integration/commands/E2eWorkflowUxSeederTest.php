@@ -19,6 +19,7 @@ use app\models\WorkflowStep;
 use app\models\WorkflowTemplate;
 use app\services\WorkflowRouteMap;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The workflow fixtures of the template-page E2E specs (E2eWorkflowUxSeeder):
@@ -221,9 +222,8 @@ class E2eWorkflowUxSeederTest extends DbTestCase
      * Without E2eWorkflowGateSeeder's rule or gated job template, which it
      * skips without e2e-operator, there is no e2e-routes-workflow; the other
      * fixtures are restored.
-     *
-     * @dataProvider gateFixtures
      */
+    #[DataProvider('gateFixtures')]
     public function testWithoutAGateFixtureTheRoutesWorkflowIsSkipped(string $missing): void
     {
         if ($missing === 'e2e-gate-rule') {

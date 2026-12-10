@@ -16,6 +16,7 @@ use app\services\VaultCheckService;
 use app\services\VaultScanService;
 use app\tests\integration\DbTestCase;
 use app\tests\unit\components\vault\TemporaryTree;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * VaultCheckService on copies of the committed fixture repository
@@ -277,9 +278,9 @@ class VaultCheckServiceTest extends DbTestCase
     }
 
     /**
-     * @dataProvider unusableSecretProvider
      * @param string|array<string, mixed>|null $secret raw secret_data, or secrets to encrypt
      */
+    #[DataProvider('unusableSecretProvider')]
     public function testAVaultPasswordWithoutAUsableSecretIsUnusable(string|array|null $secret): void
     {
         $vault = $this->createCredential($this->userId, Credential::TYPE_VAULT);
@@ -441,9 +442,8 @@ class VaultCheckServiceTest extends DbTestCase
     /**
      * A check never trusts a scan the checkout no longer matches: the
      * template's vaults are read again, and a difference makes it stale.
-     *
-     * @dataProvider changedCheckoutProvider
      */
+    #[DataProvider('changedCheckoutProvider')]
     public function testACheckoutThatChangedAfterTheScanMakesTheCheckStale(string $change): void
     {
         $template = $this->devTemplate($this->vault(self::DEV_PASSWORD));
@@ -931,9 +931,7 @@ class VaultCheckServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider vaultIdMatchIgnoredProvider
-     */
+    #[DataProvider('vaultIdMatchIgnoredProvider')]
     public function testVaultIdMatchCountsOnlyWhenRunnersApplyItWithoutRepositoryPasswords(string $source, string $cfg, string $status): void
     {
         $this->writeAnsibleCfg($cfg);

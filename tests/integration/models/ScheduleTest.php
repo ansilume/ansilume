@@ -9,6 +9,7 @@ use app\models\JobTemplate;
 use app\models\Schedule;
 use app\models\User;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ScheduleTest extends DbTestCase
 {
@@ -147,9 +148,7 @@ class ScheduleTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider neverRunsProvider
-     */
+    #[DataProvider('neverRunsProvider')]
     public function testRegressionACronExpressionNoDateMatchesIsRefused(string $cron): void
     {
         $s = new Schedule();
@@ -184,9 +183,7 @@ class ScheduleTest extends DbTestCase
         return ['empty' => [''], 'unknown' => ['Mars/Olympus'], 'with a NUL byte' => ["UTC\0x"], 'a list' => [['UTC']]];
     }
 
-    /**
-     * @dataProvider timezoneWithoutRunsProvider
-     */
+    #[DataProvider('timezoneWithoutRunsProvider')]
     public function testTheCronRuleLooksForRunsInUtcWhileTheTimezoneIsInvalid(mixed $timezone): void
     {
         $s = new Schedule();
@@ -298,9 +295,7 @@ class ScheduleTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider cronExpressionThatIsNoTextProvider
-     */
+    #[DataProvider('cronExpressionThatIsNoTextProvider')]
     public function testComputeNextRunAtClearsTheNextRunWithoutACronExpression(mixed $cron): void
     {
         $s = new Schedule();
@@ -330,9 +325,7 @@ class ScheduleTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider timezoneThatIsNoTextProvider
-     */
+    #[DataProvider('timezoneThatIsNoTextProvider')]
     public function testComputeNextRunAtClearsTheNextRunForATimezoneThatIsNoText(mixed $timezone): void
     {
         $s = new Schedule();
@@ -358,9 +351,7 @@ class ScheduleTest extends DbTestCase
         return ['missing' => [null], 'empty' => [''], 'an empty list' => [[]]];
     }
 
-    /**
-     * @dataProvider emptyTimezoneProvider
-     */
+    #[DataProvider('emptyTimezoneProvider')]
     public function testComputeNextRunAtUsesUtcForAnEmptyTimezoneAsItIsStored(mixed $timezone): void
     {
         $s = new Schedule();
@@ -451,9 +442,8 @@ class ScheduleTest extends DbTestCase
      * The rule now refuses such an expression and computeNextRunAt() does not
      * parse it. validate() is asserted first: the old rule accepted these, and
      * computing the run would have ended the test process.
-     *
-     * @dataProvider negativeStepProvider
      */
+    #[DataProvider('negativeStepProvider')]
     public function testACronExpressionWithANegativeStepIsInvalidAndNotParsed(string $cron): void
     {
         $s = new Schedule();
@@ -486,9 +476,7 @@ class ScheduleTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider positiveStepProvider
-     */
+    #[DataProvider('positiveStepProvider')]
     public function testACronExpressionWithPositiveStepsIsValidAndParsed(string $cron): void
     {
         $s = new Schedule();

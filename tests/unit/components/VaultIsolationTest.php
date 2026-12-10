@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\VaultIsolation;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class VaultIsolationTest extends TestCase
 {
@@ -85,9 +86,7 @@ class VaultIsolationTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider outputProvider
-     */
+    #[DataProvider('outputProvider')]
     public function testDecryptionFailuresAreRecognised(string $output, bool $expected): void
     {
         $this->assertSame($expected, VaultIsolation::mentionsDecryptionFailure($output));

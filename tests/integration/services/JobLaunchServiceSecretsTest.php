@@ -16,6 +16,7 @@ use app\tests\integration\DbTestCase;
 use app\tests\unit\components\UnusablePasswordNames;
 use app\tests\unit\TraceArguments;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Password answers at launch: a value is secret when its top-level key is a
@@ -86,9 +87,9 @@ class JobLaunchServiceSecretsTest extends DbTestCase
     }
 
     /**
-     * @dataProvider sourceProvider
      * @param array<string, mixed> $overrides
      */
+    #[DataProvider('sourceProvider')]
     public function testAPasswordKeyIsSecretWhateverItsSource(array $overrides): void
     {
         $job = $this->service->launch($this->createPasswordSurveyTemplate($this->userId), $this->userId, $overrides);
@@ -193,9 +194,7 @@ class JobLaunchServiceSecretsTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider unusableNameProvider
-     */
+    #[DataProvider('unusableNameProvider')]
     public function testATemplateWithAnUnusablePasswordFieldNameIsRefused(mixed $name, string $quoted): void
     {
         $template = $this->plainTemplate();
@@ -239,10 +238,9 @@ class JobLaunchServiceSecretsTest extends DbTestCase
      * which the message shows escaped: the template is refused whether the
      * answer comes under the visible variable name (API, triggers,
      * schedules) or under the field's exact name (the web form).
-     *
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testATemplateWithAPasswordFieldNameNoCallerSendsExactlyIsRefused(string $name, string $quoted): void
     {
         $template = $this->createPasswordSurveyTemplate($this->userId);
@@ -320,9 +318,9 @@ class JobLaunchServiceSecretsTest extends DbTestCase
     }
 
     /**
-     * @dataProvider numberTooLargeProvider
      * @param array<string, mixed> $overrides
      */
+    #[DataProvider('numberTooLargeProvider')]
     public function testANumberTooLargeForJsonIsRefused(array $overrides, string $message): void
     {
         $before = (int)Job::find()->count();

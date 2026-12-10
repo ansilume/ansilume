@@ -14,6 +14,7 @@ use app\models\WorkflowTemplate;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\CountsQueries;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Whom a workflow's inbound trigger runs as, in the API: has_trigger_token
@@ -77,9 +78,9 @@ class WorkflowTemplatesControllerTriggerTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider mayChangeProvider
      * @param list<string> $stepTemplates
      */
+    #[DataProvider('mayChangeProvider')]
     public function testViewAndIndexSayWhomTheTriggerRunsAsToCallersWhoMayChangeTheWorkflow(
         string $memberRole,
         string $caller,
@@ -105,9 +106,9 @@ class WorkflowTemplatesControllerTriggerTest extends WebControllerTestCase
      * Regression: viewers and team viewers learned from the API whether a
      * workflow has a trigger and whom it runs as.
      *
-     * @dataProvider mayOnlyViewProvider
      * @param list<string> $stepTemplates
      */
+    #[DataProvider('mayOnlyViewProvider')]
     public function testViewAndIndexSayNothingAboutTheTriggerToCallersWhoMayOnlyViewTheWorkflow(
         string $memberRole,
         string $caller,
@@ -169,9 +170,7 @@ class WorkflowTemplatesControllerTriggerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider changingCallerProvider
-     */
+    #[DataProvider('changingCallerProvider')]
     public function testCreateAndUpdateResponsesSayWhomTheTriggerRunsAs(string $caller): void
     {
         $s = $this->teamScope();

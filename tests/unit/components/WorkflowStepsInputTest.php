@@ -11,6 +11,7 @@ use app\models\WorkflowStep;
 use app\services\JobLaunchSecrets;
 use PHPUnit\Framework\TestCase;
 use yii\base\DynamicModel;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowStepsInput: the "steps" list of the API's bulk create and replace
@@ -79,9 +80,7 @@ class WorkflowStepsInputTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider refusedProvider
-     */
+    #[DataProvider('refusedProvider')]
     public function testAListItCannotTakeIsRefusedWithTheFirstProblem(mixed $raw, string $message): void
     {
         $this->assertSame($message, WorkflowStepsInput::read($raw));
@@ -135,9 +134,9 @@ class WorkflowStepsInputTest extends TestCase
      * got the text "[]" when a client sent that back; an empty mapping in
      * any form is stored as null now.
      *
-     * @dataProvider extraVarsProvider
      * @param array{value: string|null, error: string|null} $read
      */
+    #[DataProvider('extraVarsProvider')]
     public function testTheVariableMappingIsReadAsTextAnObjectOrNull(mixed $sent, array $read): void
     {
         $this->assertSame($read, WorkflowStepsInput::extraVarsTemplate($sent));
@@ -162,9 +161,7 @@ class WorkflowStepsInputTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider idProvider
-     */
+    #[DataProvider('idProvider')]
     public function testAnIdIsAPositiveIntegerOrDigitString(mixed $sent, ?int $id): void
     {
         $this->assertSame($id, WorkflowStepsInput::toId($sent));

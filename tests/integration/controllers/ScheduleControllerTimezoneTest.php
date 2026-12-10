@@ -9,6 +9,7 @@ use app\models\AuditLog;
 use app\models\Schedule;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: the schedule form computes the next run before it validates,
@@ -45,9 +46,7 @@ class ScheduleControllerTimezoneTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider timezoneThatIsNotTextProvider
-     */
+    #[DataProvider('timezoneThatIsNotTextProvider')]
     public function testCreateShowsTheFormWithTheTimezoneError(bool $json, mixed $timezone): void
     {
         $scope = $this->teamScope();
@@ -71,9 +70,7 @@ class ScheduleControllerTimezoneTest extends WebControllerTestCase
         $this->assertNull(Schedule::findOne(['name' => $name]));
     }
 
-    /**
-     * @dataProvider timezoneThatIsNotTextProvider
-     */
+    #[DataProvider('timezoneThatIsNotTextProvider')]
     public function testUpdateShowsTheFormWithTheTimezoneErrorAndChangesNothing(bool $json, mixed $timezone): void
     {
         $scope = $this->teamScope();
@@ -102,9 +99,8 @@ class ScheduleControllerTimezoneTest extends WebControllerTestCase
     /**
      * The form view itself renders the model the action passes back, with
      * the timezone error.
-     *
-     * @dataProvider jsonTimezoneThatIsNotTextProvider
      */
+    #[DataProvider('jsonTimezoneThatIsNotTextProvider')]
     public function testTheFormPageShowsTheTimezoneErrorOfAJsonBody(mixed $timezone): void
     {
         $scope = $this->teamScope();
@@ -255,9 +251,8 @@ class ScheduleControllerTimezoneTest extends WebControllerTestCase
      * next run, which the form did before validating. That was a 500, or,
      * once the ValueError was caught, a stored schedule that stopped
      * schedule/run. The form now shows the cron error and stores nothing.
-     *
-     * @dataProvider negativeStepProvider
      */
+    #[DataProvider('negativeStepProvider')]
     public function testCreateWithANegativeCronStepShowsTheCronError(string $cron): void
     {
         $scope = $this->teamScope();
@@ -281,9 +276,7 @@ class ScheduleControllerTimezoneTest extends WebControllerTestCase
         $this->assertNull(Schedule::findOne(['name' => $name]));
     }
 
-    /**
-     * @dataProvider negativeStepProvider
-     */
+    #[DataProvider('negativeStepProvider')]
     public function testUpdateWithANegativeCronStepShowsTheCronErrorAndChangesNothing(string $cron): void
     {
         $scope = $this->teamScope();

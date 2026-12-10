@@ -28,6 +28,7 @@ use app\tests\integration\services\notification\ThreadedTestChannel;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Event;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The events of a workflow run's steps (WorkflowRunEvents), each fired once
@@ -210,9 +211,8 @@ class WorkflowStepEventsTest extends DbTestCase
      * says and link the request. Approved, the approval step succeeds and
      * the next one starts; the gated job step's job is queued, and the step
      * runs on with it.
-     *
-     * @dataProvider gateProvider
      */
+    #[DataProvider('gateProvider')]
     public function testAnApprovalStepFiresStartedThenWaitingForApproval(string $stepType): void
     {
         $rule = $this->usersRuleOf((int)$this->launcher->id, (int)$this->approver->id);
@@ -446,9 +446,8 @@ class WorkflowStepEventsTest extends DbTestCase
      * update moved it announces it and moves the run on; the other, whose
      * update found the step moved already, fires nothing, and a run end
      * that comes after the run ended fires nothing either.
-     *
-     * @dataProvider raceProvider
      */
+    #[DataProvider('raceProvider')]
     public function testARefusedTransitionFiresNothing(string $race): void
     {
         $workflow = $this->createWorkflowTemplate((int)$this->launcher->id);
@@ -511,9 +510,8 @@ class WorkflowStepEventsTest extends DbTestCase
      * either way it sends neither workflow.step_started nor
      * workflow.step_failed (the run's workflow.canceled covers it), and the
      * run, canceled, sends no workflow.failed.
-     *
-     * @dataProvider canceledStartProvider
      */
+    #[DataProvider('canceledStartProvider')]
     public function testAStepThatStartsInACanceledRunFiresNoStepEvent(string $stepType, string $cancelAt): void
     {
         $workflow = $this->createWorkflowTemplate((int)$this->launcher->id);
@@ -553,9 +551,8 @@ class WorkflowStepEventsTest extends DbTestCase
      * whatever events and level it has, and one for each event of the run
      * that the settle causes; a template without a post, one whose channel
      * keeps none, and one whose identity may not see the run get none.
-     *
-     * @dataProvider settlementProvider
      */
+    #[DataProvider('settlementProvider')]
     public function testSettlingAWorkflowApprovalRefreshesTheStatus(string $settlement): void
     {
         $queue = $this->useRealDispatcher();

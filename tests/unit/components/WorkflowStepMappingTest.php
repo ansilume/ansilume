@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\WorkflowStepMapping;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowStepMapping: what a workflow step's variable mapping
@@ -30,9 +31,7 @@ class WorkflowStepMappingTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider noneProvider
-     */
+    #[DataProvider('noneProvider')]
     public function testNoneIsNullEmptyTextOrJsonOfNullOrAnEmptyArray(?string $text): void
     {
         $this->assertTrue(WorkflowStepMapping::isNone($text));
@@ -53,9 +52,7 @@ class WorkflowStepMappingTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider mappingProvider
-     */
+    #[DataProvider('mappingProvider')]
     public function testAJsonObjectOfNamesIsAValidMapping(string $text): void
     {
         $this->assertFalse(WorkflowStepMapping::isNone($text));
@@ -87,9 +84,7 @@ class WorkflowStepMappingTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidProvider
-     */
+    #[DataProvider('invalidProvider')]
     public function testAnythingElseIsNoValidMapping(string $text): void
     {
         $this->assertFalse(WorkflowStepMapping::isNone($text));
@@ -122,9 +117,7 @@ class WorkflowStepMappingTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider sameProvider
-     */
+    #[DataProvider('sameProvider')]
     public function testTwoMappingsAreTheSameWhenTheyMapTheSame(?string $first, ?string $second, bool $same): void
     {
         $this->assertSame($same, WorkflowStepMapping::same($first, $second));

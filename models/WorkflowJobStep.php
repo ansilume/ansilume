@@ -117,7 +117,7 @@ class WorkflowJobStep extends ActiveRecord
      */
     public function stepName(): string
     {
-        return $this->snapshotText('step_name') ?? $this->workflowStep?->name ?? self::UNKNOWN_STEP_NAME;
+        return $this->snapshotText('step_name') ?? $this->workflowStep->name ?? self::UNKNOWN_STEP_NAME;
     }
 
     /**

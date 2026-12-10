@@ -10,6 +10,7 @@ use app\models\JobArtifact;
 use app\services\ArtifactService;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\unit\RunsUnprivileged;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 
 /**
  * Integration tests for artifact API endpoints.
@@ -234,9 +235,8 @@ class JobArtifactsApiTest extends WebControllerTestCase
     /**
      * Regression: the download and the content of an artifact whose file
      * the server may not read answered 500.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testRegressionDownloadAndContentOfAFileThatCannotBeReadAnswer404(): void
     {
         [$user, $job] = $this->scaffold();
@@ -258,9 +258,8 @@ class JobArtifactsApiTest extends WebControllerTestCase
      * Review finding: with a directory above the job directory closed to the
      * web server, as runtime/artifacts after a restore by root, the download
      * answered that the file no longer exists. It cannot be read.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testADownloadBelowAStorageDirectoryTheWebServerMayNotEnterCannotBeRead(): void
     {
         [$user, $job] = $this->scaffold();
@@ -279,9 +278,8 @@ class JobArtifactsApiTest extends WebControllerTestCase
     /**
      * Regression: GET /api/v1/jobs/{id}/artifacts/download-all answered 500
      * when one artifact file could not be read; the archive leaves it out.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testRegressionDownloadAllLeavesOutAFileThatCannotBeRead(): void
     {
         [$user, $job] = $this->scaffold();

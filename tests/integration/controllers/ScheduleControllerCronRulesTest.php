@@ -9,6 +9,7 @@ use app\controllers\ScheduleController;
 use app\models\Schedule;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: the schedule form saved a cron expression that the cron
@@ -36,9 +37,7 @@ class ScheduleControllerCronRulesTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider refusedProvider
-     */
+    #[DataProvider('refusedProvider')]
     public function testCreateShowsTheReasonAndStoresNothing(string $cron, string $reason): void
     {
         $scope = $this->teamScope();
@@ -59,9 +58,7 @@ class ScheduleControllerCronRulesTest extends WebControllerTestCase
         $this->assertNull(Schedule::findOne(['name' => $name]));
     }
 
-    /**
-     * @dataProvider refusedProvider
-     */
+    #[DataProvider('refusedProvider')]
     public function testUpdateShowsTheReasonAndChangesNothing(string $cron, string $reason): void
     {
         $scope = $this->teamScope();

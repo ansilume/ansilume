@@ -7,6 +7,7 @@ namespace app\tests\unit\components;
 use app\components\ProjectFileDisplay;
 use app\components\ProjectFileLanguage;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * How the reader page shows a project file's text: its lines next to their
@@ -38,8 +39,8 @@ class ProjectFileDisplayTest extends TestCase
      * last line and starts none.
      *
      * @param list<string> $expected
-     * @dataProvider linesProvider
      */
+    #[DataProvider('linesProvider')]
     public function testTheLinesOfTheText(string $content, array $expected): void
     {
         $this->assertSame($expected, ProjectFileDisplay::lines($content));
@@ -68,9 +69,8 @@ class ProjectFileDisplayTest extends TestCase
     /**
      * Highlighting is skipped above 200000 bytes or 5000 lines, and for text
      * without a language; the text is shown either way.
-     *
-     * @dataProvider highlightProvider
      */
+    #[DataProvider('highlightProvider')]
     public function testHighlightsOnlyTextOfALanguageWithinTheLimits(string $language, int $bytes, int $lines, bool $expected): void
     {
         $this->assertSame(200000, ProjectFileDisplay::HIGHLIGHT_MAX_BYTES);
@@ -116,9 +116,8 @@ class ProjectFileDisplayTest extends TestCase
     /**
      * Every language ProjectFileLanguage gives a file is highlighted with
      * scripts the repository ships under web/.
-     *
-     * @dataProvider fileOfEachLanguageProvider
      */
+    #[DataProvider('fileOfEachLanguageProvider')]
     public function testEveryLanguageOfTheReaderHasItsModeVendored(string $path): void
     {
         $language = ProjectFileLanguage::of($path);
@@ -145,9 +144,7 @@ class ProjectFileDisplayTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider commitProvider
-     */
+    #[DataProvider('commitProvider')]
     public function testTheShortCommitIsItsFirstSevenCharacters(string $commit, string $expected): void
     {
         $this->assertSame($expected, ProjectFileDisplay::shortCommit($commit));

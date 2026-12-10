@@ -24,6 +24,8 @@ use yii\data\ActiveDataProvider;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 
 /**
  * Exercises ProjectController actions.
@@ -154,9 +156,8 @@ class ProjectControllerActionTest extends WebControllerTestCase
     /**
      * Regression: a path of the project directory the web server may not
      * read made the project page answer 500. It renders, and names it.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testRegressionViewNamesThePathsTheWebServerCannotRead(): void
     {
         $dir = $this->manualProjectDirectory(['site.yml' => 0o644, 'secret.yml' => 0o000]);
@@ -170,9 +171,7 @@ class ProjectControllerActionTest extends WebControllerTestCase
         $this->assertSame(sprintf(ProjectFilesNote::UNREADABLE_PATHS, 'private, secret.yml'), $ctrl->capturedParams['unreadableNote']);
     }
 
-    /**
-     * @requires extension posix
-     */
+    #[RequiresPhpExtension('posix')]
     public function testViewSaysWhenTheProjectDirectoryCannotBeRead(): void
     {
         $dir = $this->manualProjectDirectory(['site.yml' => 0o644]);
@@ -184,9 +183,7 @@ class ProjectControllerActionTest extends WebControllerTestCase
         $this->assertSame(ProjectFilesNote::UNREADABLE_DIRECTORY, $ctrl->capturedParams['unreadableNote']);
     }
 
-    /**
-     * @requires extension posix
-     */
+    #[RequiresPhpExtension('posix')]
     public function testViewNamesAtMostTenUnreadablePaths(): void
     {
         $files = [];
@@ -206,9 +203,8 @@ class ProjectControllerActionTest extends WebControllerTestCase
     /**
      * Review finding: while a sync replaces files, the page named the paths
      * it read in between as unreadable, and marked them in the tree.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testViewOfASyncingProjectNamesNothing(): void
     {
         $dir = $this->manualProjectDirectory(['site.yml' => 0o644, 'secret.yml' => 0o000]);
@@ -1316,9 +1312,8 @@ class ProjectControllerActionTest extends WebControllerTestCase
      * 'Ansilume and repository' mode a template without a vault password is
      * fine (the repository supplies one), in 'Ansilume only' mode it is not.
      * Switching the mode is audited and re-checks the templates at once.
-     *
-     * @dataProvider vaultSourceChangeProvider
      */
+    #[DataProvider('vaultSourceChangeProvider')]
     public function testUpdateAuditsAVaultSourceChangeAndRechecksTheTemplates(string $from, string $to, string $statusBefore, string $statusAfter): void
     {
         $user = $this->createSuperadmin();
@@ -1357,9 +1352,8 @@ class ProjectControllerActionTest extends WebControllerTestCase
     /**
      * No source change, no audit entry. A manual project never syncs, so
      * saving it scans its files again, and that re-checks the templates.
-     *
-     * @dataProvider unchangedVaultSourceProvider
      */
+    #[DataProvider('unchangedVaultSourceProvider')]
     public function testUpdateWithoutAVaultSourceChangeDoesNotAuditButRescansAManualProject(bool $postTheField): void
     {
         $user = $this->createSuperadmin();

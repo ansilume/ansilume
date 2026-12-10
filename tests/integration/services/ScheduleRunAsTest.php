@@ -10,6 +10,7 @@ use app\models\Schedule;
 use app\models\User;
 use app\services\ScheduleRunAs;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Whom a schedule runs as: the user who last armed it, that is who last
@@ -51,9 +52,8 @@ class ScheduleRunAsTest extends DbTestCase
     /**
      * Regression: editing another user's schedule let the editor approve
      * its job. A change to what or when it runs makes it run as the editor.
-     *
-     * @dataProvider armingChangeProvider
      */
+    #[DataProvider('armingChangeProvider')]
     public function testAChangeOfWhatOrWhenItRunsMakesItRunAsTheEditor(string $attribute, mixed $value): void
     {
         $schedule = $this->storedSchedule(['enabled' => false]);
@@ -106,9 +106,9 @@ class ScheduleRunAsTest extends DbTestCase
     }
 
     /**
-     * @dataProvider keepingChangeProvider
      * @param array<string, mixed> $changes
      */
+    #[DataProvider('keepingChangeProvider')]
     public function testRenamingDisablingAndSavingUnchangedKeepTheOwner(array $changes): void
     {
         $schedule = $this->storedSchedule();
@@ -209,9 +209,7 @@ class ScheduleRunAsTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider sameExtraVarsProvider
-     */
+    #[DataProvider('sameExtraVarsProvider')]
     public function testExtraVarsWithTheSameValuesKeepTheOwner(?string $stored, ?string $saved): void
     {
         $schedule = $this->storedSchedule(['extra_vars' => $stored]);
@@ -245,9 +243,7 @@ class ScheduleRunAsTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider otherExtraVarsProvider
-     */
+    #[DataProvider('otherExtraVarsProvider')]
     public function testOtherExtraVarsMakeItRunAsTheEditor(?string $stored, ?string $saved): void
     {
         $schedule = $this->storedSchedule(['extra_vars' => $stored]);
@@ -286,9 +282,7 @@ class ScheduleRunAsTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider plainAnswerBesideAChangeProvider
-     */
+    #[DataProvider('plainAnswerBesideAChangeProvider')]
     public function testAPlainAnswerDoesNotHideAChange(string $stored, string $saved): void
     {
         $schedule = $this->storedSchedule(['extra_vars' => $stored]);

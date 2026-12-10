@@ -19,6 +19,7 @@ use yii\helpers\Html;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The inventory pages' create, update and delete, through
@@ -59,9 +60,8 @@ class InventoryControllerGateTest extends WebControllerTestCase
      * that only a soft-deleted template still refers to, failed on the
      * foreign key with a server error. It is refused, and the inventory's
      * page says why.
-     *
-     * @dataProvider usingTemplateProvider
      */
+    #[DataProvider('usingTemplateProvider')]
     public function testRegressionDeletingAnInventoryInUseAnswered500(bool $softDeleted): void
     {
         $admin = $this->inventoryAdmin();
@@ -96,9 +96,8 @@ class InventoryControllerGateTest extends WebControllerTestCase
      * regression: the edit form loaded created_by from the request, so a
      * crafted form made another user, or one that does not exist (a server
      * error on the foreign key), the inventory's creator.
-     *
-     * @dataProvider postedCreatorProvider
      */
+    #[DataProvider('postedCreatorProvider')]
     public function testRegressionTheEditFormMassAssignedCreatedBy(string $creator): void
     {
         $owner = $this->createUser('inv-gate-owner');
@@ -138,9 +137,8 @@ class InventoryControllerGateTest extends WebControllerTestCase
      * (Inventory[name][]=x) was refused by the rules, but showing the form
      * again failed with "Array to string conversion" (500). The form is
      * shown with the field's error, and nothing is written.
-     *
-     * @dataProvider postedListProvider
      */
+    #[DataProvider('postedListProvider')]
     public function testRegressionAPostedListMadeTheInventoryFormFail(string $action, string $field, string $inputId): void
     {
         $admin = $this->inventoryAdmin();
@@ -180,9 +178,7 @@ class InventoryControllerGateTest extends WebControllerTestCase
         return ['the type' => ['inventory_type', 'inventory-type'], 'the project' => ['project_id', 'inventory-project_id']];
     }
 
-    /**
-     * @dataProvider postedListSelectProvider
-     */
+    #[DataProvider('postedListSelectProvider')]
     public function testAPostedListForASelectShowsTheFormWithItsError(string $field, string $inputId): void
     {
         $admin = $this->inventoryAdmin();
@@ -290,9 +286,8 @@ class InventoryControllerGateTest extends WebControllerTestCase
     /**
      * Every refusal of the write service is a 403 with its message, and
      * nothing is written.
-     *
-     * @dataProvider refusalProvider
      */
+    #[DataProvider('refusalProvider')]
     public function testARefusalIsA403WithItsMessage(string $case): void
     {
         $user = $this->inventoryDeleter();
@@ -341,9 +336,7 @@ class InventoryControllerGateTest extends WebControllerTestCase
         return ['an update' => ['update'], 'a delete' => ['delete']];
     }
 
-    /**
-     * @dataProvider writeProvider
-     */
+    #[DataProvider('writeProvider')]
     public function testAnInventoryMovedMeanwhileOutOfReachAnswersTheModifyForbiddenText(string $write): void
     {
         $scope = $this->teamScope();
@@ -366,9 +359,7 @@ class InventoryControllerGateTest extends WebControllerTestCase
         $this->assertNotSame('inv-gate-moved', Inventory::findOne($inventory->id)?->name);
     }
 
-    /**
-     * @dataProvider writeProvider
-     */
+    #[DataProvider('writeProvider')]
     public function testAnInventoryDeletedMeanwhileIsNotFound(string $write): void
     {
         $admin = $this->inventoryAdmin();

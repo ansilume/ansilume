@@ -7,6 +7,7 @@ namespace app\tests\unit\components;
 use app\components\WorkflowStepChange;
 use app\models\WorkflowStep;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowStepChange (contract C4): what one change of a workflow's steps
@@ -91,9 +92,9 @@ class WorkflowStepChangeTest extends TestCase
     }
 
     /**
-     * @dataProvider movedProvider
      * @param 'added'|'updated'|'moved'|'removed'|'unchanged' $kind
      */
+    #[DataProvider('movedProvider')]
     public function testOnlyAMoveOrAnUpdateToAnotherPositionMovesTheStep(string $kind, int $from, int $to, bool $moved): void
     {
         $steps = [new WorkflowStep(), new WorkflowStep(), new WorkflowStep()];

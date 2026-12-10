@@ -15,6 +15,7 @@ use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\ScheduleAnswerFixtures;
 use app\tests\integration\TeamScopeFixtures;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The extra vars of a schedule in the responses of /api/v1/schedules.
@@ -212,9 +213,7 @@ class SchedulesControllerExtraVarsTest extends WebControllerTestCase
         return ['none' => [null], 'empty' => ['']];
     }
 
-    /**
-     * @dataProvider noExtraVarsProvider
-     */
+    #[DataProvider('noExtraVarsProvider')]
     public function testExtraVarsAreNullWhenThereAreNone(?string $stored): void
     {
         $schedule = $this->createPlainSchedule((int)$this->template->id, (int)$this->user->id, $stored);

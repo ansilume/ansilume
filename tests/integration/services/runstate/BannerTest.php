@@ -21,6 +21,7 @@ use app\services\runstate\Viewer;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\CountsQueries;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The run page's banner: what a waiting run waits for, as the page renders
@@ -110,9 +111,8 @@ class BannerTest extends WebControllerTestCase
 
     /**
      * Only a viewer who may decide now is offered Review & decide.
-     *
-     * @dataProvider relationData
      */
+    #[DataProvider('relationData')]
     public function testThePersonalLineSaysHowTheViewerStandsToTheRequest(?string $relation, ?string $text): void
     {
         $wait = $this->wait(relation: $relation);
@@ -141,9 +141,7 @@ class BannerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider warningData
-     */
+    #[DataProvider('warningData')]
     public function testTheWarningWhenTooFewApproversCanStillDecide(?bool $approvable, string $timeoutAction, ?int $expiresIn, bool $warned): void
     {
         $wait = $this->wait(approvable: $approvable, timeoutAction: $timeoutAction, expiresAt: $expiresIn === null ? null : $this->now + $expiresIn);
@@ -171,9 +169,7 @@ class BannerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider expiryData
-     */
+    #[DataProvider('expiryData')]
     public function testThePendingRequestSaysWhenItExpiresAndWhatItsTimeoutThenDoes(?int $expiresIn, string $timeoutAction, string $expected): void
     {
         $expiresAt = $expiresIn === null ? null : $this->now + $expiresIn;

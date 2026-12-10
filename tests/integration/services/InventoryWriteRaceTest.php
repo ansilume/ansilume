@@ -13,6 +13,7 @@ use app\services\InventoryWriteService;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\db\Exception as DbException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression (2.12.0 review, LOCKS-1), with two processes: an approval rule
@@ -129,9 +130,7 @@ class InventoryWriteRaceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider raceProvider
-     */
+    #[DataProvider('raceProvider')]
     public function testRegressionARowDeletedWhileTheSaveWaitedEndedInAForeignKeyError(string $write, string $reference): void
     {
         $userId = (int)$this->createUserWithRole('inv-race-admin', 'admin')->id;

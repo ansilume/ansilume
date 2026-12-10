@@ -121,6 +121,8 @@ class RunnerHttpClient
             return null;
         }
 
+        // The runner API answers a JSON object of named keys (controllers/api/runner).
+        /** @var array<string, mixed>|null $decoded */
         $decoded = json_decode($raw, true);
         return is_array($decoded) ? $decoded : null;
     }

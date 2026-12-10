@@ -16,6 +16,7 @@ use app\services\WorkflowRouteMap;
 use app\services\WorkflowStepRouter;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The durable guard of the route map (contract C7): the page, the API and
@@ -64,9 +65,9 @@ class WorkflowRouteMapEngineAgreementTest extends DbTestCase
     }
 
     /**
-     * @dataProvider layoutProvider
      * @param list<int> $orders
      */
+    #[DataProvider('layoutProvider')]
     public function testTheMapRoutesEveryOutcomeAsTheRouter(array $orders): void
     {
         $workflow = $this->allKindsWorkflow($orders);
@@ -122,9 +123,8 @@ class WorkflowRouteMapEngineAgreementTest extends DbTestCase
     /**
      * A branch that ends the run, or leads to a step that is gone, ends a
      * real run as the map's run outcome says, and starts no other step.
-     *
-     * @dataProvider endingProvider
      */
+    #[DataProvider('endingProvider')]
     public function testARunEndsAsTheMapSays(string $field, ?int $branch, string $jobStatus, string $outcome): void
     {
         $workflow = $this->createWorkflowTemplate((int)$this->user->id);
@@ -153,9 +153,7 @@ class WorkflowRouteMapEngineAgreementTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider lastStepProvider
-     */
+    #[DataProvider('lastStepProvider')]
     public function testAnEmptyBranchOfTheLastStepEndsTheRunWithItsOutcome(string $jobStatus, string $outcome): void
     {
         $workflow = $this->createWorkflowTemplate((int)$this->user->id);

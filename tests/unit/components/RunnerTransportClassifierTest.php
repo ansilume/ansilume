@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\RunnerTransportClassifier;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * RunnerTransportClassifier decides from $_SERVER alone whether a runner
@@ -33,9 +34,7 @@ class RunnerTransportClassifierTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider unsetConfigurationProvider
-     */
+    #[DataProvider('unsetConfigurationProvider')]
     public function testAnUnsetConfigurationMeansTheDefaultNetworks(string $configured): void
     {
         $this->assertSame(
@@ -77,9 +76,7 @@ class RunnerTransportClassifierTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidEntryProvider
-     */
+    #[DataProvider('invalidEntryProvider')]
     public function testInvalidEntriesAreDropped(string $invalid): void
     {
         $this->assertSame(
@@ -153,9 +150,7 @@ class RunnerTransportClassifierTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidPeerProvider
-     */
+    #[DataProvider('invalidPeerProvider')]
     public function testAnInvalidPeerAddressIsIgnored(mixed $remoteAddr): void
     {
         $this->assertSame(self::seen(null, null), $this->classify(['REMOTE_ADDR' => $remoteAddr]));
@@ -179,9 +174,7 @@ class RunnerTransportClassifierTest extends TestCase
         return ['on' => ['on'], 'upper case' => ['ON'], 'one' => ['1']];
     }
 
-    /**
-     * @dataProvider httpsOnProvider
-     */
+    #[DataProvider('httpsOnProvider')]
     public function testATlsConnectionToTheServerIsHttps(string $https): void
     {
         $this->assertSame(
@@ -198,9 +191,7 @@ class RunnerTransportClassifierTest extends TestCase
         return ['off' => ['off'], 'empty' => [''], 'zero' => ['0']];
     }
 
-    /**
-     * @dataProvider httpsOffProvider
-     */
+    #[DataProvider('httpsOffProvider')]
     public function testHttpsOffIsPlainHttp(string $https): void
     {
         $this->assertSame(
@@ -227,9 +218,7 @@ class RunnerTransportClassifierTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider trustedPeerProvider
-     */
+    #[DataProvider('trustedPeerProvider')]
     public function testPlainHttpFromATrustedNetworkIsInternal(string $peer): void
     {
         $this->assertSame(
@@ -255,9 +244,7 @@ class RunnerTransportClassifierTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider untrustedPeerProvider
-     */
+    #[DataProvider('untrustedPeerProvider')]
     public function testPlainHttpFromOutsideTheTrustedNetworksIsExternal(string $peer): void
     {
         $this->assertSame(
@@ -410,9 +397,7 @@ class RunnerTransportClassifierTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider forwardedForProvider
-     */
+    #[DataProvider('forwardedForProvider')]
     public function testTheForwardedHeaderNamesTheClient(string $forwarded, string $transport, string $client): void
     {
         $this->assertSame(
@@ -436,9 +421,7 @@ class RunnerTransportClassifierTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider forwardedForWithPortProvider
-     */
+    #[DataProvider('forwardedForWithPortProvider')]
     public function testXForwardedForEntriesWithAPortNameTheClient(string $entry, string $client): void
     {
         $this->assertSame(
@@ -479,9 +462,9 @@ class RunnerTransportClassifierTest extends TestCase
     }
 
     /**
-     * @dataProvider spoofedBehindAForwardedProxyProvider
      * @param array<string, string> $clientHeaders
      */
+    #[DataProvider('spoofedBehindAForwardedProxyProvider')]
     public function testHeadersTheClientAddsCannotHideTheWarningBehindAForwardedProxy(array $clientHeaders, string $client): void
     {
         $this->assertSame(
@@ -506,9 +489,8 @@ class RunnerTransportClassifierTest extends TestCase
     /**
      * Regression: the client came from the right-most untrusted element but
      * the proto from the first element.
-     *
-     * @dataProvider forwardedChainProtoProvider
      */
+    #[DataProvider('forwardedChainProtoProvider')]
     public function testTheProtoComesFromTheClientsForwardedElement(string $forwarded, string $client): void
     {
         $this->assertSame(
@@ -578,9 +560,9 @@ class RunnerTransportClassifierTest extends TestCase
     }
 
     /**
-     * @dataProvider forwardedHttpsProvider
      * @param array<string, string> $headers
      */
+    #[DataProvider('forwardedHttpsProvider')]
     public function testEveryCommonProxyHttpsSignalIsHonouredFromATrustedPeer(array $headers): void
     {
         $this->assertSame(
@@ -616,9 +598,9 @@ class RunnerTransportClassifierTest extends TestCase
     }
 
     /**
-     * @dataProvider forwardedPlainProvider
      * @param array<string, string> $headers
      */
+    #[DataProvider('forwardedPlainProvider')]
     public function testPlainHttpSignalsFromATrustedProxyKeepAPublicClientExternal(array $headers): void
     {
         $this->assertSame(

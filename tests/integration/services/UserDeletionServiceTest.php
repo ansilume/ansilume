@@ -13,6 +13,7 @@ use yii\base\Event;
 use yii\base\ModelEvent;
 use yii\db\BaseActiveRecord;
 use yii\rbac\DbManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: deleting a user whom other records still refer to (jobs
@@ -49,9 +50,7 @@ class UserDeletionServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider referenceProvider
-     */
+    #[DataProvider('referenceProvider')]
     public function testKeepsAReferencedUserAndTheirRoles(string $reference): void
     {
         $user = $this->createUserWithRole('del_referenced', 'operator');

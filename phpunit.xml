@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.0/phpunit.xsd"
+         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/13.5/phpunit.xsd"
          bootstrap="tests/bootstrap.php"
-         colors="true">
+         colors="true"
+         failOnPhpunitDeprecation="true"
+         failOnPhpunitNotice="true"
+         displayDetailsOnPhpunitDeprecations="true"
+         displayDetailsOnPhpunitNotices="true">
+    <!-- A PHPUnit notice or deprecation (a mock object without expectations, the any()
+         matcher) fails the run as a PHPUnit warning does, with the test that raised it: by
+         default PHPUnit exits 0 for them under "OK, but there were issues!" and names no test
+         (tests/unit/bin/PhpunitNoticesFailTest.php). -->
     <testsuites>
         <testsuite name="Unit">
             <directory>tests/unit</directory>

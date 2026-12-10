@@ -13,6 +13,7 @@ use app\models\JobTemplate;
 use app\models\Runner;
 use app\models\User;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class JobTest extends DbTestCase
 {
@@ -89,9 +90,7 @@ class JobTest extends DbTestCase
         $this->assertArrayHasKey('extra_vars', $job->errors);
     }
 
-    /**
-     * @dataProvider terminalStatusProvider
-     */
+    #[DataProvider('terminalStatusProvider')]
     public function testIsFinishedForTerminal(string $status): void
     {
         $user = $this->createUser();
@@ -118,9 +117,7 @@ class JobTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider nonTerminalStatusProvider
-     */
+    #[DataProvider('nonTerminalStatusProvider')]
     public function testIsFinishedForNonTerminal(string $status): void
     {
         $user = $this->createUser();
@@ -170,9 +167,7 @@ class JobTest extends DbTestCase
         $this->assertFalse($job->isRunning());
     }
 
-    /**
-     * @dataProvider cancelableStatusProvider
-     */
+    #[DataProvider('cancelableStatusProvider')]
     public function testIsCancelableForCancelable(string $status): void
     {
         $user = $this->createUser();
@@ -198,9 +193,7 @@ class JobTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider nonCancelableStatusProvider
-     */
+    #[DataProvider('nonCancelableStatusProvider')]
     public function testIsCancelableForNonCancelable(string $status): void
     {
         $user = $this->createUser();

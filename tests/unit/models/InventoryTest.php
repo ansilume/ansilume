@@ -7,6 +7,7 @@ namespace app\tests\unit\models;
 use app\components\AnsiblePathRules;
 use app\models\Inventory;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class InventoryTest extends TestCase
 {
@@ -163,9 +164,8 @@ class InventoryTest extends TestCase
      * ("/var/www/.env") was read from the runner's own filesystem, and "$HOME/x"
      * from the runner's home, as Ansible expands variables in an inventory
      * path.
-     *
-     * @dataProvider sourcePathProvider
      */
+    #[DataProvider('sourcePathProvider')]
     public function testTheSourcePathOfAProjectBoundInventoryStaysInsideTheProject(string $type, string $path, ?string $error): void
     {
         $inv = new Inventory();
@@ -245,9 +245,8 @@ class InventoryTest extends TestCase
      * switched to file or dynamic, has that source path checked: the rule
      * asks the type the save stores, so the path never reaches the claim
      * unchecked.
-     *
-     * @dataProvider projectBoundTypeProvider
      */
+    #[DataProvider('projectBoundTypeProvider')]
     public function testAStaticInventorySwitchedToAProjectBoundTypeHasItsStoredSourcePathChecked(string $type): void
     {
         $inv = new Inventory();
@@ -266,9 +265,7 @@ class InventoryTest extends TestCase
         $this->assertSame([AnsiblePathRules::ABSOLUTE], $inv->getErrors('source_path'));
     }
 
-    /**
-     * @dataProvider localhostDetectionProvider
-     */
+    #[DataProvider('localhostDetectionProvider')]
     public function testTargetsLocalhost(string $type, ?string $content, bool $expected, string $reason): void
     {
         $inv = new Inventory();

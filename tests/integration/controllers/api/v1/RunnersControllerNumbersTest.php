@@ -12,6 +12,7 @@ use app\models\RunnerGroup;
 use app\tests\integration\controllers\SendsJsonNumbers;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The target_group_id of POST /api/v1/runners/{id}/move. A value that is no
@@ -53,9 +54,7 @@ class RunnersControllerNumbersTest extends WebControllerTestCase
         \Yii::$app->request->headers->set('Authorization', 'Bearer ' . $raw);
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAMoveToAGroupIdBeyondTheIntRangeFindsNoGroup(string $number): void
     {
         $auditBefore = $this->lastAuditId();
@@ -94,9 +93,7 @@ class RunnersControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noGroupIdProvider
-     */
+    #[DataProvider('noGroupIdProvider')]
     public function testAMoveToAValueThatIsNoGroupIdFindsNoGroup(string $value): void
     {
         $this->sendJsonText('{"target_group_id": ' . sprintf($value, $this->target->id) . '}');
@@ -124,9 +121,7 @@ class RunnersControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider groupIdProvider
-     */
+    #[DataProvider('groupIdProvider')]
     public function testAMoveToAGroupIdMovesTheRunnerAsBefore(string $value): void
     {
         $this->sendJsonText('{"target_group_id": ' . sprintf($value, $this->target->id) . '}');

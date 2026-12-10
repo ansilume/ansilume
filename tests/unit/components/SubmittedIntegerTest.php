@@ -8,6 +8,7 @@ use app\components\SubmittedId;
 use app\components\SubmittedInteger;
 use PHPUnit\Framework\TestCase;
 use yii\base\DynamicModel;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * SubmittedInteger reads a submitted whole number as the model's integer
@@ -39,9 +40,7 @@ class SubmittedIntegerTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider wholeNumberProvider
-     */
+    #[DataProvider('wholeNumberProvider')]
     public function testAWholeNumberIsTheIntItStandsFor(int|float|string $submitted, int $expected): void
     {
         $this->assertSame($expected, SubmittedInteger::of($submitted));
@@ -71,9 +70,7 @@ class SubmittedIntegerTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider noWholeNumberProvider
-     */
+    #[DataProvider('noWholeNumberProvider')]
     public function testAnyOtherValueIsNoWholeNumberAndLeftAsSubmitted(mixed $submitted): void
     {
         $this->assertNull(SubmittedInteger::of($submitted));
@@ -107,9 +104,8 @@ class SubmittedIntegerTest extends TestCase
      * whole number: of() gives null, orAsSubmitted() hands it on as it came,
      * and a model's integer rule refuses it (WholeNumberValidator, the class
      * of the rule through the container definition of config/test.php).
-     *
-     * @dataProvider nearWholeNumberProvider
      */
+    #[DataProvider('nearWholeNumberProvider')]
     public function testRegressionAFloatWhoseTextReadsAsAWholeNumberIsNone(float $submitted): void
     {
         $this->assertNull(SubmittedInteger::of($submitted));
@@ -166,9 +162,7 @@ class SubmittedIntegerTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider emptyProvider
-     */
+    #[DataProvider('emptyProvider')]
     public function testOnlyNullAndEmptyTextAreEmpty(mixed $value, bool $empty): void
     {
         $this->assertSame($empty, SubmittedInteger::isEmpty($value));

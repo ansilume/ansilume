@@ -7,6 +7,7 @@ namespace app\tests\integration\controllers;
 use app\controllers\E2eController;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The web E2E hooks answer 404 unless YII_DEBUG is on.
@@ -58,9 +59,8 @@ class E2eControllerTest extends WebControllerTestCase
      * Regression: the gate read YII_DEBUG with a (bool) cast, and
      * (bool)'false' is true, so YII_DEBUG=false in .env opened the hooks to
      * anyone who could reach the web server.
-     *
-     * @dataProvider offProvider
      */
+    #[DataProvider('offProvider')]
     public function testTheHooksAnswer404WhenYiiDebugIsOff(string $value): void
     {
         $_ENV['YII_DEBUG'] = $value;
@@ -95,9 +95,7 @@ class E2eControllerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider onProvider
-     */
+    #[DataProvider('onProvider')]
     public function testTheHooksRunWhenYiiDebugIsOn(string $value): void
     {
         $_ENV['YII_DEBUG'] = $value;

@@ -25,6 +25,7 @@ use app\tests\integration\services\FailingWorkflowCancellation;
 use app\tests\integration\services\InventoryGatedStepFixtures;
 use app\tests\integration\services\WorkflowStepWriteFixtures;
 use yii\web\NotFoundHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * POST and PUT /api/v1/workflow-templates with steps, DELETE and launch:
@@ -457,9 +458,8 @@ class WorkflowTemplatesStepGuardTest extends WebControllerTestCase
      * and had no gated step to keep, gets the policy's 403 ("403 for steps
      * locked meanwhile" in the spec's answer order), and nothing of the
      * replacement is written.
-     *
-     * @dataProvider lockedMeanwhileProvider
      */
+    #[DataProvider('lockedMeanwhileProvider')]
     public function testStepsLockedMeanwhileStopTheReplacement(string $lock, string $refusal): void
     {
         $s = $this->teamScope();
@@ -534,9 +534,8 @@ class WorkflowTemplatesStepGuardTest extends WebControllerTestCase
      * looked only at the workflow's own steps. Now saveAll() checks the new
      * steps again under the lock, as the per-step endpoints do: 403 with the
      * policy's text, nothing written, no audit entry.
-     *
-     * @dataProvider stepsListProvider
      */
+    #[DataProvider('stepsListProvider')]
     public function testRegressionAJobTemplateGatedMeanwhileStopsTheStepsList(string $write): void
     {
         $s = $this->teamScope();
@@ -565,9 +564,8 @@ class WorkflowTemplatesStepGuardTest extends WebControllerTestCase
     /**
      * An admin may add a gated job step: the same race writes the steps for
      * an admin, with the job template that was gated meanwhile.
-     *
-     * @dataProvider stepsListProvider
      */
+    #[DataProvider('stepsListProvider')]
     public function testAnAdminWritesTheStepsListInTheSameRace(string $write): void
     {
         $s = $this->teamScope();
@@ -591,9 +589,8 @@ class WorkflowTemplatesStepGuardTest extends WebControllerTestCase
     /**
      * Without the race, the member writes the same steps list: the refusal
      * above is the check under the lock.
-     *
-     * @dataProvider stepsListProvider
      */
+    #[DataProvider('stepsListProvider')]
     public function testWithoutTheRaceTheMemberWritesTheStepsList(string $write): void
     {
         $s = $this->teamScope();
@@ -701,10 +698,10 @@ class WorkflowTemplatesStepGuardTest extends WebControllerTestCase
      * The body's extra_vars go to the engine as they came, whatever their
      * type: the engine decides what it can use.
      *
-     * @dataProvider launchBodyProvider
      * @param array<string, mixed> $body
      * @param array<string, mixed> $overrides
      */
+    #[DataProvider('launchBodyProvider')]
     public function testALaunchPassesTheBodysExtraVarsToTheEngine(array $body, array $overrides): void
     {
         $s = $this->teamScope();

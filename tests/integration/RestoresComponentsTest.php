@@ -50,6 +50,7 @@ use yii\db\BaseActiveRecord;
 use yii\db\Connection;
 use yii\db\Exception as DbException;
 use yii\rbac\DbManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A test whose setUp() fails leaves the application's components as it
@@ -192,9 +193,9 @@ class RestoresComponentsTest extends TestCase
      * when parent::setUp() itself had failed. Now each one keeps its
      * components before any write and puts back only what it kept.
      *
-     * @dataProvider failedBeforeTheCaptureProvider
      * @param list<string> $ids
      */
+    #[DataProvider('failedBeforeTheCaptureProvider')]
     public function testRegressionASetUpThatFailedBeforeItsCaptureRemovedTheComponent(string $class, array $ids, string $failAt): void
     {
         $this->assertAFailedSetUpLeavesTheComponents($class, $ids, $failAt);
@@ -205,9 +206,9 @@ class RestoresComponentsTest extends TestCase
      * a setUp() that fails after its capture, and a tearDown() that stops at
      * state its setUp() never set.
      *
-     * @dataProvider otherFailuresProvider
      * @param list<string> $ids
      */
+    #[DataProvider('otherFailuresProvider')]
     public function testEveryOtherFailedSetUpLeavesTheComponents(string $class, array $ids, string $failAt): void
     {
         $this->assertAFailedSetUpLeavesTheComponents($class, $ids, $failAt);

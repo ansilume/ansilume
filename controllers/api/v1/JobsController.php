@@ -110,7 +110,7 @@ class JobsController extends BaseApiController
 
         /** @var list<Job> $jobs */
         $jobs = $this->modelsOfPage($dp, $page);
-        $artifactCounts = array_map('intval', array_column(
+        $artifactCounts = array_map(static fn (mixed $count): int => (int)$count, array_column(
             JobArtifact::find()
                 ->select(['job_id', 'artifacts' => 'COUNT(*)'])
                 ->where(['job_id' => array_map(static fn (Job $job): int => (int)$job->id, $jobs)])

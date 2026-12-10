@@ -7,6 +7,7 @@ namespace app\tests\integration\controllers\api\v1;
 use app\components\AnsiblePathRules;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What web/openapi.yaml says about the playbook and the limit of a job
@@ -58,9 +59,9 @@ class OpenApiAnsiblePathContractTest extends TestCase
     }
 
     /**
-     * @dataProvider fieldProvider
      * @param list<string> $messages
      */
+    #[DataProvider('fieldProvider')]
     public function testTheFieldQuotesTheMessagesItIsRefusedWith(string $schema, string $property, array $messages): void
     {
         $text = $this->description([...self::SCHEMAS, $schema, 'properties', $property]);
@@ -104,9 +105,9 @@ class OpenApiAnsiblePathContractTest extends TestCase
     }
 
     /**
-     * @dataProvider storedValueProvider
      * @param list<string|int> $keys
      */
+    #[DataProvider('storedValueProvider')]
     public function testTheAnswerSaysAStoredValueMayBreakTheRules(string $schema, array $keys, string $rules): void
     {
         $text = $this->description([...self::SCHEMAS, $schema, ...$keys]);

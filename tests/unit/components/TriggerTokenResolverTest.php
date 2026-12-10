@@ -7,6 +7,7 @@ namespace app\tests\unit\components;
 use app\components\TriggerTokenResolver;
 use PHPUnit\Framework\TestCase;
 use yii\web\Request;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The trigger token of a request and how it was sent: the X-Trigger-Token
@@ -70,11 +71,11 @@ class TriggerTokenResolverTest extends TestCase
     }
 
     /**
-     * @dataProvider requestProvider
      * @param array<string, mixed> $query
      * @param array<string, string> $headers
      * @param array{token: string, transport: string}|null $expected
      */
+    #[DataProvider('requestProvider')]
     public function testResolve(array $query, array $headers, ?array $expected): void
     {
         $this->assertSame($expected, TriggerTokenResolver::resolve($this->request($query, $headers)));

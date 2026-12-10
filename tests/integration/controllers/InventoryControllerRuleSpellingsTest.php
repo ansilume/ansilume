@@ -12,6 +12,7 @@ use app\tests\integration\services\InventoryWriteFixtures;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: the inventory form of a gated inventory, posted by a user
@@ -56,9 +57,7 @@ class InventoryControllerRuleSpellingsTest extends WebControllerTestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider postedSpellingProvider
-     */
+    #[DataProvider('postedSpellingProvider')]
     public function testRegressionAnOperatorMayRenameAGatedInventoryWithItsStoredRuleInEverySpelling(mixed $spelling): void
     {
         $inventory = $this->gate($this->staticInventory((int)$this->admin->id), $this->rule);
@@ -74,9 +73,7 @@ class InventoryControllerRuleSpellingsTest extends WebControllerTestCase
         $this->assertSame((int)$this->rule->id, $stored->approval_rule_id, 'the gate stays');
     }
 
-    /**
-     * @dataProvider postedSpellingProvider
-     */
+    #[DataProvider('postedSpellingProvider')]
     public function testAnOperatorsOtherRuleIsRefusedInEverySpelling(mixed $spelling): void
     {
         $inventory = $this->gate($this->staticInventory((int)$this->admin->id), $this->rule);

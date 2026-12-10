@@ -8,6 +8,7 @@ use app\components\vault\VaultEnvelope;
 use app\components\vault\VaultFileInspector;
 use app\components\vault\VaultScanEntry;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class VaultFileInspectorTest extends TestCase
 {
@@ -60,9 +61,7 @@ class VaultFileInspectorTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider unreadableFileProvider
-     */
+    #[DataProvider('unreadableFileProvider')]
     public function testAFileAnsibleCannotReadIsAnEntryWithTheReason(string $content, string $error): void
     {
         $entries = VaultFileInspector::inspect('vault.yml', $content);
@@ -125,9 +124,7 @@ class VaultFileInspectorTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider noEntryProvider
-     */
+    #[DataProvider('noEntryProvider')]
     public function testFindsNothingWithoutVaultValues(string $path, string $content): void
     {
         $this->assertSame([], VaultFileInspector::inspect($path, $content));

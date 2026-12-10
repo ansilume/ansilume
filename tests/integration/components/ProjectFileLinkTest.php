@@ -10,6 +10,7 @@ use app\models\User;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\User as WebUser;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Whether a page links a file of a project to the reader: for users who
@@ -48,9 +49,7 @@ class ProjectFileLinkTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider roleProvider
-     */
+    #[DataProvider('roleProvider')]
     public function testUsersWhoMayReadFilesGetLinksToTheFilesOfGitProjects(string $role, bool $linked): void
     {
         $this->loginAs($this->createUserWithRole("file-link-{$role}", $role));

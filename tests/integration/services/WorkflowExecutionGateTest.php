@@ -17,6 +17,7 @@ use app\services\JobCancellationService;
 use app\services\WorkflowStepRouter;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Approval gates fail closed: an approval step that was rejected, timed out
@@ -392,9 +393,8 @@ class WorkflowExecutionGateTest extends DbTestCase
      * Regression: such a cancel (by an operator, or by the maintenance run's
      * StrandedJobSweep) routed the step as an ordinary failure, so the next
      * step after the gate ran.
-     *
-     * @dataProvider requestlessGateProvider
      */
+    #[DataProvider('requestlessGateProvider')]
     public function testRegressionACanceledJobWithoutItsRequestIsAClosedGate(string $kind): void
     {
         $flow = $kind === 'approval' ? $this->approvalWorkflow() : $this->gatedWorkflow();

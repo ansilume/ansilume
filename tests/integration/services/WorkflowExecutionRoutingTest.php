@@ -19,6 +19,7 @@ use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Event;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * How a run moves on: a branch to a step that is gone fails the run instead
@@ -68,9 +69,8 @@ class WorkflowExecutionRoutingTest extends DbTestCase
      * Regression: a branch to a step that had been removed from the workflow
      * ended the run there, as succeeded when the step had succeeded: the rest
      * of the workflow was skipped without a word.
-     *
-     * @dataProvider brokenBranchProvider
      */
+    #[DataProvider('brokenBranchProvider')]
     public function testRegressionABranchToARemovedStepFailsTheRun(string $field, string $jobStatus): void
     {
         $workflow = $this->createWorkflowTemplate((int)$this->user->id);
@@ -257,10 +257,10 @@ class WorkflowExecutionRoutingTest extends DbTestCase
      * order, ties by ID), after a success and after a failure; after the
      * last step the run ends.
      *
-     * @dataProvider runOrderProvider
      * @param list<int> $orders
      * @param list<int> $runOrder
      */
+    #[DataProvider('runOrderProvider')]
     public function testAnEmptyBranchGoesOnWithTheNextStepInTheRunOrder(array $orders, array $runOrder): void
     {
         $workflow = $this->createWorkflowTemplate((int)$this->user->id);

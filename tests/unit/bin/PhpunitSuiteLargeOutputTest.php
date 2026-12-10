@@ -80,9 +80,9 @@ class PhpunitSuiteLargeOutputTest extends TestCase
     /**
      * Runs bin/tests-phpunit.sh with SIGPIPE ignored, its coverage run
      * printing $result and then the coverage report, and exiting with
-     * $exitCode, as PHPUnit does: 0 when no test failed and it raised no
-     * PHPUnit warning, 1 for failures and for a PHPUnit warning
-     * (PhpunitSuiteExitStatusTest).
+     * $exitCode, as PHPUnit 13.5 does: 0 when no test failed and it raised
+     * no PHPUnit warning, notice or deprecation, 1 for failures and for each
+     * of those (PhpunitSuiteExitStatusTest).
      *
      * @return array{0: int, 1: string} exit code, output without colours
      */
@@ -116,12 +116,12 @@ class PhpunitSuiteLargeOutputTest extends TestCase
      */
     private function coverageRun(string $result): string
     {
-        $output = "PHPUnit 10.5.63 by Sebastian Bergmann and contributors.\n\n"
+        $output = "PHPUnit 13.5.2 by Sebastian Bergmann and contributors.\n\n"
             . str_repeat(str_repeat('.', 59) . "\n", 219)
             . "\nTime: 07:07.683, Memory: 321.01 MB\n\n"
             . $result
-            . "\n\nCode Coverage Report:\n  2026-10-23 06:20:02\n\n Summary:\n"
-            . "  Classes: 75.43% (436/578)\n  Methods: 90.54% (3456/3817)\n  Lines:   95.18% (23456/24644)\n\n";
+            . "\n\nCode Coverage Report:\n  2026-12-10 06:20:02\n\n Summary:\n"
+            . "  Classes:   75.43% (436/578)\n  Methods:   90.54% (3456/3817)\n  Lines:     95.18% (23456/24644)\n\n";
         for ($class = 1; $class <= self::REPORTED_CLASSES; $class++) {
             $output .= "app\\services\\ExampleService{$class}\n  Methods: 100.00% ( 7/ 7)   Lines: 100.00% ( 52/ 52)\n";
         }

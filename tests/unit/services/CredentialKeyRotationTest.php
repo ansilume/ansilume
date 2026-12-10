@@ -8,6 +8,7 @@ use app\models\Credential;
 use app\services\CredentialService;
 use PHPUnit\Framework\TestCase;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for credential encryption key rotation scenarios.
@@ -39,10 +40,10 @@ class CredentialKeyRotationTest extends TestCase
 
     private function makeCredential(): Credential
     {
-        $cred = $this->getMockBuilder(Credential::class)
+        $cred = $this->getStubBuilder(Credential::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $cred->method('attributes')->willReturn(
             ['id', 'name', 'credential_type', 'secret_data', 'created_by', 'created_at', 'updated_at']
         );
@@ -151,9 +152,7 @@ class CredentialKeyRotationTest extends TestCase
     // Key security assessment
     // -------------------------------------------------------------------------
 
-    /**
-     * @dataProvider keySecurityProvider
-     */
+    #[DataProvider('keySecurityProvider')]
     public function testIsKeySecure(string $algorithm, int $bits, ?bool $expected): void
     {
         $service = new CredentialService();

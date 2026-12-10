@@ -11,6 +11,7 @@ use app\services\RoleGrantPolicy;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\rbac\DbManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * UserForm::fromUser() fills the edit form of a user, its Role with the role
@@ -93,9 +94,8 @@ final class UserFormAssignedRoleTest extends DbTestCase
      * unchanged, for example after changing only the email, dropped all but
      * the first by name, the one the form showed: an operator who was also
      * an approver lost operator, or the approver role (R-SEC-4, R12-3).
-     *
-     * @dataProvider secondRoleProvider
      */
+    #[DataProvider('secondRoleProvider')]
     public function testRegressionSavingTheFormOfAUserWithSeveralRolesUnchangedKeepsThemAll(string $prefix): void
     {
         $custom = $this->newRole($prefix);

@@ -11,6 +11,7 @@ use app\services\CredentialService;
 use app\tests\unit\TraceArguments;
 use PHPUnit\Framework\TestCase;
 use yii\base\Exception;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * CredentialService and TotpService delegate to SecretCipher and keep their
@@ -66,9 +67,7 @@ class SharedCipherContractTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider credentialFailureProvider
-     */
+    #[DataProvider('credentialFailureProvider')]
     public function testCredentialDecryptionErrorsKeepTheirClassAndMessage(string $stored, string $message): void
     {
         try {
@@ -104,9 +103,7 @@ class SharedCipherContractTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider totpFailureProvider
-     */
+    #[DataProvider('totpFailureProvider')]
     public function testTotpDecryptionErrorsKeepTheirClassAndMessage(string $stored, string $message): void
     {
         $this->expectExceptionObject(new Exception($message));
@@ -128,10 +125,10 @@ class SharedCipherContractTest extends TestCase
 
     private function credentialWith(string $secretData): Credential
     {
-        $credential = $this->getMockBuilder(Credential::class)
+        $credential = $this->getStubBuilder(Credential::class)
             ->disableOriginalConstructor()
             ->onlyMethods([])
-            ->getMock();
+            ->getStub();
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($credential, ['secret_data' => $secretData]);
 

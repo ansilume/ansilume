@@ -24,6 +24,7 @@ use yii\base\Event;
 use yii\base\ModelEvent;
 use yii\db\BaseActiveRecord;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A schedule edited while the scheduler launches it.
@@ -306,9 +307,8 @@ class ScheduleSecretsConcurrentEditTest extends DbTestCase
      * the answer from the extra vars but left it sealed, so the next run
      * carried the answer the user had just removed. A save writes the extra
      * vars and the sealed answers together now.
-     *
-     * @dataProvider answerRemovedProvider
      */
+    #[DataProvider('answerRemovedProvider')]
     public function testASaveThatReadTheRowBeforeTheSealReplacesTheSealedAnswers(?string $submitted): void
     {
         $schedule = $this->createPlainSchedule((int)$this->template->id, $this->userId, '{"app_env":"prod","db_password":"' . self::PLAIN_ANSWER . '"}');

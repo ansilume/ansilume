@@ -7,6 +7,7 @@ namespace app\tests\unit\components;
 use app\components\CronRuns;
 use Cron\CronExpression;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: on the night the clocks went back, a schedule at 2:00 in
@@ -71,9 +72,9 @@ class CronRunsTest extends TestCase
     }
 
     /**
-     * @dataProvider nightProvider
      * @param list<string> $runs
      */
+    #[DataProvider('nightProvider')]
     public function testTheRunsOnTheNightsTheClocksChange(string $zone, string $from, string $cron, array $runs): void
     {
         $this->assertSame($runs, self::runsOf($cron, $zone, $from, count($runs)));
@@ -121,9 +122,8 @@ class CronRunsTest extends TestCase
      * list that ran every minute instead of at minutes 0 and 5. Such a
      * schedule runs as before until its expression is changed, as its page
      * says (Schedule::CRON_REFUSED_NOTE).
-     *
-     * @dataProvider refusedProvider
      */
+    #[DataProvider('refusedProvider')]
     public function testAStoredExpressionASaveRefusesRunsAsBefore(string $cron, string $zone): void
     {
         $expression = new CronExpression($cron);
@@ -182,9 +182,9 @@ class CronRunsTest extends TestCase
     }
 
     /**
-     * @dataProvider libraryProvider
      * @param list<string>|string $runs
      */
+    #[DataProvider('libraryProvider')]
     public function testTheLibraryOnTheseNights(string $zone, string $from, string $cron, array|string $runs): void
     {
         $expression = new CronExpression($cron);

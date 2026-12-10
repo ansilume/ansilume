@@ -10,6 +10,7 @@ use app\components\VaultEnvelopeMasker;
 use app\components\VaultValueMasker;
 use app\tests\unit\components\vault\TemporaryTree;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * regression (final review: vault ciphertext outside `!vault |` and
@@ -129,9 +130,7 @@ class VaultEnvelopeMaskerTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider maskedFormsProvider
-     */
+    #[DataProvider('maskedFormsProvider')]
     public function testEveryEnvelopeIsMaskedAndEveryLineKeepsItsNumber(string $text, string $expected, int $count): void
     {
         $masked = VaultEnvelopeMasker::masked($text);
@@ -158,9 +157,7 @@ class VaultEnvelopeMaskerTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider mentionsProvider
-     */
+    #[DataProvider('mentionsProvider')]
     public function testAMentionWithoutAnEnvelopeAtTheStartOfAValueIsLeftAlone(string $text): void
     {
         $this->assertSame(['text' => $text, 'masked' => 0], VaultEnvelopeMasker::masked($text));

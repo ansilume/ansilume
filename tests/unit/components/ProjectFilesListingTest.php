@@ -13,6 +13,7 @@ use app\tests\unit\components\vault\TemporaryTree;
 use app\tests\unit\RunsUnprivileged;
 use PHPUnit\Framework\TestCase;
 use yii\helpers\Json;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * ProjectFilesListing: what the project page and GET
@@ -114,10 +115,10 @@ class ProjectFilesListingTest extends TestCase
      * note says why where the page does: a manual directory that is not
      * there, or that ProjectCheckout refuses.
      *
-     * @dataProvider withoutDirectoryProvider
      * @param callable(self): (string|null) $directory
      * @param callable(self): (string|null) $note
      */
+    #[DataProvider('withoutDirectoryProvider')]
     public function testAProjectWithoutADirectoryListsNothingAndTheNoteSaysWhy(string $scmType, callable $directory, callable $note): void
     {
         $project = $this->project($scmType, Project::STATUS_NEW, self::PROJECT_ID + 1);

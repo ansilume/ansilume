@@ -13,6 +13,7 @@ use app\models\WorkflowTemplate;
 use app\services\WorkflowStepChangeSummary;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\services\WorkflowStepWriteFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The variable mapping (extra_vars_template) on the per-step endpoints,
@@ -81,9 +82,8 @@ class WorkflowStepsControllerMappingTest extends WebControllerTestCase
      * regression: PUT {"extra_vars_template": {}} on a step without a
      * mapping answered "variable mapping changed" and stored "[]". Every
      * form of none is no change there now.
-     *
-     * @dataProvider noneProvider
      */
+    #[DataProvider('noneProvider')]
     public function testRegressionNoMappingInAnyFormIsNoChange(string $json): void
     {
         [$workflow, $ids] = $this->workflow();
@@ -151,9 +151,8 @@ class WorkflowStepsControllerMappingTest extends WebControllerTestCase
      * something was stored; ["build_version"] made the extra vars of the
      * runs' jobs a JSON list, which Ansible refuses. POST answers 422 now,
      * and nothing is written.
-     *
-     * @dataProvider noMappingProvider
      */
+    #[DataProvider('noMappingProvider')]
     public function testRegressionAnAddWithAMappingOfAnotherShapeIs422(string $json): void
     {
         [$workflow] = $this->workflow();
@@ -172,9 +171,8 @@ class WorkflowStepsControllerMappingTest extends WebControllerTestCase
     /**
      * regression: as for an add, PUT stored any JSON as the variable
      * mapping. It answers 422 now, and the step keeps its mapping.
-     *
-     * @dataProvider noMappingProvider
      */
+    #[DataProvider('noMappingProvider')]
     public function testRegressionAnUpdateWithAMappingOfAnotherShapeIs422(string $json): void
     {
         [$workflow, $ids] = $this->workflow();

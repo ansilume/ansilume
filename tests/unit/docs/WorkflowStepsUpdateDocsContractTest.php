@@ -51,6 +51,7 @@ use app\services\WorkflowStepsTable;
 use app\services\WorkflowStepWriteService;
 use app\tests\unit\services\WorkflowStepModels;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What the docs say about workflow steps and waiting runs in 2.11.0 is what
@@ -343,9 +344,7 @@ class WorkflowStepsUpdateDocsContractTest extends TestCase
         return $provided;
     }
 
-    /**
-     * @dataProvider quoteProvider
-     */
+    #[DataProvider('quoteProvider')]
     public function testTheSectionQuotesTheTextsAsTheCodeWordsThem(string $quote): void
     {
         $this->assertMentions('`' . $quote . '`', $this->flat(self::UPDATING, self::UPDATE_SECTION), 'updating.md');

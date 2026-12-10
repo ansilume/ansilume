@@ -7,6 +7,7 @@ namespace app\tests\unit\components\vault;
 use app\components\vault\InlineVaultExtractor;
 use app\components\vault\VaultEnvelope;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class InlineVaultExtractorTest extends TestCase
 {
@@ -95,9 +96,7 @@ class InlineVaultExtractorTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider noValueProvider
-     */
+    #[DataProvider('noValueProvider')]
     public function testFindsNothingWhereAnsibleHasNoVaultValue(string $yaml): void
     {
         $this->assertSame([], InlineVaultExtractor::extract($yaml));
@@ -130,9 +129,7 @@ class InlineVaultExtractorTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider keyProvider
-     */
+    #[DataProvider('keyProvider')]
     public function testReportsTheKeyOfTheTagLine(string $tagLine, ?string $key): void
     {
         $indent = str_repeat(' ', strspn($tagLine, ' -') + 4);
@@ -302,9 +299,9 @@ class InlineVaultExtractorTest extends TestCase
     }
 
     /**
-     * @dataProvider foldProvider
      * @param list<string> $lines
      */
+    #[DataProvider('foldProvider')]
     public function testFoldedBlocksFollowYamlFolding(array $lines, string $folded): void
     {
         $block = array_map(static fn (string $line): string => $line === '' ? '' : '  ' . $line, $lines);

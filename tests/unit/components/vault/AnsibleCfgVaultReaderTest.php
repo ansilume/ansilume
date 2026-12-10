@@ -9,6 +9,7 @@ use app\components\vault\AnsibleCfgVaultSettings;
 use app\tests\unit\RunsUnprivileged;
 use app\tests\unit\WritesToFifo;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class AnsibleCfgVaultReaderTest extends TestCase
 {
@@ -163,9 +164,7 @@ class AnsibleCfgVaultReaderTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider askVaultPassProvider
-     */
+    #[DataProvider('askVaultPassProvider')]
     public function testAskVaultPassIsAnAnsibleBoolean(string $value, bool $expected): void
     {
         $this->assertSame($expected, $this->readCfg("[defaults]\nask_vault_pass = {$value}\n")->askVaultPass);
@@ -188,17 +187,13 @@ class AnsibleCfgVaultReaderTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider untypedValueProvider
-     */
+    #[DataProvider('untypedValueProvider')]
     public function testVaultIdMatchIsOnForAnyNonEmptyValue(string $value, bool $expected): void
     {
         $this->assertSame($expected, $this->readCfg("[defaults]\nvault_id_match = {$value}\n")->idMatch);
     }
 
-    /**
-     * @dataProvider untypedValueProvider
-     */
+    #[DataProvider('untypedValueProvider')]
     public function testVaultEncryptSaltCountsWhenNotEmpty(string $value, bool $expected): void
     {
         $this->assertSame($expected, $this->readCfg("[defaults]\nvault_encrypt_salt = {$value}\n")->encryptSalt);

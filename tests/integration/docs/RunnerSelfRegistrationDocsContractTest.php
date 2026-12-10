@@ -265,7 +265,7 @@ class RunnerSelfRegistrationDocsContractTest extends WebControllerTestCase
             $_ENV['RUNNER_GROUP'] = $group;
         }
         $sent = [];
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('postUnauthenticated')->willReturnCallback(static function (string $path, array $payload) use (&$sent, $answer): array {
             $sent = $payload;
 

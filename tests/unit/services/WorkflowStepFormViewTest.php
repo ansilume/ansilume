@@ -8,6 +8,7 @@ use app\components\WorkflowStepCommand;
 use app\models\WorkflowStep;
 use app\services\WorkflowStepFormView;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowStepFormView (contract C9): what the step form offers and selects,
@@ -446,9 +447,9 @@ class WorkflowStepFormViewTest extends TestCase
      * only when a success there leads to it, and before the step below it
      * only when its own success leads there.
      *
-     * @dataProvider previewProvider
      * @param list<WorkflowStep> $models
      */
+    #[DataProvider('previewProvider')]
     public function testThePreviewFollowsTheBranches(array $models, int $edited, string $keep, string $start): void
     {
         $position = WorkflowStepFormView::forEdit(self::mapOf($models), $models[$edited])->position($models[$edited]);
@@ -507,9 +508,7 @@ class WorkflowStepFormViewTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider postedPositionProvider
-     */
+    #[DataProvider('postedPositionProvider')]
     public function testAReRenderSelectsThePostedPositionWhenTheFormOffersIt(?string $posted, string $selected): void
     {
         $models = self::buildApproveDeployNotify();
@@ -572,9 +571,9 @@ class WorkflowStepFormViewTest extends TestCase
     }
 
     /**
-     * @dataProvider approvalFailureProvider
      * @param array<int, string> $items
      */
+    #[DataProvider('approvalFailureProvider')]
     public function testAnApprovalStepsOnFailureHasOneEndChoice(int|string|null $stored, array $items, ?string $prompt, ?string $value): void
     {
         $models = self::buildApproveDeploy();
@@ -593,9 +592,7 @@ class WorkflowStepFormViewTest extends TestCase
         return ['an approval step' => ['approval'], 'a pause step' => ['pause']];
     }
 
-    /**
-     * @dataProvider successOnlyTypeProvider
-     */
+    #[DataProvider('successOnlyTypeProvider')]
     public function testAnAlwaysBranchFromAnOlderVersionShowsUnderOnSuccess(string $type): void
     {
         $models = self::buildApproveDeploy();
@@ -655,9 +652,7 @@ class WorkflowStepFormViewTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider branchValueProvider
-     */
+    #[DataProvider('branchValueProvider')]
     public function testABranchIsSelectedByItsWholeNumber(int|string|null $stored, ?string $value): void
     {
         $models = self::buildApproveDeploy();

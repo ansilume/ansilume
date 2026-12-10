@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\JobCommit;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * JobCommit::sameAsServer(): whether the server's copy of the job's project
@@ -33,9 +34,7 @@ class JobCommitTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider comparisonProvider
-     */
+    #[DataProvider('comparisonProvider')]
     public function testTheServersCopyIsComparedOnlyWhenBothCommitsAreKnown(?string $revision, ?string $serverCommit, ?bool $same): void
     {
         $this->assertSame($same, (new JobCommit($revision, 'site.yml', null, $serverCommit))->sameAsServer());

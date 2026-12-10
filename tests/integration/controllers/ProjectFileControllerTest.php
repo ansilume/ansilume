@@ -30,6 +30,7 @@ use yii\web\Controller;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The reader page (GET /project-file/view?id=<project>&path=<file>) shows
@@ -122,9 +123,7 @@ class ProjectFileControllerTest extends WebControllerTestCase
         return ['admin' => ['admin'], 'operator' => ['operator']];
     }
 
-    /**
-     * @dataProvider readerRoleProvider
-     */
+    #[DataProvider('readerRoleProvider')]
     public function testAnAdminAndAnOperatorReadAFileWithItsLineNumbers(string $role): void
     {
         $user = $this->createUserWithRole("file-page-{$role}", $role);
@@ -311,8 +310,8 @@ class ProjectFileControllerTest extends WebControllerTestCase
      * says so (data-highlight="0"); the text is shown either way.
      *
      * @param int $size bytes on one line; negative: that many lines of "a: 1"
-     * @dataProvider highlightLimitProvider
      */
+    #[DataProvider('highlightLimitProvider')]
     public function testHighlightingIsSkippedAboveTheLimits(string $path, int $size, string $language, string $highlight): void
     {
         $content = $size >= 0 ? str_repeat('x', $size) : str_repeat("a: 1\n", -$size);
@@ -423,9 +422,8 @@ class ProjectFileControllerTest extends WebControllerTestCase
     /**
      * Each refusal of the reader is a page with its reason and its status,
      * never an error page, and is audited.
-     *
-     * @dataProvider refusalProvider
      */
+    #[DataProvider('refusalProvider')]
     public function testEachRefusalShowsItsReasonWithItsStatus(string $setup, mixed $path, int $expectedStatus, string $reason): void
     {
         $this->prepare($setup);

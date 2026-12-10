@@ -7,6 +7,7 @@ namespace app\tests\integration\components;
 use app\components\AuthManager;
 use app\models\User;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * app\components\AuthManager answers as yii\rbac\DbManager, with the default
@@ -60,9 +61,8 @@ final class AuthManagerTest extends DbTestCase
     /**
      * Every role and every permission is refused to a value that names no
      * user, the default role viewer and its permissions included.
-     *
-     * @dataProvider noUserProvider
      */
+    #[DataProvider('noUserProvider')]
     public function testAValueThatNamesNoUserHoldsNothing(mixed $userId): void
     {
         $auth = $this->authManager();

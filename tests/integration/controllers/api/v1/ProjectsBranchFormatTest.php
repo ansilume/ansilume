@@ -14,6 +14,7 @@ use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\RestoresComponents;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Module;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * POST and PUT /api/v1/projects refuse a branch that starts with "-" or
@@ -76,9 +77,8 @@ class ProjectsBranchFormatTest extends WebControllerTestCase
 
     /**
      * regression: the old model answered 201 and queued the sync.
-     *
-     * @dataProvider refusedBranchProvider
      */
+    #[DataProvider('refusedBranchProvider')]
     public function testRegressionPostSavedABranchThatStartsWithADashOrHoldsWhitespace(string $branch): void
     {
         $this->authenticate($this->createUserWithRole('branch-format-api-creator', 'operator'));
@@ -98,9 +98,8 @@ class ProjectsBranchFormatTest extends WebControllerTestCase
     /**
      * regression: the old model answered 200 and queued a sync with the
      * branch.
-     *
-     * @dataProvider refusedBranchProvider
      */
+    #[DataProvider('refusedBranchProvider')]
     public function testRegressionPutSavedABranchThatStartsWithADashOrHoldsWhitespace(string $branch): void
     {
         $operator = $this->createUserWithRole('branch-format-api-editor', 'operator');
@@ -181,9 +180,7 @@ class ProjectsBranchFormatTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider acceptedBranchProvider
-     */
+    #[DataProvider('acceptedBranchProvider')]
     public function testPostAndPutSaveABranchThatStartsWithNoDashAndHoldsNoWhitespace(string $branch): void
     {
         $operator = $this->createUserWithRole('branch-format-api-valid', 'operator');
@@ -209,9 +206,8 @@ class ProjectsBranchFormatTest extends WebControllerTestCase
     /**
      * regression (wave 5f): the branch rule applied to manual projects too,
      * whose branch never reaches git: POST answered 422 for one.
-     *
-     * @dataProvider refusedBranchProvider
      */
+    #[DataProvider('refusedBranchProvider')]
     public function testRegressionPostOfAManualProjectWithSuchABranchSavesIt(string $branch): void
     {
         // Creating a manual project needs project.local-path (admins, LocalPathPolicy).
@@ -234,9 +230,8 @@ class ProjectsBranchFormatTest extends WebControllerTestCase
      * regression (wave 5f): PUT answered 422 for a manual project whose
      * stored branch is such a branch, whatever it changed, and for such a
      * branch sent for a manual project.
-     *
-     * @dataProvider refusedBranchProvider
      */
+    #[DataProvider('refusedBranchProvider')]
     public function testRegressionPutOfAManualProjectWithSuchABranchSavesIt(string $branch): void
     {
         $operator = $this->createUserWithRole('bf-api-manual-editor', 'operator');

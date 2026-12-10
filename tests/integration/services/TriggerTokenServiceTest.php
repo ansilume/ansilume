@@ -9,6 +9,7 @@ use app\models\JobTemplate;
 use app\models\WorkflowTemplate;
 use app\services\TriggerTokenService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Generating and revoking trigger tokens, shared by the web UI and the REST
@@ -42,9 +43,7 @@ class TriggerTokenServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider templateKindProvider
-     */
+    #[DataProvider('templateKindProvider')]
     public function testGenerateStoresTheHashRunsAsTheUserAndAudits(string $kind, string $objectType, string $generated, string $revoked): void
     {
         $owner = $this->createUser('owner');
@@ -63,9 +62,7 @@ class TriggerTokenServiceTest extends DbTestCase
         $this->assertFalse(AuditLog::find()->where(['action' => $revoked, 'object_id' => $template->id])->exists());
     }
 
-    /**
-     * @dataProvider templateKindProvider
-     */
+    #[DataProvider('templateKindProvider')]
     public function testRevokeClearsTheTokenOnceAndAuditsOnlyAChange(string $kind, string $objectType, string $generated, string $revoked): void
     {
         $owner = $this->createUser('owner');

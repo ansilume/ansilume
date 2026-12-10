@@ -12,6 +12,7 @@ use app\tests\integration\controllers\ScheduleControllerTimezoneTest;
 use app\tests\integration\controllers\SendsJsonBody;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * POST and PUT /api/v1/schedules with a timezone that is not text. The web
@@ -38,9 +39,7 @@ class SchedulesTimezoneTest extends WebControllerTestCase
         return ['a number' => [5], 'a boolean' => [true]];
     }
 
-    /**
-     * @dataProvider timezoneThatIsNotTextProvider
-     */
+    #[DataProvider('timezoneThatIsNotTextProvider')]
     public function testCreateWithATimezoneThatIsNotTextIs422(mixed $timezone): void
     {
         $scope = $this->teamScope();
@@ -61,9 +60,7 @@ class SchedulesTimezoneTest extends WebControllerTestCase
         $this->assertNull(Schedule::findOne(['name' => $name]));
     }
 
-    /**
-     * @dataProvider timezoneThatIsNotTextProvider
-     */
+    #[DataProvider('timezoneThatIsNotTextProvider')]
     public function testUpdateWithATimezoneThatIsNotTextIs422AndChangesNothing(mixed $timezone): void
     {
         $scope = $this->teamScope();
@@ -176,9 +173,8 @@ class SchedulesTimezoneTest extends WebControllerTestCase
      * Regression: the cron library accepts a negative step, then throws a
      * ValueError or loops until PHP runs out of memory when it computes the
      * next run, which the API did before validating.
-     *
-     * @dataProvider negativeStepProvider
      */
+    #[DataProvider('negativeStepProvider')]
     public function testCreateWithANegativeCronStepIs422(string $cron): void
     {
         $scope = $this->teamScope();
@@ -197,9 +193,7 @@ class SchedulesTimezoneTest extends WebControllerTestCase
         $this->assertNull(Schedule::findOne(['name' => $name]));
     }
 
-    /**
-     * @dataProvider negativeStepProvider
-     */
+    #[DataProvider('negativeStepProvider')]
     public function testUpdateWithANegativeCronStepIs422AndChangesNothing(string $cron): void
     {
         $scope = $this->teamScope();

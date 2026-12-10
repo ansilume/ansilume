@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\OutputMasker;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The runner masks the job's password answers in its output before posting
@@ -219,9 +220,8 @@ class OutputMaskerTest extends TestCase
      * Strings of at least 4 bytes, integers of at least 4 characters and
      * every text of at least 4 characters in which Ansible prints a float
      * are masked; booleans, null, lists and maps are not.
-     *
-     * @dataProvider needleProvider
      */
+    #[DataProvider('needleProvider')]
     public function testWhichAnswersAreMasked(mixed $answer, string $output, string $expected): void
     {
         $masker = new OutputMasker(['answer' => $answer]);

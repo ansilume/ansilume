@@ -18,6 +18,7 @@ use app\tests\integration\services\notification\RecordingNotificationQueue;
 use app\tests\integration\services\RecordingChannel;
 use app\tests\unit\RunsUnprivileged;
 use yii\console\ExitCode;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integration tests for the console HealthController.
@@ -147,9 +148,8 @@ class HealthControllerTest extends DbTestCase
      * Regression: the cache's cluster auto-detection swallowed the failed
      * AUTH, so the check reported a misleading "NOAUTH Authentication
      * required" from the next command instead.
-     *
-     * @dataProvider redisAuthRejectionProvider
      */
+    #[DataProvider('redisAuthRejectionProvider')]
     public function testRedisAuthFailureIsReportedWithoutThePassword(string $authReply, string $expectedCause): void
     {
         // Like a real server: AUTH is rejected, every later command gets NOAUTH.

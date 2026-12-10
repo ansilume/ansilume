@@ -12,6 +12,7 @@ use app\services\runstate\RunState;
 use app\services\runstate\StepState;
 use app\services\runstate\Texts;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class DisplayTest extends TestCase
 {
@@ -33,9 +34,7 @@ class DisplayTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider stateData
-     */
+    #[DataProvider('stateData')]
     public function testEveryStateHasItsLabelAndCss(string $state, string $label, string $css): void
     {
         $this->assertSame($label, Display::label($state));

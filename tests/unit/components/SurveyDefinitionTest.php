@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\SurveyDefinition;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * SurveyDefinition: reading stored survey definitions without trusting their
@@ -180,12 +181,24 @@ class SurveyDefinitionTest extends TestCase
     }
 
     /**
+     * The names of paddedNameProvider() and unicodeNameProvider(), for the
+     * tests that need no quoted form.
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function unusableNameProvider(): array
+    {
+        return array_map(
+            static fn (array $case): array => [$case[0]],
+            array_merge(self::paddedNameProvider(), self::unicodeNameProvider())
+        );
+    }
+
+    /**
      * Fails closed: the launch refuses such a field with the rename message,
      * and the backfill and the scrub report it.
-     *
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('unusableNameProvider')]
     public function testAPasswordFieldNameNoCallerSendsExactlyIsUnusable(string $name): void
     {
         $this->assertSame(
@@ -218,10 +231,8 @@ class SurveyDefinitionTest extends TestCase
     /**
      * Only printable ASCII without a space at either end can carry an
      * answer, and only without [ or ] and when not numeric or empty.
-     *
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('unusableNameProvider')]
     public function testANameNoCallerSendsExactlyCannotCarryAnAnswer(string $name): void
     {
         $this->assertFalse(SurveyDefinition::isUsablePasswordName($name));
@@ -353,9 +364,7 @@ class SurveyDefinitionTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidNameProvider
-     */
+    #[DataProvider('invalidNameProvider')]
     public function testANewFieldNeedsAVariableName(mixed $name, string $quoted): void
     {
         $json = (string)json_encode([['name' => $name, 'type' => 'text']]);
@@ -386,10 +395,8 @@ class SurveyDefinitionTest extends TestCase
         $this->assertSame([], SurveyDefinition::problems($changed, $baseline));
     }
 
-    /**
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
-     */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testANewPasswordFieldCannotGetSuchAName(string $name, string $quoted): void
     {
         $this->assertSame(
@@ -401,10 +408,9 @@ class SurveyDefinitionTest extends TestCase
     /**
      * Padding or another character added to a stored name makes it a new
      * name, which the name rule checks.
-     *
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testSuchANameInPlaceOfAStoredNameIsANewName(string $name, string $quoted): void
     {
         $this->assertSame(
@@ -423,10 +429,9 @@ class SurveyDefinitionTest extends TestCase
      * launch. Its survey keeps saving while it stays as it is; a changed
      * survey must rename the field. The editor does so for whitespace around
      * the name, which it trims; other characters need a new name.
-     *
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testAStoredPasswordNameNoCallerSendsExactlyMustGoOnceTheSurveyChanges(string $name, string $quoted): void
     {
         $stored = (string)json_encode([['name' => $name, 'type' => 'password']]);
@@ -452,10 +457,9 @@ class SurveyDefinitionTest extends TestCase
     /**
      * A field of another type keeps such a stored name, but cannot become a
      * password field with it.
-     *
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testAStoredFieldWithSuchANameCannotBecomeAPasswordField(string $name, string $quoted): void
     {
         $stored = (string)json_encode([['name' => $name, 'type' => 'text']]);
@@ -527,9 +531,7 @@ class SurveyDefinitionTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider unknownTypeProvider
-     */
+    #[DataProvider('unknownTypeProvider')]
     public function testTheTypeMustBeASurveyType(mixed $type, string $quoted): void
     {
         $json = (string)json_encode([['name' => 'env', 'type' => $type]]);
@@ -557,9 +559,7 @@ class SurveyDefinitionTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider passwordDefaultProvider
-     */
+    #[DataProvider('passwordDefaultProvider')]
     public function testAPasswordFieldCannotHaveADefault(mixed $default): void
     {
         $json = (string)json_encode([['name' => 'pw', 'type' => 'password', 'default' => $default], ['name' => 'pw2', 'type' => 'password', 'default' => 'x']]);

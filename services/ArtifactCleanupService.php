@@ -192,7 +192,7 @@ class ArtifactCleanupService
             ->offset($this->maxJobsWithArtifacts)
             ->all();
 
-        return array_map(static fn ($r) => (int)$r['job_id'], $rows);
+        return array_values(array_map(static fn ($r) => (int)$r['job_id'], $rows));
     }
 
     /**

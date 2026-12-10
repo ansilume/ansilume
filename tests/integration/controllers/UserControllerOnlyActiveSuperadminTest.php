@@ -10,6 +10,7 @@ use app\models\User;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The only active superadmin in the web UI (User::activeSuperadminExists()).
@@ -46,15 +47,26 @@ final class UserControllerOnlyActiveSuperadminTest extends WebControllerTestCase
     }
 
     /**
+     * The changes of {@see ownLosingChangeProvider()} alone, for the test
+     * that expects them refused.
+     *
+     * @return array<string, array{0: array<string, string>}>
+     */
+    public static function ownLosingChangeOnlyProvider(): array
+    {
+        return array_map(static fn (array $case): array => [$case[0]], self::ownLosingChangeProvider());
+    }
+
+    /**
      * regression: the only active superadmin, whose second superadmin was
      * inactive, saved their own Edit User form with the status inactive or
      * the superadmin flag cleared, and it was saved: no superadmin could
      * sign in any more. 403 ONLY_SUPERADMIN now; nothing of the form is
      * saved or audited.
      *
-     * @dataProvider ownLosingChangeProvider
      * @param array<string, string> $change
      */
+    #[DataProvider('ownLosingChangeOnlyProvider')]
     public function testRegressionTheOnlyActiveSuperadminKeepsTheirAccountWhileAnInactiveOneExists(array $change): void
     {
         $active = $this->createUserWithRole('web_sa_only_active', 'admin');
@@ -107,9 +119,9 @@ final class UserControllerOnlyActiveSuperadminTest extends WebControllerTestCase
      * With a second active superadmin, a superadmin deactivates their own
      * account or clears their own flag, and the change is saved.
      *
-     * @dataProvider ownLosingChangeProvider
      * @param array<string, string> $change
      */
+    #[DataProvider('ownLosingChangeProvider')]
     public function testWithASecondActiveSuperadminTheyDeactivateOrDemoteThemselves(array $change, int $status, bool $superadmin): void
     {
         $self = $this->createUserWithRole('web_sa_self', 'admin');

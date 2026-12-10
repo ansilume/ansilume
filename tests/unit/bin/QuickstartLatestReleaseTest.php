@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\tests\unit\bin;
 
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * bin/quickstart installs and updates with the compose file of the latest
@@ -72,8 +73,8 @@ BASH;
 
     /**
      * @param array<string, string> $env
-     * @dataProvider noReleaseProvider
      */
+    #[DataProvider('noReleaseProvider')]
     public function testItPrintsNothingWhenGithubNamesNoRelease(array $env): void
     {
         [$exitCode, $stdout] = $this->latestReleaseTag($env);

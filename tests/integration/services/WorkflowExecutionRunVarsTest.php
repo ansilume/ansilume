@@ -15,6 +15,7 @@ use app\services\WorkflowRunVars;
 use app\services\WorkflowStepDispatcher;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The launch extra vars of a run reach every job step of it: over the job
@@ -211,9 +212,9 @@ class WorkflowExecutionRunVarsTest extends DbTestCase
      * value to the key 0. Only an extra var name (non-empty text) is mapped
      * now.
      *
-     * @dataProvider storedMappingProvider
      * @param array<string, mixed> $mapped
      */
+    #[DataProvider('storedMappingProvider')]
     public function testRegressionTheStepMappingMapsOnlyExtraVarNames(string $stored, array $mapped): void
     {
         $previous = new WorkflowJobStep();

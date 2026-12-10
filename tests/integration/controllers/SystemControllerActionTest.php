@@ -6,6 +6,7 @@ namespace app\tests\integration\controllers;
 
 use app\controllers\SystemController;
 use app\services\ArtifactService;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Exercises SystemController::actionArtifactStats() directly.
@@ -124,9 +125,7 @@ class SystemControllerActionTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider quotaUseProvider
-     */
+    #[DataProvider('quotaUseProvider')]
     public function testRegressionTheQuotaUseRoundedAnExactHalfDown(int $used, int $quota, int $percent): void
     {
         $html = $this->renderedStats($used, $quota);

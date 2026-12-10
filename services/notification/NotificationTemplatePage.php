@@ -144,7 +144,7 @@ final class NotificationTemplatePage
      */
     public function deliversAsName(): string
     {
-        return $this->deliversAs?->username ?? sprintf(self::UNKNOWN_USER, $this->deliversAsId);
+        return $this->deliversAs->username ?? sprintf(self::UNKNOWN_USER, $this->deliversAsId);
     }
 
     /**

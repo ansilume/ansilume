@@ -10,6 +10,7 @@ use app\models\Runner;
 use app\models\RunnerGroup;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The group_id of POST /runner/create and the target_group_id of POST
@@ -54,9 +55,7 @@ class RunnerControllerNumbersTest extends WebControllerTestCase
         $this->session()->removeAllFlashes();
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testARegistrationInAGroupIdBeyondTheIntRangeFindsNoGroup(string $number): void
     {
         $auditBefore = $this->lastAuditId();
@@ -66,9 +65,7 @@ class RunnerControllerNumbersTest extends WebControllerTestCase
         $this->assertNoRegistration($auditBefore);
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAMoveToAGroupIdBeyondTheIntRangeFindsNoGroup(string $number): void
     {
         $auditBefore = $this->lastAuditId();
@@ -98,9 +95,7 @@ class RunnerControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noGroupIdProvider
-     */
+    #[DataProvider('noGroupIdProvider')]
     public function testARegistrationInAValueThatIsNoGroupIdFindsNoGroup(string $value): void
     {
         $auditBefore = $this->lastAuditId();
@@ -109,9 +104,7 @@ class RunnerControllerNumbersTest extends WebControllerTestCase
         $this->assertNoRegistration($auditBefore);
     }
 
-    /**
-     * @dataProvider noGroupIdProvider
-     */
+    #[DataProvider('noGroupIdProvider')]
     public function testAMoveToAValueThatIsNoGroupIdFindsNoGroup(string $value): void
     {
         $auditBefore = $this->lastAuditId();
@@ -135,9 +128,7 @@ class RunnerControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider groupIdProvider
-     */
+    #[DataProvider('groupIdProvider')]
     public function testARunnerIsRegisteredAsBefore(string $value): void
     {
         $this->sendJsonText($this->registration(sprintf($value, $this->target->id)));
@@ -154,9 +145,7 @@ class RunnerControllerNumbersTest extends WebControllerTestCase
         $this->assertSame((int)$runner->id, Runner::findByToken((string)($flash['raw_token'] ?? ''))?->id);
     }
 
-    /**
-     * @dataProvider groupIdProvider
-     */
+    #[DataProvider('groupIdProvider')]
     public function testARunnerIsMovedAsBefore(string $value): void
     {
         $this->sendJsonText('{"target_group_id": ' . sprintf($value, $this->target->id) . '}');

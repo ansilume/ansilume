@@ -15,6 +15,7 @@ use app\services\WorkflowStepChangeRefusedException;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowStepChangeGuard: every change of a workflow's steps runs with the
@@ -133,9 +134,7 @@ class WorkflowStepChangeGuardTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider finishedStatusProvider
-     */
+    #[DataProvider('finishedStatusProvider')]
     public function testAFinishedRunDoesNotBlockAChange(string $status): void
     {
         $workflow = $this->createWorkflowTemplate((int)$this->admin->id);
@@ -382,9 +381,8 @@ class WorkflowStepChangeGuardTest extends DbTestCase
     /**
      * Regression: removing a step left the routes of other steps pointing at
      * it; a run that reached such a route ended there.
-     *
-     * @dataProvider routeProvider
      */
+    #[DataProvider('routeProvider')]
     public function testRemovingAStepThatAnotherStepRoutesToIsRefused(string $route): void
     {
         $workflow = $this->createWorkflowTemplate((int)$this->admin->id);

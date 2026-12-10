@@ -14,6 +14,7 @@ use yii\web\AssetManager;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The trigger token actions of JobTemplateController and the trigger card of
@@ -89,9 +90,7 @@ class JobTemplateTriggerTokenActionTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider tokenActionOnATemplateTheUserMayNotOperateProvider
-     */
+    #[DataProvider('tokenActionOnATemplateTheUserMayNotOperateProvider')]
     public function testTokenActionsNeedOperatorAccessToTheProject(string $action, string $key): void
     {
         $scope = $this->teamScope();
@@ -187,9 +186,8 @@ class JobTemplateTriggerTokenActionTest extends WebControllerTestCase
      * trigger runs as, to every holder of job-template.update, also to a
      * team member whose team may only view the template's project. The
      * card's buttons then answered 403.
-     *
-     * @dataProvider tokenStateProvider
      */
+    #[DataProvider('tokenStateProvider')]
     public function testATeamViewerWithTheOperatorRoleSeesNoTriggerCard(string $state): void
     {
         $scope = $this->teamScope();
@@ -203,9 +201,7 @@ class JobTemplateTriggerTokenActionTest extends WebControllerTestCase
         $this->assertNoTriggerCard($page, $runsAs);
     }
 
-    /**
-     * @dataProvider tokenStateProvider
-     */
+    #[DataProvider('tokenStateProvider')]
     public function testAViewerSeesNoTriggerCard(string $state): void
     {
         $scope = $this->teamScope('viewer');
@@ -233,9 +229,8 @@ class JobTemplateTriggerTokenActionTest extends WebControllerTestCase
     /**
      * Admins, and superadmins without a role too, may change every template,
      * also one whose project a team may only view, so they see its card.
-     *
-     * @dataProvider unrestrictedUserProvider
      */
+    #[DataProvider('unrestrictedUserProvider')]
     public function testUsersWhoMayChangeEveryTemplateSeeTheTriggerCard(bool $superadmin): void
     {
         $scope = $this->teamScope();

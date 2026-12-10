@@ -13,6 +13,7 @@ use app\models\User;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The project and the approval rule of the web inventory form, posted as
@@ -64,9 +65,7 @@ class InventoryControllerNumbersTest extends WebControllerTestCase
         parent::tearDown();
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testACreateWithAProjectBeyondTheIntRangeShowsTheFormWithTheError(string $number): void
     {
         $auditBefore = $this->lastAuditId();
@@ -81,9 +80,7 @@ class InventoryControllerNumbersTest extends WebControllerTestCase
         $this->assertSame([], $problems, 'nothing was logged as a failure');
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAnUpdateWithAProjectBeyondTheIntRangeShowsTheFormWithTheError(string $number): void
     {
         $before = $this->storedRow();
@@ -118,9 +115,7 @@ class InventoryControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noProjectIdProvider
-     */
+    #[DataProvider('noProjectIdProvider')]
     public function testAnUpdateWithAValueThatIsNoProjectIdShowsTheFormWithTheError(string $value): void
     {
         $before = $this->storedRow();
@@ -148,9 +143,7 @@ class InventoryControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider idFormProvider
-     */
+    #[DataProvider('idFormProvider')]
     public function testAProjectOfAnotherTeamIsStillForbiddenInEveryForm(string $form): void
     {
         $before = $this->storedRow();
@@ -165,9 +158,7 @@ class InventoryControllerNumbersTest extends WebControllerTestCase
         $this->assertSame($before, $this->storedRow());
     }
 
-    /**
-     * @dataProvider idFormProvider
-     */
+    #[DataProvider('idFormProvider')]
     public function testAProjectTheUserOperatesIsSavedInEveryForm(string $form): void
     {
         $other = (int)$this->createProject((int)$this->scope['member']->id)->id;
@@ -195,9 +186,8 @@ class InventoryControllerNumbersTest extends WebControllerTestCase
     /**
      * An admin's approval rule beyond the int range: the rule's error, and
      * nothing is saved (GatedInventoryLock compares it without a cast).
-     *
-     * @dataProvider beyondTheIntRangeProvider
      */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAnApprovalRuleBeyondTheIntRangeShowsTheFormWithTheError(string $number): void
     {
         $this->loginAs($this->createUserWithRole('numbers-web-inv-admin', 'admin'));

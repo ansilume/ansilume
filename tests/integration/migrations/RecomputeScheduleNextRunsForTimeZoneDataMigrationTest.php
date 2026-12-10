@@ -11,6 +11,7 @@ use app\tests\integration\DbTestCase;
 use m000089_000000_recompute_schedule_next_runs as NextRunsMigration;
 use m000090_000000_recompute_schedule_next_runs_for_time_zone_data as TimeZoneDataMigration;
 use yii\db\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * m000090_000000_recompute_schedule_next_runs_for_time_zone_data: the next
@@ -79,9 +80,7 @@ class RecomputeScheduleNextRunsForTimeZoneDataMigrationTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider changedZoneProvider
-     */
+    #[DataProvider('changedZoneProvider')]
     public function testRegressionANextRunOfTheOldTimeZoneDataMovesToItsTime(
         string $zone,
         string $old,
@@ -145,9 +144,9 @@ class RecomputeScheduleNextRunsForTimeZoneDataMigrationTest extends DbTestCase
     }
 
     /**
-     * @dataProvider everyChangedZoneProvider
      * @param list<string> $launches
      */
+    #[DataProvider('everyChangedZoneProvider')]
     public function testRegressionTheRunOfTheDayComesOnceInEveryChangedZone(
         string $zone,
         string $ran,
@@ -210,9 +209,9 @@ class RecomputeScheduleNextRunsForTimeZoneDataMigrationTest extends DbTestCase
     }
 
     /**
-     * @dataProvider lateZoneProvider
      * @param list<string> $launches
      */
+    #[DataProvider('lateZoneProvider')]
     public function testRegressionWhereTheOldDataRanThemLateNoRunIsLost(
         string $cron,
         string $zone,
@@ -258,9 +257,9 @@ class RecomputeScheduleNextRunsForTimeZoneDataMigrationTest extends DbTestCase
     }
 
     /**
-     * @dataProvider earlyZoneProvider
      * @param list<string> $launches
      */
+    #[DataProvider('earlyZoneProvider')]
     public function testRegressionWhereTheOldDataRanThemEarlyARunComesOnceAtItsTime(
         string $cron,
         string $zone,
@@ -297,9 +296,9 @@ class RecomputeScheduleNextRunsForTimeZoneDataMigrationTest extends DbTestCase
     }
 
     /**
-     * @dataProvider otherZoneProvider
      * @param list<string> $launches
      */
+    #[DataProvider('otherZoneProvider')]
     public function testTheNextRunsInOtherZonesStay(
         string $cron,
         string $zone,
@@ -336,9 +335,9 @@ class RecomputeScheduleNextRunsForTimeZoneDataMigrationTest extends DbTestCase
      * stored an hour late is gone when this migration runs; it finds that
      * run from the schedule's last run.
      *
-     * @dataProvider updateFrom2122Provider
      * @param list<string> $launches
      */
+    #[DataProvider('updateFrom2122Provider')]
     public function testRegressionAfterAnUpdateFrom2122TheRunThatPassedComesToo(
         string $now,
         string $afterNextRuns,
@@ -516,9 +515,9 @@ class RecomputeScheduleNextRunsForTimeZoneDataMigrationTest extends DbTestCase
     }
 
     /**
-     * @dataProvider changedOnceProvider
      * @param array{moved: int, owed: int} $first
      */
+    #[DataProvider('changedOnceProvider')]
     public function testRunningItAgainLaterChangesNothing(
         string $cron,
         string $zone,

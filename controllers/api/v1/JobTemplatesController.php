@@ -123,7 +123,7 @@ class JobTemplatesController extends BaseApiController
         ]);
         $page = $this->requestedPage();
 
-        /** @var JobTemplate[] $templates */
+        /** @var list<JobTemplate> $templates */
         $templates = $this->modelsOfPage($dp, $page);
         $changeable = $this->changeableIds(array_map(static fn (JobTemplate $t): int => (int)$t->id, $templates));
 

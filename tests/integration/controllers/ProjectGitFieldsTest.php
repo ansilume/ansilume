@@ -15,6 +15,7 @@ use yii\base\Module;
 use yii\helpers\Html;
 use yii\web\Response;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The project form hides the Git fields (URL, Branch, Credential) unless
@@ -90,9 +91,8 @@ class ProjectGitFieldsTest extends WebControllerTestCase
     /**
      * regression: the old model refused the project, with the error under
      * the hidden Credential field, and saved nothing.
-     *
-     * @dataProvider mismatchProvider
      */
+    #[DataProvider('mismatchProvider')]
     public function testRegressionTheNewProjectFormSavesAManualProjectWithACredentialChosenUnderGit(string $url, string $type): void
     {
         // Creating a manual project needs project.local-path (admins, LocalPathPolicy).
@@ -200,9 +200,8 @@ class ProjectGitFieldsTest extends WebControllerTestCase
     /**
      * regression: the old form showed such an error only under its field,
      * which it hides for Manual (no SCM): nothing visible, nothing saved.
-     *
-     * @dataProvider brokenColumnProvider
      */
+    #[DataProvider('brokenColumnProvider')]
     public function testRegressionTheErrorOfAHiddenGitFieldIsShownAboveTheForm(string $attribute, string $value, string $error): void
     {
         // Creating a manual project needs project.local-path (admins, LocalPathPolicy).

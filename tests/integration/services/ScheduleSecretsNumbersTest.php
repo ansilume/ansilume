@@ -9,6 +9,7 @@ use app\models\JobTemplate;
 use app\models\Schedule;
 use app\services\ScheduleSecrets;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * ScheduleSecrets::maskedExtraVars() masks the password answers of the
@@ -51,9 +52,7 @@ class ScheduleSecretsNumbersTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testATemplateIdBeyondTheIntRangeNamesNoTemplate(string $number): void
     {
         $posted = json_decode('{"job_template_id": ' . $number . '}', true);
@@ -74,9 +73,7 @@ class ScheduleSecretsNumbersTest extends DbTestCase
         return ['as stored' => [false], 'as digits, as the form posts it' => [true]];
     }
 
-    /**
-     * @dataProvider templateIdProvider
-     */
+    #[DataProvider('templateIdProvider')]
     public function testATemplateIdMasksThePasswordAnswersAsBefore(bool $asDigits): void
     {
         $schedule = new Schedule();

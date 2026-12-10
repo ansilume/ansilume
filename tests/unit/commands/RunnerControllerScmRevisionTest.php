@@ -186,7 +186,7 @@ class RunnerControllerScmRevisionTest extends TestCase
      */
     private function controller(?string $vaultFailure = null, ?string $temp = null, ?\Closure $afterSync = null): RunnerController
     {
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('post')->willReturnCallback(function (string $path, array $body): array {
             $this->posts[] = ['path' => $path, 'body' => $body];
             return ['ok' => true];

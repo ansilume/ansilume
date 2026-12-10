@@ -10,6 +10,7 @@ use app\services\ApprovalRuleAssignmentPolicy;
 use app\services\GatedInventoryLock;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Who may change the hosts of an inventory with an approval rule, and delete
@@ -67,9 +68,7 @@ class GatedInventoryLockTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider userProvider
-     */
+    #[DataProvider('userProvider')]
     public function testTheLockAppliesToUsersWhoMayNotAssignRules(string $kind, bool $applies): void
     {
         $user = $this->userOf($kind);
@@ -138,9 +137,8 @@ class GatedInventoryLockTest extends DbTestCase
      * The comparison rule: null and '' are the same, a list or an object
      * always differs and is never cast, anything else is compared after the
      * column's type cast.
-     *
-     * @dataProvider comparisonProvider
      */
+    #[DataProvider('comparisonProvider')]
     public function testTheChangeIsReadAgainstTheStoredState(string $column, mixed $value, mixed $stored, bool $same): void
     {
         $inventory = $this->staticInventory((int)$this->inventoryAdmin()->id);

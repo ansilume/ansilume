@@ -18,6 +18,7 @@ use app\services\JobCompletionService;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * JobCancellationService: one conditional transition that closes the job's
@@ -162,9 +163,7 @@ class JobCancellationServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider cancelableStatusProvider
-     */
+    #[DataProvider('cancelableStatusProvider')]
     public function testAJobInACancelableStatusIsCanceled(string $status): void
     {
         $job = $this->createJob((int)$this->template()->id, (int)$this->launcher->id, $status);
@@ -196,9 +195,8 @@ class JobCancellationServiceTest extends DbTestCase
 
     /**
      * A finished job is not canceled, and nothing is written.
-     *
-     * @dataProvider finishedStatusProvider
      */
+    #[DataProvider('finishedStatusProvider')]
     public function testAFinishedJobIsNotCanceled(string $status): void
     {
         $job = $this->createJob((int)$this->template()->id, (int)$this->launcher->id, $status);
@@ -490,9 +488,8 @@ class JobCancellationServiceTest extends DbTestCase
     /**
      * A reason the method does not take is a programming error: refused
      * before anything is written.
-     *
-     * @dataProvider wrongReasonProvider
      */
+    #[DataProvider('wrongReasonProvider')]
     public function testAReasonTheMethodDoesNotTakeIsRefused(string $method, string $reason, string $expected): void
     {
         $job = $this->createJob((int)$this->template()->id, (int)$this->launcher->id, Job::STATUS_QUEUED);
@@ -524,9 +521,7 @@ class JobCancellationServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider notCanceledMessageProvider
-     */
+    #[DataProvider('notCanceledMessageProvider')]
     public function testTheNotCanceledMessageNamesTheStatusInWords(string $status, string $words): void
     {
         $job = new Job(['status' => $status]);

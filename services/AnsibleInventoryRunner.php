@@ -144,6 +144,7 @@ class AnsibleInventoryRunner extends Component
      *
      * @param string[] $cmd
      * @param resource[]|null $pipes
+     * @param-out array<int, resource> $pipes
      * @param array<string, string>|null $env defaults to buildProcessEnv()
      * @return resource|null
      */

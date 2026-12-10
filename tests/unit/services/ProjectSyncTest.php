@@ -70,10 +70,10 @@ class ProjectSyncTest extends TestCase
             'updated_at'        => time(),
         ];
 
-        $project = $this->getMockBuilder(Project::class)
+        $project = $this->getStubBuilder(Project::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $project->method('attributes')->willReturn(array_keys($defaults));
         $project->method('save')->willReturn(true);
 

@@ -18,6 +18,7 @@ use yii\web\AssetManager;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Deleting, demoting and editing users from the web UI, and the roles the
@@ -428,9 +429,8 @@ class UserControllerActionTest extends WebControllerTestCase
      * regression: saving the Edit User form of a user with several assigned
      * roles (operator and an approver role, as an LDAP group mapping gives
      * them) unchanged kept only the role the form showed, the first by name.
-     *
-     * @dataProvider secondRoleProvider
      */
+    #[DataProvider('secondRoleProvider')]
     public function testRegressionAnUnchangedSaveKeepsEveryAssignedRole(string $prefix): void
     {
         $this->loginAs($this->createUserWithRole('web_multi_admin', 'admin'));
@@ -585,9 +585,8 @@ class UserControllerActionTest extends WebControllerTestCase
     /**
      * regression: the Edit User form preselected Viewer for every user, the
      * default role that DbManager::getRolesByUser() lists first.
-     *
-     * @dataProvider assignedRoleProvider
      */
+    #[DataProvider('assignedRoleProvider')]
     public function testRegressionTheEditFormPreselectsTheAssignedRole(string $role): void
     {
         $this->loginAs($this->createUserWithRole('web_roles_admin', 'admin'));
@@ -601,9 +600,8 @@ class UserControllerActionTest extends WebControllerTestCase
      * unchanged, for example after changing only the email, made them a
      * viewer: the form preselected Viewer and saving gives the role shown.
      * The form is posted back as the browser posts it.
-     *
-     * @dataProvider assignedRoleProvider
      */
+    #[DataProvider('assignedRoleProvider')]
     public function testRegressionAnUnchangedSaveKeepsTheRole(string $role): void
     {
         $this->loginAs($this->createUserWithRole('web_unchanged_admin', 'admin'));

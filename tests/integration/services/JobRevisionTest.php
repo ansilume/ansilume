@@ -8,6 +8,7 @@ use app\models\Job;
 use app\models\Project;
 use app\services\JobRevision;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * JobRevision::record(): the commit a runner reports with a job's
@@ -38,9 +39,7 @@ class JobRevisionTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider commitProvider
-     */
+    #[DataProvider('commitProvider')]
     public function testACommitIsStored(string $commit): void
     {
         $job = $this->runningJob();
@@ -88,9 +87,7 @@ class JobRevisionTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider otherShapeProvider
-     */
+    #[DataProvider('otherShapeProvider')]
     public function testAValueOfAnotherShapeStoresNothing(mixed $reported): void
     {
         $job = $this->runningJob();
@@ -183,9 +180,9 @@ class JobRevisionTest extends DbTestCase
     }
 
     /**
-     * @dataProvider noGitProjectProvider
      * @param \Closure(int): ?string $payload
      */
+    #[DataProvider('noGitProjectProvider')]
     public function testACommitOfAJobWhoseLaunchNamesNoGitProjectIsNotStored(\Closure $payload): void
     {
         $job = $this->runningJob();

@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\CsvText;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * CsvText writes the rows of an analytics report as CSV, with RFC 4180
@@ -91,9 +92,7 @@ class CsvTextTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider nameProvider
-     */
+    #[DataProvider('nameProvider')]
     public function testEveryNameReadsBackAsItWas(string $name): void
     {
         $csv = CsvText::of([['template_name' => $name, 'total' => 3]]);
@@ -130,9 +129,7 @@ class CsvTextTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider unchangedFieldProvider
-     */
+    #[DataProvider('unchangedFieldProvider')]
     public function testAFieldWithoutABackslashKeepsTheBytesOf2131(string|int|float|null $value, string $written): void
     {
         $this->assertSame("name,total\n" . $written . ",1\n", CsvText::of([['name' => $value, 'total' => 1]]));
@@ -156,9 +153,7 @@ class CsvTextTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider backslashFieldProvider
-     */
+    #[DataProvider('backslashFieldProvider')]
     public function testAFieldWithABackslashIsQuotedAsRfc4180Says(string $value, string $written): void
     {
         $this->assertSame("name\n" . $written . "\n", CsvText::of([['name' => $value]]));

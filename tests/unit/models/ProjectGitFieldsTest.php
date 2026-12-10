@@ -13,6 +13,7 @@ use yii\validators\StringValidator;
 use yii\validators\Validator;
 use yii\web\AssetManager;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The Git fields of a project (Project::GIT_FIELDS: scm_url, scm_branch,
@@ -64,11 +65,21 @@ class ProjectGitFieldsTest extends DbTestCase
     }
 
     /**
+     * The URLs and credential types of mismatchProvider(), without the
+     * refusal, which a manual project never gets.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function manualMismatchProvider(): array
+    {
+        return array_map(static fn (array $case): array => [$case[0], $case[1]], self::mismatchProvider());
+    }
+
+    /**
      * regression: the old model refused each of these manual projects with
      * the refusal of a git project, on its hidden Credential field.
-     *
-     * @dataProvider mismatchProvider
      */
+    #[DataProvider('manualMismatchProvider')]
     public function testRegressionTheCredentialTypeOfAManualProjectIsNotChecked(string $url, string $type): void
     {
         $project = $this->project(Project::SCM_TYPE_MANUAL, $url, $this->credentialOf($type));
@@ -80,9 +91,8 @@ class ProjectGitFieldsTest extends DbTestCase
     /**
      * A git project is checked as before: the refusal is the field error of
      * the Credential field, and the only error.
-     *
-     * @dataProvider mismatchProvider
      */
+    #[DataProvider('mismatchProvider')]
     public function testTheCredentialTypeOfAGitProjectIsChecked(string $url, string $type, string $refusal): void
     {
         $project = $this->project(Project::SCM_TYPE_GIT, $url, $this->credentialOf($type));
@@ -147,9 +157,7 @@ class ProjectGitFieldsTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider brokenColumnProvider
-     */
+    #[DataProvider('brokenColumnProvider')]
     public function testWhatTheDatabaseNeedsIsCheckedForEveryProject(string $attribute, mixed $value, string $error): void
     {
         foreach ([Project::SCM_TYPE_GIT, Project::SCM_TYPE_MANUAL] as $scmType) {

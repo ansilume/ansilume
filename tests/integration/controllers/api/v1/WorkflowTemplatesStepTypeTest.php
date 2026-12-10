@@ -12,6 +12,7 @@ use app\models\WorkflowTemplate;
 use app\tests\integration\controllers\SendsJsonBody;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * POST and PUT /api/v1/workflow-templates with a step type that is not job,
@@ -33,9 +34,7 @@ class WorkflowTemplatesStepTypeTest extends WebControllerTestCase
         return ['true' => [true], 'the number 1' => [1], 'the text "1"' => ['1']];
     }
 
-    /**
-     * @dataProvider stepTypeThatIsNoTypeProvider
-     */
+    #[DataProvider('stepTypeThatIsNoTypeProvider')]
     public function testCreateRefusesTheStepAndWritesNothing(mixed $type): void
     {
         $s = $this->teamScope();
@@ -50,9 +49,7 @@ class WorkflowTemplatesStepTypeTest extends WebControllerTestCase
         $this->assertFalse(WorkflowTemplate::findWithDeleted()->where(['name' => $name])->exists());
     }
 
-    /**
-     * @dataProvider stepTypeThatIsNoTypeProvider
-     */
+    #[DataProvider('stepTypeThatIsNoTypeProvider')]
     public function testUpdateRefusesTheStepAndKeepsTheSteps(mixed $type): void
     {
         $s = $this->teamScope();

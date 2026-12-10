@@ -7,6 +7,7 @@ namespace app\tests\unit\config;
 use app\tests\unit\bin\ReleaseRepositoryFixture;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * .github/workflows/release.yml builds the images of a version tag, tags
@@ -207,10 +208,10 @@ class ReleaseWorkflowTest extends TestCase
     }
 
     /**
-     * @dataProvider floatingTagProvider
      * @param list<string> $tags
      * @param list<string> $moved
      */
+    #[DataProvider('floatingTagProvider')]
     public function testRegressionLatestAndTheFloatingTagsMoveOnlyToTheHighestRelease(string $tag, array $tags, array $moved): void
     {
         [$code, $calls, $stdout, $stderr] = $this->runPromote($tag, $tags, '');

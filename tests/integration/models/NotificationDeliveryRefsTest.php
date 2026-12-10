@@ -7,6 +7,7 @@ namespace app\tests\integration\models;
 use app\models\NotificationDelivery;
 use app\models\NotificationTemplate;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The refs of a delivery (NotificationDelivery::getRefs(), setRefs()): the
@@ -92,9 +93,7 @@ class NotificationDeliveryRefsTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidRefs
-     */
+    #[DataProvider('invalidRefs')]
     public function testValidationRefusesARefThatIsNoWholeNumber(string $attribute, mixed $value): void
     {
         $delivery = $this->delivery();

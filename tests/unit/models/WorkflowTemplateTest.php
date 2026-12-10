@@ -16,7 +16,10 @@ class WorkflowTemplateTest extends TestCase
 
     public function testIsDeletedReturnsFalseForNull(): void
     {
-        $model = $this->createPartialMock(WorkflowTemplate::class, []);
+        $model = $this->getStubBuilder(WorkflowTemplate::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods([])
+            ->getStub();
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($model, ['deleted_at' => null]);
 
@@ -25,7 +28,10 @@ class WorkflowTemplateTest extends TestCase
 
     public function testIsDeletedReturnsTrueForTimestamp(): void
     {
-        $model = $this->createPartialMock(WorkflowTemplate::class, []);
+        $model = $this->getStubBuilder(WorkflowTemplate::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods([])
+            ->getStub();
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($model, ['deleted_at' => time()]);
 

@@ -15,6 +15,7 @@ use app\services\JobClaimService;
 use app\services\JobCompletionService;
 use app\tests\integration\DbTestCase;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * When the claim lowered a job's verbosity for a runner that cannot take
@@ -99,9 +100,7 @@ class JobCompletionVerbosityNoteTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider noNoteProvider
-     */
+    #[DataProvider('noNoteProvider')]
     public function testNothingWasLoweredSoThereIsNoNote(int $verbosity, ?string $capabilities, bool $withAnswers): void
     {
         $job = $this->claimed($verbosity, $capabilities, $withAnswers);

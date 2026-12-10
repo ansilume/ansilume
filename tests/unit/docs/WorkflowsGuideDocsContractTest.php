@@ -35,6 +35,7 @@ use app\services\WorkflowStepWriteService;
 use app\services\WorkflowTemplatePage;
 use app\tests\unit\services\WorkflowStepModels;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * docs/workflows.md, the operator guide to workflows, says what the code
@@ -260,9 +261,8 @@ class WorkflowsGuideDocsContractTest extends TestCase
     /**
      * Every text of the page, the run's banner and the API that the guide
      * quotes is the text of the code.
-     *
-     * @dataProvider quoteProvider
      */
+    #[DataProvider('quoteProvider')]
     public function testTheGuideQuotesTheTextsAsTheCodeWordsThem(string $quote): void
     {
         $this->assertMentions('`' . $quote . '`', $this->flat(self::GUIDE), 'workflows.md');

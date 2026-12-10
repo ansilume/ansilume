@@ -27,6 +27,7 @@ use yii\helpers\Url;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The page that edits a workflow step: GET and POST
@@ -366,9 +367,9 @@ class WorkflowTemplateEditStepTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider refusedSaveProvider
      * @param array<string, mixed> $post
      */
+    #[DataProvider('refusedSaveProvider')]
     public function testARefusedSaveSaysWhy(array $post, string $refusal): void
     {
         $elsewhere = $this->createWorkflowWithJobSteps($this->s['admin']->id, $this->s['own']->id)->getSteps()->one();

@@ -17,7 +17,7 @@ class PermissionHoldersTest extends TestCase
 {
     public function testAManagerOtherThanDbManagerIsAskedUserByUser(): void
     {
-        $auth = $this->createMock(ManagerInterface::class);
+        $auth = $this->createStub(ManagerInterface::class);
         $auth->method('checkAccess')->willReturnCallback(
             static fn (int|string $userId, string $permission): bool => $permission === 'approval.decide'
                 && in_array((int)$userId, [3, 7], true)

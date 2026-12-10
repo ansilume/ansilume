@@ -18,6 +18,7 @@ use yii\db\Query;
 use yii\helpers\Html;
 use yii\web\JsonParser;
 use yii\web\Request;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The job template form posted as JSON (the request's JSON parser serves
@@ -101,9 +102,8 @@ class JobTemplateControllerNearWholeNumbersTest extends WebControllerTestCase
     /**
      * Regression: forks 2.9999999999999996 saved 2 forks; the inventory ID
      * with a fraction saved that inventory.
-     *
-     * @dataProvider nearWholeNumberProvider
      */
+    #[DataProvider('nearWholeNumberProvider')]
     public function testRegressionTheFormShowsTheErrorOfANumberWhoseTextReadsAsAWholeNumber(string $action, string $field, ?string $number, string $error): void
     {
         $number ??= self::justAbove((int)$this->otherInventory->id);

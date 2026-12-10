@@ -14,6 +14,7 @@ use app\services\WorkflowStepChangeGuard;
 use app\services\WorkflowStepWriteService;
 use app\tests\integration\services\InventoryGatedStepFixtures;
 use app\tests\integration\services\WorkflowStepWriteFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Durable guard of the step write path (rule 12, contract C5/C6): every
@@ -71,9 +72,7 @@ class WorkflowStepWritePathsTest extends DbTestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider lockedPathProvider
-     */
+    #[DataProvider('lockedPathProvider')]
     public function testAnOperatorMayNotChangeTheStepsOfAGatedWorkflow(string $path, string $gate): void
     {
         $workflow = $this->workflow();
@@ -108,9 +107,7 @@ class WorkflowStepWritePathsTest extends DbTestCase
         return array_combine(self::PATHS, array_map(static fn (string $path): array => [$path], self::PATHS));
     }
 
-    /**
-     * @dataProvider pathProvider
-     */
+    #[DataProvider('pathProvider')]
     public function testNobodyChangesTheStepsWhileARunIsActive(string $path): void
     {
         $workflow = $this->workflow();
@@ -129,9 +126,8 @@ class WorkflowStepWritePathsTest extends DbTestCase
     /**
      * The same calls go through for an admin when no run is active: the
      * refusals above are the guard's, not the cases'.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testAnAdminChangesTheStepsOfAGatedWorkflow(string $path): void
     {
         $workflow = $this->workflow();

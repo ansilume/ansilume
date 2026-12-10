@@ -24,6 +24,7 @@ use app\services\WorkflowStepWriteService;
 use app\services\WorkflowTemplatePage;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowTemplatePage: what the workflow template page and the page that
@@ -465,9 +466,7 @@ class WorkflowTemplatePageTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider moveProvider
-     */
+    #[DataProvider('moveProvider')]
     public function testAMoveTakesADirectionOrAPosition(mixed $direction, mixed $position, string $kind, ?int $after): void
     {
         $to = WorkflowTemplatePage::movePosition($direction, $position);
@@ -496,9 +495,8 @@ class WorkflowTemplatePageTest extends DbTestCase
     /**
      * Exactly one of direction and position, each with a value the page
      * offers; anything else is refused (422) before a step is looked up.
-     *
-     * @dataProvider refusedMoveProvider
      */
+    #[DataProvider('refusedMoveProvider')]
     public function testAMoveWithoutExactlyOneValidPlaceIsRefused(mixed $direction, mixed $position, string $message): void
     {
         $this->assertRefused($message, static fn () => WorkflowTemplatePage::movePosition($direction, $position));

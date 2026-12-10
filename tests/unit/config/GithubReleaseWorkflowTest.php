@@ -6,6 +6,7 @@ namespace app\tests\unit\config;
 
 use app\tests\unit\bin\ReleaseRepositoryFixture;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Every version tag gets a GitHub release, made by
@@ -108,9 +109,7 @@ class GithubReleaseWorkflowTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider tagProvider
-     */
+    #[DataProvider('tagProvider')]
     public function testOnlyAVersionTagIsReleased(string $tag, string $refType, int $exitCode): void
     {
         [$code, , $stderr] = $this->runStep('Check the tag', ['TAG' => $tag, 'GITHUB_REF_TYPE' => $refType]);
@@ -179,8 +178,8 @@ class GithubReleaseWorkflowTest extends TestCase
      * and the release named images it could not find.
      *
      * @param array<string, string> $stub
-     * @dataProvider brokenImageProvider
      */
+    #[DataProvider('brokenImageProvider')]
     public function testBrokenImagesFailTheRun(array $stub, string $image): void
     {
         [$code, $stdout, $stderr] = $this->runImageDigests($stub);
@@ -249,8 +248,8 @@ class GithubReleaseWorkflowTest extends TestCase
      *
      * @param array<string, string> $stub
      * @param list<string> $listed
-     * @dataProvider failedInspectProvider
      */
+    #[DataProvider('failedInspectProvider')]
     public function testRegressionAFailedInspectIsReportedByTheCheck(
         array $stub,
         int $exitCode,
@@ -292,8 +291,8 @@ class GithubReleaseWorkflowTest extends TestCase
 
     /**
      * @param list<string> $tags
-     * @dataProvider latestProvider
      */
+    #[DataProvider('latestProvider')]
     public function testOnlyTheHighestVersionBecomesTheLatestRelease(string $tag, array $tags, string $latest): void
     {
         [$code, $calls, $stderr] = $this->runPublish($tag, $tags, 'none');
@@ -365,9 +364,8 @@ class GithubReleaseWorkflowTest extends TestCase
     /**
      * The text starts from the previous version with a published GitHub
      * release, so a version whose run failed reaches the next release.
-     *
-     * @dataProvider previousReleaseProvider
      */
+    #[DataProvider('previousReleaseProvider')]
     public function testTheNotesStartFromThePreviousRelease(string $released, string $tag, string $expected): void
     {
         $repository = $this->repository();

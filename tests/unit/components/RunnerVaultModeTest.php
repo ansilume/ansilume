@@ -8,6 +8,7 @@ use app\components\RunnerVaultMode;
 use app\components\VaultIsolation;
 use app\helpers\FileHelper;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * How the runner turns the payload's vault_password_source into the command
@@ -80,9 +81,9 @@ class RunnerVaultModeTest extends TestCase
      * Compatibility: a new runner talking to an older server, and any value
      * this runner does not know, keep the behaviour from before 2.8.
      *
-     * @dataProvider legacyPayloadProvider
      * @param array<string, mixed> $payload
      */
+    #[DataProvider('legacyPayloadProvider')]
     public function testAnythingButAnsilumeLeavesCommandAndEnvironmentAlone(array $payload): void
     {
         $env = ['PATH' => '/usr/bin', 'ANSIBLE_VAULT_PASSWORD_FILE' => '/srv/vault-pass.sh'];

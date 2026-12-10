@@ -24,6 +24,7 @@ use app\tests\integration\TeamScopeFixtures;
 use yii\base\Event;
 use yii\db\BaseActiveRecord;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * POST /trigger/fire-workflow with the real services: the body's extra_vars
@@ -120,9 +121,9 @@ class TriggerWorkflowLaunchTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider refusedBodyProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('refusedBodyProvider')]
     public function testExtraVarsTheRunCannotTakeAre422AndLaunchNothing(array $body, string $message): void
     {
         $workflow = $this->createWorkflowTemplate((int)$this->user->id);

@@ -557,6 +557,7 @@ class AnalyticsService extends Component
             $params[':date_to'] = $query->dateToTimestamp;
         }
         if ($scope !== null) {
+            // @phpstan-ignore parameterByRef.type (buildCondition() binds each value as a named placeholder ":qp<n>", QueryBuilder::bindParam(): the keys stay strings)
             $conditions[] = $this->getDb()->getQueryBuilder()->buildCondition($scope, $params);
         }
 

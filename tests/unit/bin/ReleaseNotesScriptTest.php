@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\tests\unit\bin;
 
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * bin/release-notes writes the text of the GitHub release of a version tag
@@ -253,8 +254,8 @@ class ReleaseNotesScriptTest extends TestCase
 
     /**
      * @param list<string> $args
-     * @dataProvider refusedArgumentsProvider
      */
+    #[DataProvider('refusedArgumentsProvider')]
     public function testRefusedArgumentsWriteNoText(array $args, string $error): void
     {
         [$exitCode, $stdout, $stderr] = $this->repository->runScript('bin/release-notes', $args);

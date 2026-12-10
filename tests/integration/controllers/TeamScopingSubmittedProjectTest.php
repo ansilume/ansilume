@@ -11,6 +11,7 @@ use app\models\JobTemplate;
 use app\tests\integration\TeamScopeFixtures;
 use yii\db\BaseActiveRecord;
 use yii\web\ForbiddenHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The team scope checks of the web controllers (TeamScopingTrait) on a
@@ -56,9 +57,7 @@ class TeamScopingSubmittedProjectTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider idFormProvider
-     */
+    #[DataProvider('idFormProvider')]
     public function testEveryFormOfAProjectIdIsCheckedAsThatProject(string $form): void
     {
         ['member' => $member, 'own' => $own, 'viewed' => $viewed, 'foreign' => $foreign] = $this->teamScope();
@@ -85,9 +84,7 @@ class TeamScopingSubmittedProjectTest extends WebControllerTestCase
         return ['null' => [null], 'empty text' => [''], 'zero as text' => ['0'], 'an empty list' => [[]]];
     }
 
-    /**
-     * @dataProvider noProjectProvider
-     */
+    #[DataProvider('noProjectProvider')]
     public function testNoProjectIsReachedByEveryUser(mixed $none): void
     {
         $this->loginAs($this->teamScope()['member']);
@@ -126,9 +123,8 @@ class TeamScopingSubmittedProjectTest extends WebControllerTestCase
     /**
      * Even for users who may reach every project, and for a value the cast
      * made an open project.
-     *
-     * @dataProvider noProjectIdProvider
      */
+    #[DataProvider('noProjectIdProvider')]
     public function testAValueThatIsNoProjectIdIsRefusedNeverTakenForNone(string $form): void
     {
         ['member' => $member, 'admin' => $admin, 'open' => $open] = $this->teamScope();
@@ -145,9 +141,8 @@ class TeamScopingSubmittedProjectTest extends WebControllerTestCase
     /**
      * refusesSubmittedProject(): the model's integer rule reports such a
      * value on the model, before any check, for the form to show.
-     *
-     * @dataProvider noProjectIdProvider
      */
+    #[DataProvider('noProjectIdProvider')]
     public function testTheFormReportsAValueThatIsNoProjectIdBeforeTheCheck(string $form): void
     {
         $this->loginAs($this->teamScope()['member']);

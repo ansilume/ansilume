@@ -11,6 +11,7 @@ use app\models\JobTemplate;
 use app\models\Schedule;
 use app\tests\integration\DbTestCase;
 use app\tests\unit\components\UnusablePasswordNames;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The survey rules of job templates: checked only when the survey or the
@@ -101,10 +102,8 @@ class JobTemplateSurveyRulesTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
-     */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testANewTemplateCannotStoreAPasswordNameNoCallerSendsExactly(string $name, string $quoted): void
     {
         $template = $this->newTemplate((string)json_encode([['name' => $name, 'type' => 'password']]));
@@ -113,10 +112,8 @@ class JobTemplateSurveyRulesTest extends DbTestCase
         $this->assertSame([sprintf(self::NAME_RULE, $quoted)], $template->getErrors('survey_fields'));
     }
 
-    /**
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
-     */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testAnUpdateCannotGiveAStoredPasswordNameSuchACharacter(string $name, string $quoted): void
     {
         $template = $this->storedTemplate('[{"name":"db_password","type":"password"}]');
@@ -131,10 +128,9 @@ class JobTemplateSurveyRulesTest extends DbTestCase
      * A legacy password name that no caller sends exactly cannot launch.
      * Edits that leave the survey alone keep saving; a changed survey must
      * rename the field (the web editor trims whitespace around names).
-     *
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testALegacyPasswordNameNoCallerSendsExactlyMustGoOnceTheSurveyChanges(string $name, string $quoted): void
     {
         $template = $this->storedTemplate((string)json_encode([['name' => $name, 'type' => 'password']]));
@@ -154,10 +150,9 @@ class JobTemplateSurveyRulesTest extends DbTestCase
     /**
      * A legacy field of another type keeps such a name, but becoming a
      * password field with it is refused.
-     *
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testALegacyFieldWithSuchANameCannotBeRetypedToPassword(string $name, string $quoted): void
     {
         $template = $this->storedTemplate((string)json_encode([['name' => $name, 'type' => 'text']]));
@@ -174,10 +169,9 @@ class JobTemplateSurveyRulesTest extends DbTestCase
     /**
      * The Extra Vars rule names such a key with its invisible characters
      * escaped, as every message about a field name does.
-     *
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testTheExtraVarsMessageShowsSuchAKeyEscaped(string $name, string $quoted): void
     {
         $template = $this->storedTemplate((string)json_encode([['name' => $name, 'type' => 'password']]), '{}');
@@ -417,9 +411,7 @@ class JobTemplateSurveyRulesTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider sameValuesWrittenAnotherWayProvider
-     */
+    #[DataProvider('sameValuesWrittenAnotherWayProvider')]
     public function testALegacyTemplateWithSuchAKeyKeepsSavingTheSameValuesWrittenAnotherWay(string $survey, string $extraVars, string $postedSurvey, string $postedExtraVars): void
     {
         $template = $this->storedTemplate($survey, $extraVars);
@@ -482,9 +474,7 @@ class JobTemplateSurveyRulesTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider realChangeProvider
-     */
+    #[DataProvider('realChangeProvider')]
     public function testARealChangeOfALegacyPasswordKeysValueNeedsTheKeyRemoved(string $stored, string $changed): void
     {
         $template = $this->storedTemplate('[{"name":"db_password","type":"password"}]', $stored);
@@ -554,9 +544,7 @@ class JobTemplateSurveyRulesTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider numberPairProvider
-     */
+    #[DataProvider('numberPairProvider')]
     public function testAnIntAndAFloatAreTheSameOnlyAsExactlyTheSameNumber(string $stored, string $posted, bool $same): void
     {
         $template = $this->storedTemplate('[{"name":"db_password","type":"password"}]', '{"db_password": "legacy", "n": ' . $stored . '}');
@@ -570,9 +558,8 @@ class JobTemplateSurveyRulesTest extends DbTestCase
      * The value of the password field's own key compares by the same rule:
      * a number written another way keeps the key, any other change needs it
      * removed.
-     *
-     * @dataProvider numberPairProvider
      */
+    #[DataProvider('numberPairProvider')]
     public function testThePasswordKeysOwnValueComparesByTheSameRule(string $stored, string $posted, bool $same): void
     {
         $template = $this->storedTemplate('[{"name":"db_password","type":"password"}]', '{"db_password": ' . $stored . ', "env": "prod"}');

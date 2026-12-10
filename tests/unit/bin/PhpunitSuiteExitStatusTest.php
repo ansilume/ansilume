@@ -15,11 +15,16 @@ use PHPUnit\Framework\TestCase;
  * prints "Migrated up successfully." or "No new migrations found." when
  * every migration it ran was applied, and exits 1 after "0 from 1 migration
  * was applied." when one failed or with the database's error when it cannot
- * connect; PHPUnit 10.5 exits 0 with "OK…" or "No tests executed!" when no
- * test failed and it raised no PHPUnit warning, 1 for failures and for a
- * PHPUnit warning (failOnPhpunitWarning is on by default: a test class
- * without tests, no code coverage driver), which it lists above "OK, but
- * there were issues!", 2 for errors and 255 on a fatal error.
+ * connect; PHPUnit 13.5 exits 0 with "OK…" when no test failed and it
+ * raised no PHPUnit warning, notice or deprecation, 1 for failures and for
+ * each of those (failOnPhpunitWarning is on by default, phpunit.xml sets
+ * failOnPhpunitNotice and failOnPhpunitDeprecation: a test class without
+ * tests, a mock object without expectations), which it lists above "OK, but
+ * there were issues!", 1 as well under "No tests executed!" for a run that
+ * selects its tests (--testsuite, --filter, as the suite's runs do) and runs
+ * none, and without a code coverage driver, where it runs no test, 2 for
+ * errors and 255 on a fatal error. The outputs are those of PHPUnit 13.5.2
+ * (2026-12-10).
  *
  * Regression: a failing integration run counted as a skip. The suite read
  * only PHPUnit's output, and when that named "Access denied", "Connection
@@ -41,6 +46,12 @@ use PHPUnit\Framework\TestCase;
  * that starts with "OK" for a pass, and PHPUnit exits 1 under "OK, but
  * there were issues!" for a test class whose tests never run, or for a
  * coverage run without a coverage driver.
+ *
+ * Regression: with PHPUnit 13.5 a mock object without expectations is a
+ * PHPUnit notice, for which PHPUnit exits 0 under "OK, but there were
+ * issues!" and names no test, so the suite passed it. phpunit.xml sets
+ * failOnPhpunitNotice and failOnPhpunitDeprecation with their details
+ * (PhpunitNoticesFailTest runs the real PHPUnit with it).
  */
 class PhpunitSuiteExitStatusTest extends TestCase
 {
@@ -71,8 +82,8 @@ class PhpunitSuiteExitStatusTest extends TestCase
         'integration' => [0, "OK (12909 tests, 125760 assertions)\n" . self::COVERAGE_REPORT],
     ];
 
-    private const COVERAGE_REPORT = "\nCode Coverage Report:\n  2026-10-30 06:20:02\n\n Summary:\n"
-        . "  Classes: 75.43% (436/578)\n  Methods: 90.54% (3456/3817)\n  Lines:   95.18% (23456/24644)\n";
+    private const COVERAGE_REPORT = "\nCode Coverage Report:\n  2026-12-10 06:20:02\n\n Summary:\n"
+        . "  Classes:   75.43% (436/578)\n  Methods:   90.54% (3456/3817)\n  Lines:     95.18% (23456/24644)\n";
 
     /** A migration that failed, as yii migrate 2.0.55 reports it. */
     private const MIGRATION_FAILED = "*** applying m000091_000000_example\n"
@@ -83,14 +94,21 @@ class PhpunitSuiteExitStatusTest extends TestCase
     /** What the skip of the integration run says. */
     private const NOT_AVAILABLE = '–  Integration tests (test database not available — create it:';
 
-    /** What PHPUnit 10.5.63 prints for a coverage run without a coverage driver, and exits 1 for. */
-    private const NO_COVERAGE_DRIVER = "PHPUnit 10.5.63 by Sebastian Bergmann and contributors.\n\n"
-        . "Runtime:       PHP 8.5.12\nConfiguration: /var/www/phpunit.xml\n\n"
-        . "Time: 07:07.683, Memory: 321.01 MB\n\n"
-        . "There was 1 PHPUnit test runner warning:\n\n1) No code coverage driver available\n\n"
-        . "OK, but there were issues!\nTests: 12909, Assertions: 125760, PHPUnit Warnings: 1.\n";
+    /** What PHPUnit 13.5.2 prints for a coverage run without a coverage driver, where it runs no test, and exits 1 for. */
+    private const NO_COVERAGE_DRIVER = "PHPUnit 13.5.2 by Sebastian Bergmann and contributors.\n\n"
+        . "Runtime:       PHP 8.5.13\nConfiguration: /var/www/phpunit.xml\n\n"
+        . "There was 1 PHPUnit test runner warning:\n\n1) No code coverage driver available that supports line coverage\n\n"
+        . "No tests executed!\n";
 
-    /** What PHPUnit 10.5.63 prints for a test class without tests, and exits 1 for. */
+    /** What PHPUnit 13.5.2 prints for a mock object without expectations, and exits 1 for with phpunit.xml's failOnPhpunitNotice. */
+    private const MOCK_WITHOUT_EXPECTATIONS = "1 test triggered 1 PHPUnit notice:\n\n"
+        . "1) app\\tests\\%s\\ExampleTest::testExample\n"
+        . "No expectations were configured for the mock object for app\\services\\ExampleService. Consider refactoring your"
+        . " test code to use a test stub instead. The #[AllowMockObjectsWithoutExpectations] attribute can be used to opt out"
+        . " of this check.\n\n/var/www/tests/%s/ExampleTest.php:21\n\n"
+        . "OK, but there were issues!\nTests: %d, Assertions: %d, PHPUnit Notices: 1.\n";
+
+    /** What PHPUnit 13.5.2 prints for a test class without tests, and exits 1 for. */
     private const NO_TESTS_IN_CLASS = "There was 1 PHPUnit test runner warning:\n\n"
         . "1) No tests found in class \"app\\tests\\%s\\ExampleTest\".\n\n"
         . "OK, but there were issues!\nTests: %d, Assertions: %d, PHPUnit Warnings: 1.\n";
@@ -128,7 +146,7 @@ class PhpunitSuiteExitStatusTest extends TestCase
      */
     public static function failingRunNamingTheDatabaseProvider(): array
     {
-        $failure = static fn (string $expected, string $actual): string => "PHPUnit 10.5.63 by Sebastian Bergmann and contributors.\n\n"
+        $failure = static fn (string $expected, string $actual): string => "PHPUnit 13.5.2 by Sebastian Bergmann and contributors.\n\n"
             . "There was 1 failure:\n\n1) app\\tests\\integration\\components\\DbErrorSummaryPdoTest::testRefusedConnection\n"
             . "Failed asserting that two strings are identical.\n--- Expected\n+++ Actual\n@@ @@\n"
             . "-'{$expected}'\n+'{$actual}'\n\nFAILURES!\nTests: 12909, Assertions: 125760, Failures: 1.\n";
@@ -198,6 +216,16 @@ class PhpunitSuiteExitStatusTest extends TestCase
                 "✘  Unit tests failed (exit 1)\n     There was 1 PHPUnit test runner warning:\n     \n"
                 . "     1) No tests found in class \"app\\tests\\unit\\ExampleTest\".\n",
             ],
+            'unit: a PHPUnit notice under "OK, but there were issues!"' => [
+                'unit', 1, sprintf(self::MOCK_WITHOUT_EXPECTATIONS, 'unit', 'unit', 4201, 23447),
+                "✘  Unit tests failed (exit 1)\n     1 test triggered 1 PHPUnit notice:\n     \n"
+                . "     1) app\\tests\\unit\\ExampleTest::testExample\n     No expectations were configured for the mock object",
+            ],
+            'integration: a PHPUnit notice under "OK, but there were issues!"' => [
+                'integration', 1, sprintf(self::MOCK_WITHOUT_EXPECTATIONS, 'integration', 'integration', 12909, 125760) . self::COVERAGE_REPORT,
+                "✘  Integration tests failed (exit 1)\n     1 test triggered 1 PHPUnit notice:\n     \n"
+                . "     1) app\\tests\\integration\\ExampleTest::testExample\n     No expectations were configured for the mock object",
+            ],
             'integration: a PHPUnit warning under "OK, but there were issues!"' => [
                 'integration', 1, sprintf(self::NO_TESTS_IN_CLASS, 'integration', 12909, 125760) . self::COVERAGE_REPORT,
                 "✘  Integration tests failed (exit 1)\n     There was 1 PHPUnit test runner warning:\n     \n"
@@ -217,7 +245,7 @@ class PhpunitSuiteExitStatusTest extends TestCase
         [$status, $output] = $this->runSuite(['integration' => [1, self::NO_COVERAGE_DRIVER]]);
 
         $this->assertStringContainsString("✘  Integration tests failed (exit 1)\n", $output);
-        $this->assertStringContainsString("     1) No code coverage driver available\n", $output, 'the warning is shown');
+        $this->assertStringContainsString("     1) No code coverage driver available that supports line coverage\n", $output, 'the warning is shown');
         $this->assertStringContainsString(
             "–  Code coverage (no coverage driver, which fails the integration run — install pcov or xdebug) (skipped)\n",
             $output
@@ -282,12 +310,49 @@ class PhpunitSuiteExitStatusTest extends TestCase
         $this->assertSame(0, $status, $output);
     }
 
-    public function testARunThatExecutedNoTestIsStillASkip(): void
+    /**
+     * A run that executed no test fails: PHPUnit 13.5 exits 1 under "No tests
+     * executed!" for a run that selects its tests and runs none, and an exit
+     * 0 without "OK…" is no pass either. The check had a skip for an exit 0
+     * under "No tests executed!", which PHPUnit 13.5 never gives such a run.
+     */
+    #[DataProvider('emptyRunProvider')]
+    public function testARunThatExecutedNoTestFails(string $call, int $exitCode, string $reported, string $results): void
     {
-        [$status, $output] = $this->runSuite(['integration' => [0, "PHPUnit 10.5.63 by Sebastian Bergmann and contributors.\n\nNo tests executed!\n"]]);
+        $empty = "PHPUnit 13.5.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.13\n"
+            . "Configuration: /var/www/phpunit.xml\n\nNo tests executed!\n";
 
-        $this->assertStringContainsString("–  Integration tests (no tests executed) (skipped)\n", $output);
-        $this->assertSame(0, $status, $output);
+        [$status, $output] = $this->runSuite([$call => [$exitCode, $empty]]);
+
+        $this->assertStringContainsString($reported . "     \n     Runtime:       PHP 8.5.13\n", $output);
+        $this->assertStringContainsString("     No tests executed!\n", $output);
+        $this->assertStringNotContainsString('no tests executed) (skipped)', $output);
+        $this->assertStringContainsString($results, $output, 'one failure, and no coverage figures without tests');
+        $this->assertSame(1, $status, $output);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: int, 2: string, 3: string}>
+     */
+    public static function emptyRunProvider(): array
+    {
+        return [
+            'unit, as PHPUnit 13.5 exits' => [
+                'unit', 1,
+                "✘  Unit tests failed (exit 1)\n     PHPUnit 13.5.2 by Sebastian Bergmann and contributors.\n",
+                'Results: 4 passed  1 failed  0 skipped',
+            ],
+            'integration, as PHPUnit 13.5 exits' => [
+                'integration', 1,
+                "✘  Integration tests failed (exit 1)\n     PHPUnit 13.5.2 by Sebastian Bergmann and contributors.\n",
+                'Results: 3 passed  1 failed  1 skipped',
+            ],
+            'integration, with an exit 0' => [
+                'integration', 0,
+                "✘  Integration tests failed (exit 0)\n     PHPUnit 13.5.2 by Sebastian Bergmann and contributors.\n",
+                'Results: 3 passed  1 failed  1 skipped',
+            ],
+        ];
     }
 
     /**

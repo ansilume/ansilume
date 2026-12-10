@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\tests\integration\services;
 
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integration tests for RBAC role hierarchy and permission assignment.
@@ -41,9 +42,7 @@ class RbacIntegrationTest extends DbTestCase
     // Viewer permissions
     // -------------------------------------------------------------------------
 
-    /**
-     * @dataProvider viewerAllowedProvider
-     */
+    #[DataProvider('viewerAllowedProvider')]
     public function testViewerCanAccessReadPermissions(string $permission): void
     {
         $user = $this->createUser('viewer');
@@ -66,9 +65,7 @@ class RbacIntegrationTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider viewerDeniedProvider
-     */
+    #[DataProvider('viewerDeniedProvider')]
     public function testViewerCannotAccessWritePermissions(string $permission): void
     {
         $user = $this->createUser('viewer');
@@ -99,9 +96,7 @@ class RbacIntegrationTest extends DbTestCase
     // Operator permissions
     // -------------------------------------------------------------------------
 
-    /**
-     * @dataProvider operatorAllowedProvider
-     */
+    #[DataProvider('operatorAllowedProvider')]
     public function testOperatorHasExpectedPermissions(string $permission): void
     {
         $user = $this->createUser('operator');
@@ -136,9 +131,7 @@ class RbacIntegrationTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider operatorDeniedProvider
-     */
+    #[DataProvider('operatorDeniedProvider')]
     public function testOperatorCannotAccessAdminPermissions(string $permission): void
     {
         $user = $this->createUser('operator');
@@ -168,9 +161,7 @@ class RbacIntegrationTest extends DbTestCase
     // Admin permissions
     // -------------------------------------------------------------------------
 
-    /**
-     * @dataProvider adminAllowedProvider
-     */
+    #[DataProvider('adminAllowedProvider')]
     public function testAdminHasAllPermissions(string $permission): void
     {
         $user = $this->createUser('admin');

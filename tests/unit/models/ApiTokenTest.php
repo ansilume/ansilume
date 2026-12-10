@@ -12,10 +12,10 @@ class ApiTokenTest extends TestCase
 {
     private function makeToken(array $attributes): ApiToken
     {
-        $t = $this->getMockBuilder(ApiToken::class)
+        $t = $this->getStubBuilder(ApiToken::class)
             ->disableOriginalConstructor()
             ->onlyMethods([])
-            ->getMock();
+            ->getStub();
         $ref = new \ReflectionProperty(BaseActiveRecord::class, '_attributes');
         $ref->setValue($t, $attributes);
         return $t;

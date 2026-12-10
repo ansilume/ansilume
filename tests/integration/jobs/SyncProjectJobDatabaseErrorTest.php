@@ -178,7 +178,7 @@ class SyncProjectJobDatabaseErrorTest extends DbTestCase
         $previous = \Yii::getLogger();
         \Yii::setLogger($logger);
         try {
-            (new SyncProjectJob(['projectId' => $project->id]))->execute($this->createMock(\yii\queue\Queue::class));
+            (new SyncProjectJob(['projectId' => $project->id]))->execute($this->createStub(\yii\queue\Queue::class));
         } finally {
             \Yii::setLogger($previous);
         }

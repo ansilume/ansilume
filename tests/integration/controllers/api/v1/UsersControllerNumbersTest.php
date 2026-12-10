@@ -13,6 +13,7 @@ use app\services\UserChangePolicy;
 use app\tests\integration\controllers\SendsJsonNumbers;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The status of POST and PUT /api/v1/users. A status that is no whole
@@ -56,9 +57,7 @@ class UsersControllerNumbersTest extends WebControllerTestCase
         $this->signIn($this->createUserWithRole('numbers-users', 'admin'));
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAnUpdateWithAStatusBeyondTheIntRangeIsRefused(string $number): void
     {
         $user = $this->createUserWithRole('numbers-users-target', 'viewer');
@@ -77,9 +76,7 @@ class UsersControllerNumbersTest extends WebControllerTestCase
         $this->assertSame([], $problems, 'nothing was logged as a failure');
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testACreateWithAStatusBeyondTheIntRangeIsRefused(string $number): void
     {
         $auditBefore = $this->lastAuditId();
@@ -119,9 +116,7 @@ class UsersControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noWholeNumberProvider
-     */
+    #[DataProvider('noWholeNumberProvider')]
     public function testAnUpdateWithAStatusThatIsNoWholeNumberIsRefused(string $value): void
     {
         $user = $this->createUserWithRole('numbers-users-target', 'viewer');
@@ -159,9 +154,8 @@ class UsersControllerNumbersTest extends WebControllerTestCase
      * deactivated (noWholeNumberProvider). The status is refused first now,
      * as every fraction is (WholeNumberValidator): 422, the user as stored,
      * nothing audited.
-     *
-     * @dataProvider nearWholeStatusProvider
      */
+    #[DataProvider('nearWholeStatusProvider')]
     public function testRegressionAStatusWhoseTextReadsAsAWholeNumberIsRefusedFirst(string $status): void
     {
         $user = $this->createUserWithRole('numbers-users-target', 'viewer');
@@ -199,9 +193,7 @@ class UsersControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider wholeNumberProvider
-     */
+    #[DataProvider('wholeNumberProvider')]
     public function testAnUpdateTakesAWholeNumberAsBefore(string $value, ?int $stored): void
     {
         $user = $this->createUserWithRole('numbers-users-target', 'viewer');
@@ -272,9 +264,9 @@ class UsersControllerNumbersTest extends WebControllerTestCase
      * (UsersController::applyBody()), as the order of POST in
      * web/openapi.yaml says. No user is created, nothing is audited.
      *
-     * @dataProvider createCheckAfterTheStatusProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('createCheckAfterTheStatusProvider')]
     public function testRegressionACreateRefusesTheStatusBeforeTheChecksAfterIt(array $body, int $code, string $answer): void
     {
         $auditBefore = $this->lastAuditId();
@@ -311,9 +303,9 @@ class UsersControllerNumbersTest extends WebControllerTestCase
      * got its 422. The status is refused first now, as the order of PUT
      * says; the user stays as stored, nothing is audited.
      *
-     * @dataProvider updateCheckAfterTheStatusProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('updateCheckAfterTheStatusProvider')]
     public function testRegressionAnUpdateRefusesTheStatusBeforeTheChecksAfterIt(array $body, int $code, string $answer): void
     {
         $user = $this->createUserWithRole('numbers-users-target', 'viewer');
@@ -353,9 +345,9 @@ class UsersControllerNumbersTest extends WebControllerTestCase
      * (INVALID_STATUS), as the order of PUT says; they stay the only active
      * superadmin, nothing is audited.
      *
-     * @dataProvider onlyActiveSuperadminCheckProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('onlyActiveSuperadminCheckProvider')]
     public function testRegressionTheOnlyActiveSuperadminGetsTheStatusRefusalFirst(array $body, string $answer): void
     {
         $only = $this->theOnlyActiveSuperadmin();
@@ -394,9 +386,9 @@ class UsersControllerNumbersTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider checkBeforeTheStatusProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('checkBeforeTheStatusProvider')]
     public function testTheChecksOfTheBodyBeforeTheStatusAnswerFirst(string $action, array $body, string $answer): void
     {
         $user = $this->createUserWithRole('numbers-users-target', 'viewer');

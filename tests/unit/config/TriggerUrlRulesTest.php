@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use yii\base\InlineAction;
 use yii\web\Request;
 use yii\web\UrlManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The URL rules of config/web.php for inbound triggers and the trigger token
@@ -87,9 +88,9 @@ class TriggerUrlRulesTest extends TestCase
     }
 
     /**
-     * @dataProvider triggerPathProvider
      * @param array<string, string> $params
      */
+    #[DataProvider('triggerPathProvider')]
     public function testTriggerPathsReachTheTriggerActions(string $verb, string $path, string $route, array $params): void
     {
         $this->assertSame([$route, $params], $this->parse($verb, $path));
@@ -110,9 +111,7 @@ class TriggerUrlRulesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider otherTriggerPathProvider
-     */
+    #[DataProvider('otherTriggerPathProvider')]
     public function testAnyOtherPathUnderTriggerReachesTheNotFoundAction(string $verb, string $path): void
     {
         [$route] = $this->parse($verb, $path);
@@ -141,9 +140,7 @@ class TriggerUrlRulesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider tokenApiProvider
-     */
+    #[DataProvider('tokenApiProvider')]
     public function testTheTokenApiRoutesReachTheirActions(string $verb, string $path, string $route): void
     {
         $this->assertSame([$route, ['id' => '42']], $this->parse($verb, $path));

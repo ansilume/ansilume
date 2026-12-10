@@ -14,6 +14,7 @@ use app\services\ApprovalAnalytics;
 use app\tests\integration\TeamScopeFixtures;
 use yii\helpers\Html;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Analytics web UI under team scoping.
@@ -183,9 +184,7 @@ class AnalyticsControllerActionTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider csvTemplateNameProvider
-     */
+    #[DataProvider('csvTemplateNameProvider')]
     public function testRegressionTheCsvExportAnswered500AndReadsBackEveryTemplateName(
         string $name,
         string $written
@@ -268,9 +267,7 @@ class AnalyticsControllerActionTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider approvalsTabProvider
-     */
+    #[DataProvider('approvalsTabProvider')]
     public function testTheApprovalsTabShowsTheCanceledRequestsApart(string $viewer, string $canceled): void
     {
         $s = $this->teamScope();

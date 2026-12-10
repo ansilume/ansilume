@@ -6,6 +6,7 @@ namespace app\tests\unit\models;
 
 use app\models\ApprovalRequest;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ApprovalRequestTest extends TestCase
 {
@@ -85,7 +86,7 @@ class ApprovalRequestTest extends TestCase
         ];
     }
 
-    /** @dataProvider statusLabelData */
+    #[DataProvider('statusLabelData')]
     public function testStatusLabelMapsToHumanText(string $status, string $expected): void
     {
         $this->assertSame($expected, ApprovalRequest::statusLabel($status));
@@ -108,7 +109,7 @@ class ApprovalRequestTest extends TestCase
         ];
     }
 
-    /** @dataProvider statusCssClassData */
+    #[DataProvider('statusCssClassData')]
     public function testStatusCssClassMapsToExpectedBadge(string $status, string $expected): void
     {
         $this->assertSame($expected, ApprovalRequest::statusCssClass($status));
@@ -139,7 +140,10 @@ class ApprovalRequestTest extends TestCase
 
     private function makeRequest(string $status): ApprovalRequest
     {
-        $request = $this->createPartialMock(ApprovalRequest::class, []);
+        $request = $this->getStubBuilder(ApprovalRequest::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods([])
+            ->getStub();
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($request, ['status' => $status]);
         return $request;

@@ -9,6 +9,7 @@ use app\services\notification\TelegramChannel;
 use PHPUnit\Framework\TestCase;
 use yii\db\BaseActiveRecord;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * TelegramChannel sends each notification as a MarkdownV2 message to a
@@ -25,10 +26,10 @@ class TelegramChannelTest extends TestCase
 
     private function makeTemplate(string $configJson): NotificationTemplate
     {
-        $nt = $this->getMockBuilder(NotificationTemplate::class)
+        $nt = $this->getStubBuilder(NotificationTemplate::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $nt->method('attributes')->willReturn(
             ['id', 'name', 'description', 'channel', 'config', 'subject_template',
              'body_template', 'events', 'created_by', 'created_at', 'updated_at']
@@ -98,9 +99,7 @@ class TelegramChannelTest extends TestCase
         return (string)json_encode(['bot_token' => self::BOT_TOKEN, 'chat_id' => self::CHAT_ID]);
     }
 
-    /**
-     * @dataProvider configsWithoutBotOrChat
-     */
+    #[DataProvider('configsWithoutBotOrChat')]
     public function testWithoutABotTokenAndAChatIdNothingIsSent(string $config): void
     {
         $channel = $this->channel();

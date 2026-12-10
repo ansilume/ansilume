@@ -6,6 +6,7 @@ namespace app\tests\integration\migrations;
 
 use app\tests\integration\DbTestCase;
 use yii\db\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * m000086_000000_add_user_ldap_sync_disabled: user.ldap_sync_disabled
@@ -68,10 +69,10 @@ class AddUserLdapSyncDisabledMigrationTest extends DbTestCase
     }
 
     /**
-     * @dataProvider backfillProvider
      *
      * @param list<string> $actions
      */
+    #[DataProvider('backfillProvider')]
     public function testUpBackfillsTheMarkFailingClosed(string $authSource, int $status, array $actions, bool $marked): void
     {
         $db = $this->scratchDatabase();

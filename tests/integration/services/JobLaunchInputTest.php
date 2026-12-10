@@ -9,6 +9,7 @@ use app\models\Job;
 use app\services\JobLaunchInput;
 use app\services\JobLaunchRejectedException;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * JobLaunchInput checks the launch fields that go into the job record as
@@ -88,10 +89,10 @@ class JobLaunchInputTest extends DbTestCase
     }
 
     /**
-     * @dataProvider refusedProvider
      * @param array<string, mixed> $overrides
      * @param array<string, string> $errors
      */
+    #[DataProvider('refusedProvider')]
     public function testInputTheJobRecordRefusesHasItsErrors(array $overrides, array $errors): void
     {
         $this->assertSame($errors, JobLaunchInput::errors($overrides));
@@ -121,9 +122,9 @@ class JobLaunchInputTest extends DbTestCase
     }
 
     /**
-     * @dataProvider takenProvider
      * @param array<string, mixed> $overrides
      */
+    #[DataProvider('takenProvider')]
     public function testInputTheJobRecordTakesHasNoErrors(array $overrides): void
     {
         $this->assertSame([], JobLaunchInput::errors($overrides));

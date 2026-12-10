@@ -15,6 +15,7 @@ use app\services\VaultScanService;
 use app\tests\integration\DbTestCase;
 use yii\db\ActiveQuery;
 use yii\helpers\FileHelper;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Warnings of job templates: more than one vault password (Ansible only ever
@@ -159,9 +160,7 @@ class JobTemplateWarningsTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider projectBoundTypeProvider
-     */
+    #[DataProvider('projectBoundTypeProvider')]
     public function testAnInventoryOfAnotherProjectIsWarnedAbout(string $type): void
     {
         $inventory = $this->inventory($type, $this->otherProjectId);
@@ -227,9 +226,7 @@ class JobTemplateWarningsTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider unopenedCountProvider
-     */
+    #[DataProvider('unopenedCountProvider')]
     public function testAMismatchNamesTheFirstThreeUnopenedValuesAndCountsTheRest(int $count, string $named): void
     {
         $vault = $this->credential(Credential::TYPE_VAULT, 'dev-vault');
@@ -288,9 +285,8 @@ class JobTemplateWarningsTest extends DbTestCase
     /**
      * Deleting the checked credential keeps the check (ON DELETE SET NULL):
      * the message still reads, without a name and without a credential id.
-     *
-     * @dataProvider deletedPasswordProvider
      */
+    #[DataProvider('deletedPasswordProvider')]
     public function testAPasswordDeletedAfterTheCheckIsCalledThePasswordOfThisTemplate(string $status, string $message): void
     {
         $vault = $this->credential(Credential::TYPE_VAULT, 'gone-vault');
@@ -402,9 +398,9 @@ class JobTemplateWarningsTest extends DbTestCase
     }
 
     /**
-     * @dataProvider incompleteProvider
      * @param list<array{path: string, line: int|null, key: string|null}> $entries
      */
+    #[DataProvider('incompleteProvider')]
     public function testAnIncompleteCheckSaysWhy(string $reason, array $entries, string $why): void
     {
         $vault = $this->credential(Credential::TYPE_VAULT, 'dev-vault');
@@ -460,9 +456,7 @@ class JobTemplateWarningsTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider quietVaultStatusProvider
-     */
+    #[DataProvider('quietVaultStatusProvider')]
     public function testVaultChecksWithoutAProblemAreNoWarning(string $status): void
     {
         $vault = $this->credential(Credential::TYPE_VAULT, 'quiet-vault');
@@ -553,9 +547,9 @@ class JobTemplateWarningsTest extends DbTestCase
      * group_vars/ next to the playbook and the inventory, an inline value in
      * host_vars/) to the warning an operator reads.
      *
-     * @dataProvider realScanProvider
      * @param list<array{code: string, message: string}> $expected
      */
+    #[DataProvider('realScanProvider')]
     public function testAfterARealScanTheWarningNamesWhatThePasswordDoesNotOpen(
         ?string $password,
         string $inventoryPath,

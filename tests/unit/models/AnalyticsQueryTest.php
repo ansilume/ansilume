@@ -6,6 +6,7 @@ namespace app\tests\unit\models;
 
 use app\models\AnalyticsQuery;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class AnalyticsQueryTest extends TestCase
 {
@@ -106,9 +107,8 @@ class AnalyticsQueryTest extends TestCase
      * trimmed first: such a date is empty on every version, as an empty one
      * is, which the controllers leave as it is (they apply the defaults
      * before they validate): no lower bound, and the end of today.
-     *
-     * @dataProvider whitespaceOnlyDateProvider
      */
+    #[DataProvider('whitespaceOnlyDateProvider')]
     public function testRegressionAWhitespaceOnlyDateIsEmpty(string $value): void
     {
         $q = new AnalyticsQuery();

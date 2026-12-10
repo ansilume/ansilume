@@ -13,6 +13,7 @@ use yii\web\IdentityInterface;
 use yii\web\Request;
 use yii\web\Session;
 use yii\web\User;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: Yii's default `logVars` on log targets appended the complete
@@ -70,9 +71,7 @@ class LogTargetSecurityTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider configFileProvider
-     */
+    #[DataProvider('configFileProvider')]
     public function testAllLogTargetsDisableContextVariableDumping(string $file): void
     {
         foreach ($this->logTargets($file) as $index => $target) {
@@ -96,9 +95,8 @@ class LogTargetSecurityTest extends TestCase
      * database error in its chain. Yii's FileTarget, or any other target
      * class, would write it as PHP prints it, the SQL statement with its
      * values included.
-     *
-     * @dataProvider configFileProvider
      */
+    #[DataProvider('configFileProvider')]
     public function testEveryLogTargetWritesDatabaseErrorsWithoutTheirMessages(string $file): void
     {
         foreach ($this->logTargets($file) as $index => $target) {

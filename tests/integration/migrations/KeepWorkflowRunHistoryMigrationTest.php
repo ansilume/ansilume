@@ -9,6 +9,7 @@ use app\models\WorkflowJobStep;
 use app\models\WorkflowStep;
 use app\tests\integration\DbTestCase;
 use yii\db\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * m000084_000000_keep_workflow_run_history: workflow_job_step keeps its rows
@@ -201,9 +202,8 @@ class KeepWorkflowRunHistoryMigrationTest extends DbTestCase
 
     /**
      * A run that failed half way finishes when the container starts again.
-     *
-     * @dataProvider halfAppliedUpProvider
      */
+    #[DataProvider('halfAppliedUpProvider')]
     public function testARetryAfterAHalfAppliedUpFinishes(string $state): void
     {
         $db = $this->scratchDatabase();
@@ -234,9 +234,7 @@ class KeepWorkflowRunHistoryMigrationTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider halfAppliedDownProvider
-     */
+    #[DataProvider('halfAppliedDownProvider')]
     public function testARetryAfterAHalfAppliedDownFinishes(bool $nullable): void
     {
         $db = $this->scratchDatabase();

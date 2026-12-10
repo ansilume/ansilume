@@ -9,6 +9,7 @@ use app\services\notification\PagerDutyChannel;
 use PHPUnit\Framework\TestCase;
 use yii\db\BaseActiveRecord;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * PagerDutyChannel sends one Events API v2 event per notification: it
@@ -26,10 +27,10 @@ class PagerDutyChannelTest extends TestCase
 
     private function makeTemplate(string $configJson): NotificationTemplate
     {
-        $nt = $this->getMockBuilder(NotificationTemplate::class)
+        $nt = $this->getStubBuilder(NotificationTemplate::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $nt->method('attributes')->willReturn(
             ['id', 'name', 'description', 'channel', 'config', 'subject_template',
              'body_template', 'events', 'created_by', 'created_at', 'updated_at']
@@ -99,9 +100,7 @@ class PagerDutyChannelTest extends TestCase
         return (string)json_encode(['routing_key' => self::ROUTING_KEY]);
     }
 
-    /**
-     * @dataProvider configsWithoutRoutingKey
-     */
+    #[DataProvider('configsWithoutRoutingKey')]
     public function testWithoutARoutingKeyNothingIsSent(string $config): void
     {
         $channel = $this->channel();
@@ -247,9 +246,7 @@ class PagerDutyChannelTest extends TestCase
         }
     }
 
-    /**
-     * @dataProvider recoveryEvents
-     */
+    #[DataProvider('recoveryEvents')]
     public function testARecoveryEventResolvesItsIncident(string $event): void
     {
         $channel = $this->channel();
@@ -279,9 +276,8 @@ class PagerDutyChannelTest extends TestCase
     /**
      * PagerDuty knows critical, error, warning and info; anything else, and
      * no severity at all, is sent as error.
-     *
-     * @dataProvider severities
      */
+    #[DataProvider('severities')]
     public function testTheSeverityIsOneThatPagerDutyKnows(?string $severity, string $sent): void
     {
         $channel = $this->channel();
@@ -317,8 +313,8 @@ class PagerDutyChannelTest extends TestCase
      * events and their recovery meet in one incident.
      *
      * @param array<string, string> $objects
-     * @dataProvider dedupKeys
      */
+    #[DataProvider('dedupKeys')]
     public function testTheDedupKeyNamesTheObjectOfTheEvent(array $objects, string $dedupKey): void
     {
         $channel = $this->channel();

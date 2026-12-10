@@ -14,6 +14,7 @@ use app\tests\integration\TeamScopeFixtures;
 use yii\web\AssetManager;
 use yii\web\Response;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The schedule page and edit form with an answer stored under a password
@@ -70,9 +71,7 @@ class ScheduleControllerEveryNameTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider unusableNameProvider
-     */
+    #[DataProvider('unusableNameProvider')]
     public function testThePageShowsSuchAnAnswerOnlyAsThePlaceholder(string $name): void
     {
         $schedule = $this->legacySchedule($name);
@@ -86,9 +85,8 @@ class ScheduleControllerEveryNameTest extends WebControllerTestCase
     /**
      * The round trip of the edit form: it shows the placeholder, and
      * submitted unchanged it keeps the answer, sealed now.
-     *
-     * @dataProvider unusableNameProvider
      */
+    #[DataProvider('unusableNameProvider')]
     public function testTheEditFormShowsThePlaceholderAndKeepsTheAnswerWhenSubmittedUnchanged(string $name): void
     {
         $schedule = $this->legacySchedule($name);
@@ -109,9 +107,7 @@ class ScheduleControllerEveryNameTest extends WebControllerTestCase
         $this->assertSame([$name], $this->auditOf($schedule)['secret_keys_kept']);
     }
 
-    /**
-     * @dataProvider unusableNameProvider
-     */
+    #[DataProvider('unusableNameProvider')]
     public function testANewValueReplacesTheAnswer(string $name): void
     {
         $schedule = $this->legacySchedule($name);

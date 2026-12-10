@@ -10,6 +10,7 @@ use app\models\JobTemplate;
 use app\models\WorkflowStep;
 use app\models\WorkflowTemplate;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class WorkflowStepTest extends DbTestCase
 {
@@ -72,9 +73,7 @@ class WorkflowStepTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider stepTypeThatIsNoTypeProvider
-     */
+    #[DataProvider('stepTypeThatIsNoTypeProvider')]
     public function testAStepTypeThatIsNoTypeIsRefused(mixed $type, string $error): void
     {
         $step = new WorkflowStep();
@@ -156,9 +155,8 @@ class WorkflowStepTest extends DbTestCase
      * regression: the rules took any JSON as the variable mapping. A new
      * step's mapping must be none or a JSON object of extra var names to the
      * names of output variables now.
-     *
-     * @dataProvider noMappingProvider
      */
+    #[DataProvider('noMappingProvider')]
     public function testRegressionANewStepRefusesAMappingOfAnotherShape(string $mapping): void
     {
         $step = $this->pauseStep($mapping);
@@ -391,9 +389,7 @@ class WorkflowStepTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider stepOrderProvider
-     */
+    #[DataProvider('stepOrderProvider')]
     public function testAStepOrderSetInCodeIsStillValidated(mixed $order, ?string $error): void
     {
         $step = new WorkflowStep();

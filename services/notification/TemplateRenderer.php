@@ -53,7 +53,7 @@ class TemplateRenderer
     }
 
     /**
-     * @param array<string, mixed> $value
+     * @param array<mixed> $value
      * @param array<string, string> $out
      */
     private function flatten(array $value, string $prefix, array &$out): void

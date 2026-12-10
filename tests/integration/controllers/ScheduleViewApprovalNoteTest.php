@@ -14,6 +14,7 @@ use app\services\JobTemplateGate;
 use app\tests\integration\services\TemplateInventoryLockFixtures;
 use app\tests\integration\TeamScopeFixtures;
 use yii\helpers\Html;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The schedule page says when each run waits for approval: an Approval row
@@ -95,9 +96,7 @@ class ScheduleViewApprovalNoteTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noNoteProvider
-     */
+    #[DataProvider('noNoteProvider')]
     public function testNoApprovalRowWithoutOneRuleOfALiveTemplate(string $case): void
     {
         $template = match ($case) {

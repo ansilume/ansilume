@@ -14,6 +14,7 @@ use app\models\Runner;
 use app\services\JobCancellationService;
 use app\services\JobCompletionService;
 use app\tests\integration\controllers\WebControllerTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * POST /api/runner/v1/jobs/<id>/complete ends the job and answers with the
@@ -103,9 +104,9 @@ class JobsControllerCompleteTest extends WebControllerTestCase
      * written: the job ended as succeeded, failed or timed out, and the
      * runner was told so, although the cancel had succeeded.
      *
-     * @dataProvider reportProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('reportProvider')]
     public function testACancelThatCommitsAfterTheEndpointLoadedTheJobWins(array $body, string $ignoredLine): void
     {
         $job = $this->runningJob();

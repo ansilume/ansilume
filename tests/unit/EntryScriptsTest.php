@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\tests\unit;
 
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The entry scripts yii and web/index.php read YII_DEBUG from the
@@ -84,9 +85,7 @@ class EntryScriptsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider caseProvider
-     */
+    #[DataProvider('caseProvider')]
     public function testTheEntryScriptDefinesYiiDebugFromTheEnvironment(string $script, string $value, bool $expected): void
     {
         [$exitCode, $stdout, $stderr] = $this->runEntryScript($script, $value);

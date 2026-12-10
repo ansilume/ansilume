@@ -6,6 +6,7 @@ namespace app\tests\unit;
 
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * TraceArguments finds a value wherever an unmarked argument carries it,
@@ -37,9 +38,7 @@ class TraceArgumentsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider unmarkedArgumentProvider
-     */
+    #[DataProvider('unmarkedArgumentProvider')]
     public function testAnUnmarkedArgumentFails(mixed $argument): void
     {
         $thrown = self::thrownByUnmarked($argument);

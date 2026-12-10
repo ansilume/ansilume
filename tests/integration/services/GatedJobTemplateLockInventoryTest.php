@@ -11,6 +11,7 @@ use app\services\GatedJobTemplateLock;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Model;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The template lock for job templates gated through their inventory
@@ -68,9 +69,8 @@ class GatedJobTemplateLockInventoryTest extends WebControllerTestCase
     /**
      * The notice and appliesTo() follow what gates the stored template, its
      * own rule first, for every user who may not assign rules.
-     *
-     * @dataProvider noticeProvider
      */
+    #[DataProvider('noticeProvider')]
     public function testTheNoticeNamesWhatGatesTheTemplate(string $role, string $gate, ?string $notice): void
     {
         $template = $this->templateGatedBy($gate);
@@ -170,9 +170,8 @@ class GatedJobTemplateLockInventoryTest extends WebControllerTestCase
     /**
      * Re-pointing the template to an inventory without a rule would ungate
      * it: a change of a column, refused like any other.
-     *
-     * @dataProvider lockedColumnProvider
      */
+    #[DataProvider('lockedColumnProvider')]
     public function testEveryOtherColumnIsForAdmins(string $column): void
     {
         $template = $this->reloaded($this->template);
@@ -291,9 +290,7 @@ class GatedJobTemplateLockInventoryTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider newTemplateProvider
-     */
+    #[DataProvider('newTemplateProvider')]
     public function testAnOperatorMayNotGiveANewTemplateAGatedInventory(string $form): void
     {
         $gated = (int)$this->inventoryWithRule((int)$this->admin->id, $this->rule)->id;
@@ -561,9 +558,8 @@ class GatedJobTemplateLockInventoryTest extends WebControllerTestCase
      * only rows it locked already: the persist veto reads the new inventory
      * again, for whether it still exists and, with an own rule, for its rule
      * (JobTemplateRuleAssignment::persistVetoes()).
-     *
-     * @dataProvider repointProvider
      */
+    #[DataProvider('repointProvider')]
     public function testARepointLocksBothInventoriesInOneStatementInAscendingOrder(string $role, bool $storedIsLower): void
     {
         $admin = $role === 'admin';

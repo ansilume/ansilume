@@ -13,6 +13,7 @@ use app\models\Project;
 use app\models\TeamProject;
 use app\services\VaultScanService;
 use yii\web\ForbiddenHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * InventoryController::actionUpdate(): which projects an inventory may be
@@ -67,9 +68,7 @@ class InventoryControllerActionTest extends WebControllerTestCase
         return ['another team\'s project' => ['foreign'], 'a project the team only views' => ['viewed']];
     }
 
-    /**
-     * @dataProvider projectTheUserMayNotOperateProvider
-     */
+    #[DataProvider('projectTheUserMayNotOperateProvider')]
     public function testUpdateCannotMoveAnInventoryIntoAProjectTheUserMayNotOperate(string $target): void
     {
         $scope = $this->teamScope();
@@ -97,9 +96,7 @@ class InventoryControllerActionTest extends WebControllerTestCase
         return ['another project the team operates' => ['ownSecond'], 'no project' => ['none']];
     }
 
-    /**
-     * @dataProvider projectTheUserMayOperateProvider
-     */
+    #[DataProvider('projectTheUserMayOperateProvider')]
     public function testUpdateMovesAnInventoryIntoAProjectTheUserMayOperate(string $target): void
     {
         $scope = $this->teamScope();

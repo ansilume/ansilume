@@ -10,6 +10,7 @@ use app\components\RunnerVaultMode;
 use app\helpers\FileHelper;
 use app\tests\unit\TemporaryEnvironment;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * RunnerController::executeJob applies the payload's vault_password_source:
@@ -71,9 +72,9 @@ class RunnerControllerVaultModeTest extends TestCase
     }
 
     /**
-     * @dataProvider legacyPayloadProvider
      * @param array<string, mixed> $extra
      */
+    #[DataProvider('legacyPayloadProvider')]
     public function testTheLegacyModeKeepsTheEnvironmentAsBefore(array $extra): void
     {
         $this->executeJob($this->controller(), $this->payload($extra));
@@ -137,7 +138,7 @@ class RunnerControllerVaultModeTest extends TestCase
 
     private function controller(?string $decoyDirectory = null): RunnerController
     {
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('post')->willReturnCallback(function (string $path, array $body): array {
             $this->posts[] = ['path' => $path, 'body' => $body];
             return ['ok' => true];

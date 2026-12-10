@@ -189,18 +189,23 @@ else
         2>&1) || COMBINED_RC=$?
 
     # ── Integration pass/fail ────────────────────────────────────────────────
-    # PHPUnit exits 0 when no test failed and it raised no PHPUnit warning;
-    # 1 for failures and for a PHPUnit warning (failOnPhpunitWarning, on by
-    # default in 10.5, and phpunit.xml sets no failOn*: a test class without
-    # tests, no code coverage driver, an invalid coverage target), which it
-    # lists above "OK, but there were issues!"; 2 for errors and 255 on a
-    # fatal error. With exit 0 it prints "OK…", or "No tests executed!" when
-    # it ran none. The unit run above is judged the same way.
+    # PHPUnit 13.5 exits 0 when no test failed and it raised no PHPUnit
+    # warning, notice or deprecation; 1 for failures and for each of those
+    # (failOnPhpunitWarning is on by default; phpunit.xml sets
+    # failOnPhpunitNotice and failOnPhpunitDeprecation and shows their
+    # details: a test class without tests, a data set with more arguments
+    # than its test takes, a mock object without expectations), which it
+    # lists, with the test that raised them, above "OK, but there were
+    # issues!"; 2 for errors, 124 for an exceeded time limit, 130 when a
+    # signal interrupted it and 255 on a fatal error. A run that selects its
+    # tests (--testsuite, --filter), as both runs here do, and runs none
+    # exits 1 under "No tests executed!", and so does a run without a code
+    # coverage driver (below): only "OK…" with exit 0 passes, and an empty
+    # run fails (tests/unit/bin/PhpunitSuiteExitStatusTest.php). The unit
+    # run above is judged the same way.
     if [[ $COMBINED_RC -eq 0 ]] && grep -q "^OK" <<< "$COMBINED_OUT"; then
         INT_SUMMARY=$(grep -P "^OK|Tests:" <<< "$COMBINED_OUT")
         ok "Integration tests passed ($INT_SUMMARY)"
-    elif [[ $COMBINED_RC -eq 0 ]] && grep -q "No tests executed" <<< "$COMBINED_OUT"; then
-        skip "Integration tests (no tests executed)"
     else
         fail "Integration tests failed (exit $COMBINED_RC)"
         # PHPUnit prints the failing-test details BEFORE the --coverage-text
@@ -215,9 +220,11 @@ else
     # A "Summary:" without figures (a run that died before its report after
     # an error that names DbErrorSummary::of(), or a total of 0, which has no
     # percentage) cannot be parsed: the figures are read with || true, so
-    # that set -e does not end the suite and the skip below says so. No code
-    # coverage driver is a PHPUnit warning, so the run above failed for it
-    # (exit 1): the skip says so, and the suite fails on that one check.
+    # that set -e does not end the suite and the skip below says so. Without
+    # a code coverage driver PHPUnit 13.5 runs no test: it prints the PHPUnit
+    # warning "No code coverage driver available that supports line
+    # coverage" above "No tests executed!" and exits 1, so the run above
+    # failed for it: the skip says so, and the suite fails on that one check.
     LINE_COV=""
     if grep -q "Summary:" <<< "$COMBINED_OUT"; then
         SUMMARY_BLOCK=$(echo "$COMBINED_OUT" | grep -A3 'Summary:')

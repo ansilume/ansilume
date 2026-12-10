@@ -19,6 +19,7 @@ use app\tests\integration\services\RecordingNotificationDispatcher;
 use app\tests\integration\TeamScopeFixtures;
 use yii\log\Logger;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A launch that fails with a database error the launch services do not turn
@@ -93,9 +94,7 @@ class LaunchDatabaseErrorTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider errorProvider
-     */
+    #[DataProvider('errorProvider')]
     public function testTheRelaunchFlashSaysWhatErrorTextSays(\Throwable $error, string $expected, string $workflowExpected): void
     {
         $template = $this->template();
@@ -111,9 +110,7 @@ class LaunchDatabaseErrorTest extends WebControllerTestCase
         $this->assertStringNotContainsString(self::MARKER, (string)json_encode($flashes));
     }
 
-    /**
-     * @dataProvider errorProvider
-     */
+    #[DataProvider('errorProvider')]
     public function testTheApiLaunchLogsWhatErrorTextSays(\Throwable $error, string $expected, string $workflowExpected): void
     {
         $template = $this->template();
@@ -134,9 +131,7 @@ class LaunchDatabaseErrorTest extends WebControllerTestCase
         $this->assertSame([sprintf(JobsController::LAUNCH_FAILED_LOG, $expected)], $logged);
     }
 
-    /**
-     * @dataProvider errorProvider
-     */
+    #[DataProvider('errorProvider')]
     public function testTheJobTriggerLogsWhatErrorTextSays(\Throwable $error, string $expected, string $workflowExpected): void
     {
         $template = $this->template();
@@ -155,9 +150,7 @@ class LaunchDatabaseErrorTest extends WebControllerTestCase
         $this->assertSame([sprintf(TriggerController::JOB_TRIGGER_FAILED, (int)$template->id, $expected)], $logged);
     }
 
-    /**
-     * @dataProvider errorProvider
-     */
+    #[DataProvider('errorProvider')]
     public function testTheWorkflowTriggerLogsWhatErrorTextSays(\Throwable $error, string $jobExpected, string $expected): void
     {
         $workflow = $this->createWorkflowTemplate((int)$this->user->id);
@@ -176,9 +169,7 @@ class LaunchDatabaseErrorTest extends WebControllerTestCase
         $this->assertSame([sprintf(TriggerController::WORKFLOW_TRIGGER_FAILED, (int)$workflow->id, $expected)], $logged);
     }
 
-    /**
-     * @dataProvider errorProvider
-     */
+    #[DataProvider('errorProvider')]
     public function testTheApiWorkflowLaunchAnswersWhatErrorTextSays(\Throwable $error, string $jobExpected, string $expected): void
     {
         $workflow = $this->createWorkflowTemplate((int)$this->user->id);

@@ -13,10 +13,10 @@ class SlackChannelTest extends TestCase
 {
     private function makeTemplate(string $configJson): NotificationTemplate
     {
-        $nt = $this->getMockBuilder(NotificationTemplate::class)
+        $nt = $this->getStubBuilder(NotificationTemplate::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $nt->method('attributes')->willReturn(
             ['id', 'name', 'description', 'channel', 'config', 'subject_template',
              'body_template', 'events', 'created_by', 'created_at', 'updated_at']

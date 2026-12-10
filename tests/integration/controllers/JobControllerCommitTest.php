@@ -20,6 +20,7 @@ use app\tests\integration\TeamScopeFixtures;
 use app\tests\unit\components\vault\TemporaryTree;
 use yii\base\Module;
 use yii\helpers\Html;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The job page names the playbook the job was launched with (#detail-playbook)
@@ -81,9 +82,7 @@ class JobControllerCommitTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider commitProvider
-     */
+    #[DataProvider('commitProvider')]
     public function testTheCommitIsShownShortWithTheFullOneInItsTitle(string $commit, string $short): void
     {
         $this->serverCopyAt($this->project, $commit);
@@ -164,9 +163,7 @@ class JobControllerCommitTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider readerRoleProvider
-     */
+    #[DataProvider('readerRoleProvider')]
     public function testUsersWhoMayReadProjectFilesGetTheLinkToThePlaybook(string $role): void
     {
         $job = $this->ranAt($this->launch($this->template('playbooks/deploy.yml')), self::SHA1);

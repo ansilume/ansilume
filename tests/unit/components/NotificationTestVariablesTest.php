@@ -12,6 +12,7 @@ use app\models\WorkflowJob;
 use app\services\notification\NotificationEventPayload;
 use app\services\notification\NotificationOutbox;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What a test notification sends, from the web UI and from the API alike:
@@ -59,9 +60,7 @@ class NotificationTestVariablesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider eventsProvider
-     */
+    #[DataProvider('eventsProvider')]
     public function testATestIsSentForTheTemplatesFirstEventElseTest(?string $events, string $event): void
     {
         $template = new NotificationTemplate();

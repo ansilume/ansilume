@@ -17,6 +17,7 @@ use app\tests\integration\DbTestCase;
 use app\tests\integration\RestoresComponents;
 use app\tests\integration\ScheduleAnswerFixtures;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Schedule answers under a password field name that cannot carry an answer
@@ -82,9 +83,7 @@ class ScheduleSecretsEveryNameTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider unusableNameProvider
-     */
+    #[DataProvider('unusableNameProvider')]
     public function testTheFormAndThePageShowSuchAnAnswerOnlyAsThePlaceholder(string $name): void
     {
         $schedule = $this->legacySchedule($name, ['app_env' => 'prod', $name => self::ANSWER]);
@@ -103,9 +102,8 @@ class ScheduleSecretsEveryNameTest extends DbTestCase
      * The edit form's round trip: the masked extra vars submitted unchanged
      * keep the answer (sealed now); a new value replaces it; without the
      * key it is dropped.
-     *
-     * @dataProvider unusableNameProvider
      */
+    #[DataProvider('unusableNameProvider')]
     public function testASaveKeepsReplacesOrDropsSuchAnAnswer(string $name): void
     {
         $schedule = $this->legacySchedule($name, ['app_env' => 'prod', $name => self::ANSWER]);
@@ -159,9 +157,8 @@ class ScheduleSecretsEveryNameTest extends DbTestCase
     /**
      * A scheduled run seals the plain answer in the schedule first, and is
      * then refused, like every launch of such a template.
-     *
-     * @dataProvider unusableNameProvider
      */
+    #[DataProvider('unusableNameProvider')]
     public function testAScheduledRunSealsSuchAnAnswerBeforeTheLaunchIsRefused(string $name): void
     {
         $schedule = $this->legacySchedule($name, ['app_env' => 'prod', $name => self::ANSWER], time() - 60);

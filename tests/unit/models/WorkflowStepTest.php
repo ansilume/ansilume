@@ -26,7 +26,10 @@ class WorkflowStepTest extends TestCase
 
     public function testGetParsedExtraVarsTemplateEmpty(): void
     {
-        $step = $this->createPartialMock(WorkflowStep::class, []);
+        $step = $this->getStubBuilder(WorkflowStep::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods([])
+            ->getStub();
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($step, ['extra_vars_template' => null]);
 
@@ -35,7 +38,10 @@ class WorkflowStepTest extends TestCase
 
     public function testGetParsedExtraVarsTemplateWithJson(): void
     {
-        $step = $this->createPartialMock(WorkflowStep::class, []);
+        $step = $this->getStubBuilder(WorkflowStep::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods([])
+            ->getStub();
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($step, ['extra_vars_template' => '{"target": "hosts"}']);
 

@@ -6,6 +6,7 @@ namespace app\tests\integration\models;
 
 use app\models\WorkflowStep;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What a workflow step may be saved with: an approval step needs an
@@ -38,9 +39,7 @@ class WorkflowStepGateRulesTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider missingRuleProvider
-     */
+    #[DataProvider('missingRuleProvider')]
     public function testAnApprovalStepNeedsAnApprovalRule(mixed $ruleId): void
     {
         $step = $this->approvalStep();
@@ -105,9 +104,7 @@ class WorkflowStepGateRulesTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider alwaysTargetProvider
-     */
+    #[DataProvider('alwaysTargetProvider')]
     public function testAnApprovalStepHasNoAlwaysBranch(string $target): void
     {
         $next = $this->savedStep(WorkflowStep::TYPE_PAUSE);
@@ -158,9 +155,7 @@ class WorkflowStepGateRulesTest extends DbTestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider outsideTargetProvider
-     */
+    #[DataProvider('outsideTargetProvider')]
     public function testABranchCannotLeaveTheWorkflow(string $attribute, string $target): void
     {
         $foreign = $this->createWorkflowStep((int)$this->createWorkflowTemplate($this->userId)->id, 0, WorkflowStep::TYPE_PAUSE);

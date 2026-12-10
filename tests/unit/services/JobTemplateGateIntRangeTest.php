@@ -9,6 +9,7 @@ use app\models\Inventory;
 use app\models\JobTemplate;
 use app\services\JobTemplateGate;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: JobTemplateGate::of() reads the template's rule and inventory
@@ -43,9 +44,7 @@ class JobTemplateGateIntRangeTest extends TestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider numberProvider
-     */
+    #[DataProvider('numberProvider')]
     public function testARuleOrInventoryBeyondTheIntRangeIsNoId(string $number): void
     {
         $value = json_decode($number, true, 512, JSON_THROW_ON_ERROR);
@@ -63,9 +62,8 @@ class JobTemplateGateIntRangeTest extends TestCase
     /**
      * The inventory's rule, as the gate reads it from the inventory model:
      * a number beyond the int range is no rule.
-     *
-     * @dataProvider numberProvider
      */
+    #[DataProvider('numberProvider')]
     public function testAnInventoryRuleBeyondTheIntRangeIsNoRule(string $number): void
     {
         $template = $this->template(null, self::INVENTORY_ID, $this->inventory(json_decode($number, true, 512, JSON_THROW_ON_ERROR)));
@@ -92,9 +90,7 @@ class JobTemplateGateIntRangeTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider acceptedFormProvider
-     */
+    #[DataProvider('acceptedFormProvider')]
     public function testEveryFormOfAnIdTheIntegerRuleAcceptsIsTheId(mixed $form): void
     {
         $rule = new class () extends ApprovalRule {

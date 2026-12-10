@@ -27,6 +27,7 @@ use app\services\JobTemplateGate;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\db\Query;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The claim's approval gate (JobClaimGate, through
@@ -167,9 +168,8 @@ class JobClaimGateTest extends DbTestCase
 
     /**
      * A job approved by the votes is queued by the approval and runs.
-     *
-     * @dataProvider ruleSourceProvider
      */
+    #[DataProvider('ruleSourceProvider')]
     public function testAJobApprovedByAVoteRuns(string $requiredBy): void
     {
         $approver = $this->createUserWithRole('claim-approver', 'operator');
@@ -189,9 +189,8 @@ class JobClaimGateTest extends DbTestCase
 
     /**
      * A timeout whose action is approve queues the job, and it runs.
-     *
-     * @dataProvider ruleSourceProvider
      */
+    #[DataProvider('ruleSourceProvider')]
     public function testAJobApprovedByATimeoutRuns(string $requiredBy): void
     {
         $rule = $this->approvalRule([], ApprovalRule::TIMEOUT_ACTION_APPROVE);
@@ -243,9 +242,8 @@ class JobClaimGateTest extends DbTestCase
      * A queued job whose request was left pending, or closed without an
      * approval (by hand, or by a bug), does not run; job.finished names the
      * request and its status.
-     *
-     * @dataProvider unapprovedStatusProvider
      */
+    #[DataProvider('unapprovedStatusProvider')]
     public function testARequestThatIsNotApprovedDoesNotLetTheJobRun(string $status): void
     {
         $rule = $this->approvalRule();
@@ -521,9 +519,8 @@ class JobClaimGateTest extends DbTestCase
      * current inventory's) or the inventory it was launched with has a rule,
      * and names the rule in this order: the template's own, the launch
      * inventory's, the current inventory's.
-     *
-     * @dataProvider gateCaseProvider
      */
+    #[DataProvider('gateCaseProvider')]
     public function testTheGateRefusesExactlyWhatTheTemplateGateOrTheLaunchInventoryRequires(?string $own, ?string $current, string $launchedWith): void
     {
         $rules = ['A' => $this->approvalRule(), 'B' => $this->approvalRule(), 'C' => $this->approvalRule()];

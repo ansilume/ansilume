@@ -7,6 +7,7 @@ namespace app\tests\unit\components;
 use app\components\RunnerHttpClient;
 use app\tests\unit\services\notification\HttpLoopbackServer;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class RunnerHttpClientTest extends TestCase
 {
@@ -160,9 +161,8 @@ class RunnerHttpClientTest extends TestCase
      * The status is the one of the answer's status line, which the runner
      * acts on: a new token on 401, another registration attempt on 502 and
      * 503. The body is read whatever the status.
-     *
-     * @dataProvider answeredStatuses
      */
+    #[DataProvider('answeredStatuses')]
     public function testTheStatusIsTheOneTheServerAnsweredWith(int $status): void
     {
         $server = new HttpLoopbackServer();

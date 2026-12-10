@@ -16,6 +16,7 @@ use app\tests\integration\services\InventoryGatedStepFixtures;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\NotFoundHttpException;
 use yii\web\UnauthorizedHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * approval_gate of /api/v1/job-templates: the approval rule a template's
@@ -75,9 +76,9 @@ class JobTemplatesApprovalGateTest extends WebControllerTestCase
      * stored (JSON needs no HTML escaping). approval_rule_id and
      * approval_rule_name stay the template's own rule.
      *
-     * @dataProvider gateProvider
      * @param array{0: string, 1: string}|null $gate
      */
+    #[DataProvider('gateProvider')]
     public function testApprovalGateNamesTheRuleThatGatesTheTemplate(?string $own, ?string $inventory, ?array $gate): void
     {
         $template = $this->templateOnGatedInventory((int)$this->admin->id, $this->ruleIdOf($inventory), $this->ruleIdOf($own));
@@ -117,9 +118,8 @@ class JobTemplatesApprovalGateTest extends WebControllerTestCase
      * A gate whose rule row is gone (written without the foreign key, as
      * an old schema allowed) keeps the rule's ID and has no name: the
      * launch refuses it (RULE_MISSING, INVENTORY_RULE_MISSING).
-     *
-     * @dataProvider goneRuleProvider
      */
+    #[DataProvider('goneRuleProvider')]
     public function testAGateWhoseRuleIsGoneKeepsItsIdWithoutAName(bool $own, string $requiredBy): void
     {
         $ruleId = (int)$this->rules['a']->id;
@@ -262,9 +262,7 @@ class JobTemplatesApprovalGateTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider endpointProvider
-     */
+    #[DataProvider('endpointProvider')]
     public function testWithoutAValidTokenTheAnswerIs401(string $action, string $verb): void
     {
         $template = $this->templateOnGatedInventory((int)$this->admin->id, (int)$this->rules['a']->id);
@@ -285,9 +283,8 @@ class JobTemplatesApprovalGateTest extends WebControllerTestCase
     /**
      * A user without the endpoint's permission gets 403 before anything is
      * read or written.
-     *
-     * @dataProvider endpointProvider
      */
+    #[DataProvider('endpointProvider')]
     public function testWithoutThePermissionTheAnswerIs403(string $action, string $verb): void
     {
         $template = $this->templateOnGatedInventory((int)$this->admin->id, (int)$this->rules['a']->id);
@@ -327,9 +324,7 @@ class JobTemplatesApprovalGateTest extends WebControllerTestCase
         return ['GET one' => ['view', 'GET'], 'PUT' => ['update', 'PUT']];
     }
 
-    /**
-     * @dataProvider oneTemplateProvider
-     */
+    #[DataProvider('oneTemplateProvider')]
     public function testAnUnknownTemplateIs404(string $action, string $verb): void
     {
         $this->bearerOf($this->admin);

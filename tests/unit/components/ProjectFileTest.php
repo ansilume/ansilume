@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\ProjectFile;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What the reader answers for one requested file: the file, a whole-file
@@ -114,9 +115,7 @@ class ProjectFileTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider notARefusalProvider
-     */
+    #[DataProvider('notARefusalProvider')]
     public function testOnlyARefusalOutcomeMakesARefusal(string $outcome): void
     {
         $this->expectException(\InvalidArgumentException::class);

@@ -42,10 +42,10 @@ class TeamProjectTest extends TestCase
 
     private function makeTeamProject(string $role): TeamProject
     {
-        $tp = $this->getMockBuilder(TeamProject::class)
+        $tp = $this->getStubBuilder(TeamProject::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $tp->method('attributes')->willReturn(['team_id', 'project_id', 'role', 'created_at']);
         $tp->method('save')->willReturn(true);
         $ref = new \ReflectionProperty(BaseActiveRecord::class, '_attributes');

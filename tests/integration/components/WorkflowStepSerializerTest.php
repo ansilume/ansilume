@@ -10,6 +10,7 @@ use app\models\WorkflowStep;
 use app\models\WorkflowTemplate;
 use app\tests\integration\CountsQueries;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The steps of a workflow as the API answers them (WorkflowStepSerializer):
@@ -144,9 +145,8 @@ class WorkflowStepSerializerTest extends DbTestCase
     /**
      * The start step and the success path: the steps a run passes when
      * every step succeeds, and how that path ends.
-     *
-     * @dataProvider successPathProvider
      */
+    #[DataProvider('successPathProvider')]
     public function testTheStartStepAndTheSuccessPath(string $case, string $end): void
     {
         $workflow = $this->createWorkflowTemplate($this->userId);

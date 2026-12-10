@@ -16,6 +16,7 @@ use yii\web\AssetManager;
 use yii\web\Controller;
 use yii\web\Response;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The Inbound Trigger card of job and workflow template pages shows only the
@@ -43,8 +44,26 @@ class TriggerCardViewTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider kindProvider
+     * The kinds of {@see kindProvider()} with their prefix, without the endpoint.
+     *
+     * @return array<string, array{0: string, 1: string}>
      */
+    public static function kindAndPrefixProvider(): array
+    {
+        return array_map(static fn (array $case): array => [$case[0], $case[1]], self::kindProvider());
+    }
+
+    /**
+     * The kinds of {@see kindProvider()} alone.
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function kindOnlyProvider(): array
+    {
+        return array_map(static fn (array $case): array => [$case[0]], self::kindProvider());
+    }
+
+    #[DataProvider('kindProvider')]
     public function testAFreshTokenIsShownOnceInTheHeaderFormOnly(string $kind, string $prefix, string $endpoint): void
     {
         $admin = $this->signedInAdmin();
@@ -78,9 +97,8 @@ class TriggerCardViewTest extends WebControllerTestCase
      * Regression: the layout prints every flash that is left, and the card
      * read the token's flash without deleting it, so the page showed the
      * raw token a second time, in an alert.
-     *
-     * @dataProvider kindProvider
      */
+    #[DataProvider('kindAndPrefixProvider')]
     public function testTheLayoutDoesNotPrintTheTokenAgain(string $kind, string $prefix): void
     {
         $admin = $this->signedInAdmin();
@@ -95,9 +113,7 @@ class TriggerCardViewTest extends WebControllerTestCase
         $this->assertArrayNotHasKey('trigger_token_raw', $this->session()->getAllFlashes(), 'the flash is used up');
     }
 
-    /**
-     * @dataProvider kindProvider
-     */
+    #[DataProvider('kindProvider')]
     public function testAnActiveTokenShowsTheMaskedHeaderForm(string $kind, string $prefix, string $endpoint): void
     {
         $admin = $this->signedInAdmin();
@@ -133,9 +149,8 @@ class TriggerCardViewTest extends WebControllerTestCase
      * Regression: both cards said that callers sending the token as
      * /trigger/<token> keep working. That path reaches job templates only: a
      * workflow token sent there gets a 404 and an invalid-token notification.
-     *
-     * @dataProvider urlFormsProvider
      */
+    #[DataProvider('urlFormsProvider')]
     public function testTheTransportNoteNamesTheUrlFormsOfTheCardsEndpoint(string $kind, string $prefix, string $forms): void
     {
         $admin = $this->signedInAdmin();
@@ -157,9 +172,8 @@ class TriggerCardViewTest extends WebControllerTestCase
      * A flashed token that is no longer the template's token (it was
      * replaced or revoked in between) is not shown, and not printed by the
      * layout either.
-     *
-     * @dataProvider kindProvider
      */
+    #[DataProvider('kindAndPrefixProvider')]
     public function testAFlashedTokenThatIsNoLongerTheTemplatesIsNotShown(string $kind, string $prefix): void
     {
         $admin = $this->signedInAdmin();
@@ -178,9 +192,8 @@ class TriggerCardViewTest extends WebControllerTestCase
     /**
      * A user who may only view the template gets no card, and the flash is
      * used up all the same, so the layout cannot print it.
-     *
-     * @dataProvider kindProvider
      */
+    #[DataProvider('kindOnlyProvider')]
     public function testWithoutTheCardTheFlashIsUsedUpToo(string $kind): void
     {
         $scope = $this->teamScope('viewer');

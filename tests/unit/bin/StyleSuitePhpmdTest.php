@@ -162,6 +162,15 @@ class StyleSuitePhpmdTest extends TestCase
         return $m[0] ?? '';
     }
 
+    /** tool_starts() of bin/tests-style.sh, whose --version probe of PHPMD decides whether the section runs it. */
+    private function toolStartsHelper(): string
+    {
+        $script = (string)file_get_contents(dirname(__DIR__, 3) . '/bin/tests-style.sh');
+        $this->assertSame(1, preg_match('/^tool_starts\(\) \{\n.*?^\}\n/ms', $script, $m));
+
+        return $m[0] ?? '';
+    }
+
     /**
      * Runs the section in the test's checkout, with PHP and PHPMD of this
      * container, as the suite does without a Docker stack.
@@ -175,7 +184,9 @@ class StyleSuitePhpmdTest extends TestCase
             . 'fail() { echo "  ✘  $1"; }' . "\n"
             . 'skip() { echo "  –  $1 (skipped)"; }' . "\n"
             . 'dc() { "$@"; }' . "\n"
+            . "DOCKER_AVAILABLE=0\n"
             . $this->outputTailHelper()
+            . $this->toolStartsHelper()
             . $this->phpmdSection();
         $process = proc_open(
             ['bash', '-c', 'set -euo pipefail' . "\n" . $harness],

@@ -13,6 +13,7 @@ use app\models\User;
 use app\tests\integration\controllers\SendsJsonNumbers;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The job_template_id of POST and PUT /api/v1/schedules. A value that is no
@@ -53,9 +54,7 @@ class SchedulesControllerNumbersTest extends WebControllerTestCase
         \Yii::$app->request->headers->set('Authorization', 'Bearer ' . $raw);
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testACreateWithATemplateIdBeyondTheIntRangeIsRefused(string $number): void
     {
         $auditBefore = $this->lastAuditId();
@@ -71,9 +70,7 @@ class SchedulesControllerNumbersTest extends WebControllerTestCase
         $this->assertSame([], $problems, 'nothing was logged as a failure');
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAnUpdateWithATemplateIdBeyondTheIntRangeIsRefused(string $number): void
     {
         $schedule = $this->scheduleOf((int)$this->template->id);
@@ -116,9 +113,7 @@ class SchedulesControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noTemplateIdProvider
-     */
+    #[DataProvider('noTemplateIdProvider')]
     public function testAnUpdateWithAValueThatIsNoTemplateIdIsRefused(string $value, string $error): void
     {
         $schedule = $this->scheduleOf((int)$this->template->id);
@@ -149,9 +144,7 @@ class SchedulesControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider templateIdProvider
-     */
+    #[DataProvider('templateIdProvider')]
     public function testACreateTakesATemplateIdAsBefore(string $value): void
     {
         $this->sendJsonText($this->createBody(sprintf($value, $this->template->id)));

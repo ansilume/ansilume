@@ -26,6 +26,7 @@ use app\tests\unit\components\vault\TemporaryTree;
 use app\tests\unit\RunsUnprivileged;
 use yii\web\NotFoundHttpException;
 use yii\web\UnauthorizedHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The files of a project through the API, as the project page and the
@@ -314,9 +315,8 @@ class ProjectFilesControllerTest extends WebControllerTestCase
      * The listing is what the project page lists of the same project, as
      * web/openapi.yaml promises: the playbooks, the tree, the unreadable
      * paths and the page's note, computed by the same ProjectFilesListing.
-     *
-     * @dataProvider pageCaseProvider
      */
+    #[DataProvider('pageCaseProvider')]
     public function testTheListingIsWhatTheProjectPageLists(string $setup, ?string $note): void
     {
         $project = $this->preparePageCase($setup);
@@ -386,9 +386,8 @@ class ProjectFilesControllerTest extends WebControllerTestCase
     /**
      * The text as the reader shows it, not encoded for HTML (the client
      * encodes it), with its version and its size; one audit entry, via api.
-     *
-     * @dataProvider readerRoleProvider
      */
+    #[DataProvider('readerRoleProvider')]
     public function testAnAdminAndAnOperatorReadAFile(string $role): void
     {
         $user = $this->createUserWithRole("files-api-{$role}", $role);
@@ -579,8 +578,8 @@ class ProjectFilesControllerTest extends WebControllerTestCase
      * outcome, never an error page, and is audited once.
      *
      * @param array<string, mixed> $query
-     * @dataProvider refusalProvider
      */
+    #[DataProvider('refusalProvider')]
     public function testEachRefusalAnswersItsStatusReasonAndOutcome(string $setup, array $query, string $outcome, int $status, string $reason): void
     {
         $this->prepare($setup);

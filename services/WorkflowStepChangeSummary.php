@@ -398,6 +398,6 @@ final class WorkflowStepChangeSummary
      */
     private static function nameOf(WorkflowRouteMap $before, WorkflowRouteMap $after, ?int $stepId): string
     {
-        return $after->find((int)$stepId)?->name ?? $before->find((int)$stepId)?->name ?? '';
+        return $after->find((int)$stepId)->name ?? $before->find((int)$stepId)->name ?? '';
     }
 }

@@ -9,6 +9,7 @@ use app\models\ApiToken;
 use app\models\AuditLog;
 use app\models\User;
 use app\tests\integration\controllers\WebControllerTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The only active superadmin in the users API (User::activeSuperadminExists()).
@@ -54,15 +55,26 @@ final class UsersControllerOnlyActiveSuperadminTest extends WebControllerTestCas
     }
 
     /**
+     * The bodies of {@see ownLosingChangeProvider()} with their 422, for the
+     * test that expects them refused.
+     *
+     * @return array<string, array{0: array<string, mixed>, 1: string}>
+     */
+    public static function ownLosingRefusalProvider(): array
+    {
+        return array_map(static fn (array $case): array => [$case[0], $case[1]], self::ownLosingChangeProvider());
+    }
+
+    /**
      * regression: the only active superadmin, whose second superadmin was
      * inactive, sent PUT {status: 0} or {is_superadmin: false} for their own
      * account and got 200: no superadmin could sign in any more. 422 with
      * UsersController::ONLY_SUPERADMIN_DEACTIVATED or
      * ONLY_SUPERADMIN_DEMOTED now; nothing is written or audited.
      *
-     * @dataProvider ownLosingChangeProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('ownLosingRefusalProvider')]
     public function testRegressionTheOnlyActiveSuperadminKeepsTheirAccountWhileAnInactiveOneExists(array $body, string $refusal): void
     {
         $active = $this->createUser('api-sa-only-active');
@@ -107,9 +119,9 @@ final class UsersControllerOnlyActiveSuperadminTest extends WebControllerTestCas
      * With a second active superadmin, a superadmin deactivates their own
      * account or clears their own flag (200).
      *
-     * @dataProvider ownLosingChangeProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('ownLosingChangeProvider')]
     public function testWithASecondActiveSuperadminTheyDeactivateOrDemoteThemselves(array $body, string $refusal, int $status, bool $superadmin): void
     {
         $self = $this->createUser('api-sa-self');

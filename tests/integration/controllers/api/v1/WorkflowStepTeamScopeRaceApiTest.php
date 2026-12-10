@@ -14,6 +14,7 @@ use app\models\WorkflowTemplate;
 use app\services\WorkflowStepChangeGuard;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\services\WorkflowStepWriteFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The team scope of the API's step changes, checked again under the lock.
@@ -69,9 +70,8 @@ final class WorkflowStepTeamScopeRaceApiTest extends WebControllerTestCase
      * the caller's change. Now the write path refuses it under the lock with
      * the answer of the check before it: 403 "Forbidden.", nothing written,
      * no audit entry.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testRegressionAStepOfAViewOnlyProjectAddedMeanwhileStopsTheChange(string $path): void
     {
         $workflow = $this->workflow();
@@ -102,9 +102,8 @@ final class WorkflowStepTeamScopeRaceApiTest extends WebControllerTestCase
     /**
      * Without a step added meanwhile, the same requests change the steps for
      * the member: the refusal above is the check under the lock.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testWithoutTheRaceTheMemberChangesTheSteps(string $path): void
     {
         $workflow = $this->workflow();

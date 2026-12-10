@@ -71,7 +71,7 @@ class RegisterController extends Controller
      */
     public function actionRegister(): array
     {
-        $bootstrapSecret = $_ENV['RUNNER_BOOTSTRAP_SECRET'] ?? '';
+        $bootstrapSecret = (string)($_ENV['RUNNER_BOOTSTRAP_SECRET'] ?? '');
         if ($bootstrapSecret === '') {
             \Yii::$app->response->statusCode = 403;
             return ['ok' => false, 'error' => self::NOT_ENABLED];

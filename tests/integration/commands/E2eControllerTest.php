@@ -36,6 +36,7 @@ use app\services\ScheduleService;
 use app\tests\integration\DbTestCase;
 use yii\console\ExitCode;
 use yii\helpers\FileHelper;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * `yii e2e/teardown` exits non-zero and prints every problem when the
@@ -128,9 +129,8 @@ class E2eControllerTest extends DbTestCase
      * a production install handed out a superadmin login.
      *
      * The controller fails the test as soon as the seed starts writing.
-     *
-     * @dataProvider refusedEnvironmentProvider
      */
+    #[DataProvider('refusedEnvironmentProvider')]
     public function testSeedRefusesToRunOutsideDevAndTest(string $environment): void
     {
         $controller = $this->controller(null, $environment);
@@ -149,9 +149,8 @@ class E2eControllerTest extends DbTestCase
      * record whose name starts with "e2e-", and the users named so with
      * everything they created. Without a teardown helper the controller
      * would fail the test if the teardown started.
-     *
-     * @dataProvider refusedEnvironmentProvider
      */
+    #[DataProvider('refusedEnvironmentProvider')]
     public function testTeardownRefusesToRunOutsideDevAndTest(string $environment): void
     {
         $controller = $this->controller(null, $environment);
@@ -193,9 +192,7 @@ class E2eControllerTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider allowedEnvironmentProvider
-     */
+    #[DataProvider('allowedEnvironmentProvider')]
     public function testTheCommandsRunInDevAndTest(?string $environment): void
     {
         $controller = $this->controller($this->helperReporting([]), $environment);

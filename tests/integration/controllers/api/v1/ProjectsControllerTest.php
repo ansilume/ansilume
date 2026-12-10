@@ -13,6 +13,7 @@ use app\models\JobTemplateVaultCheck;
 use app\models\Project;
 use app\services\VaultScanService;
 use app\tests\integration\controllers\WebControllerTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integration tests for the Projects API controller.
@@ -294,9 +295,7 @@ class ProjectsControllerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider unknownVaultSourceProvider
-     */
+    #[DataProvider('unknownVaultSourceProvider')]
     public function testCreateRejectsAnUnknownVaultSource(mixed $value): void
     {
         $this->authenticateWithAdmin();
@@ -337,9 +336,7 @@ class ProjectsControllerTest extends WebControllerTestCase
         $this->assertSame(JobTemplateVaultCheck::STATUS_REPO_MANAGED, $this->vaultCheckStatus($template));
     }
 
-    /**
-     * @dataProvider unknownVaultSourceProvider
-     */
+    #[DataProvider('unknownVaultSourceProvider')]
     public function testUpdateRejectsAnUnknownVaultSource(mixed $value): void
     {
         $this->authenticateWithAdmin();
@@ -387,9 +384,8 @@ class ProjectsControllerTest extends WebControllerTestCase
      * Regression: the default rule also ran on updates, so a PUT with null
      * or '' silently switched a repository project to 'Ansilume only', and
      * jobs relying on the repository's password file failed.
-     *
-     * @dataProvider emptyVaultSourceProvider
      */
+    #[DataProvider('emptyVaultSourceProvider')]
     public function testUpdateRejectsAnEmptyVaultSourceInsteadOfSwitchingIt(mixed $value): void
     {
         $this->authenticateWithAdmin();
@@ -421,9 +417,9 @@ class ProjectsControllerTest extends WebControllerTestCase
      * No source change, no audit entry. A manual project never syncs, so
      * saving it scans its files again, and that re-checks the templates.
      *
-     * @dataProvider unchangedVaultSourceProvider
      * @param array<string, string> $vaultField
      */
+    #[DataProvider('unchangedVaultSourceProvider')]
     public function testUpdateWithoutAVaultSourceChangeDoesNotAuditButRescansAManualProject(array $vaultField): void
     {
         $this->authenticateWithAdmin();

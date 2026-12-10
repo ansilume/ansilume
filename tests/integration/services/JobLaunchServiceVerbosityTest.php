@@ -8,6 +8,7 @@ use app\models\Job;
 use app\models\JobTemplate;
 use app\services\JobLaunchService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * JobLaunchService puts the launch's verbosity into the job record as the
@@ -72,9 +73,7 @@ class JobLaunchServiceVerbosityTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider wholeNumberProvider
-     */
+    #[DataProvider('wholeNumberProvider')]
     public function testAWholeNumberIsPutInAsAnInt(mixed $verbosity, int $expected): void
     {
         $job = $this->service->launch($this->template, $this->userId, ['verbosity' => $verbosity]);
@@ -97,9 +96,8 @@ class JobLaunchServiceVerbosityTest extends DbTestCase
 
     /**
      * The cast made an empty verbosity 0.
-     *
-     * @dataProvider emptyProvider
      */
+    #[DataProvider('emptyProvider')]
     public function testAnEmptyVerbosityIsNoneSoTheTemplatesApplies(mixed $verbosity): void
     {
         $job = $this->service->launch($this->template, $this->userId, ['verbosity' => $verbosity]);
@@ -135,9 +133,8 @@ class JobLaunchServiceVerbosityTest extends DbTestCase
      * an ErrorException on PHP 8.5 ("The float 1.0E+30 is not representable
      * as an int, cast occurred"). The job record refuses it now, as it
      * refuses a verbosity above 5, and nothing is written.
-     *
-     * @dataProvider notAWholeNumberProvider
      */
+    #[DataProvider('notAWholeNumberProvider')]
     public function testRegressionAVerbosityThatIsNoWholeNumberIsRefusedByTheJobRecord(mixed $verbosity): void
     {
         $before = (int)Job::find()->count();

@@ -17,6 +17,7 @@ use app\models\WorkflowStep;
 use app\services\NotificationDispatcher;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The approval.requested, approval.approved and approval.rejected
@@ -113,9 +114,7 @@ class ApprovalNotificationPayloadTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider decisionProvider
-     */
+    #[DataProvider('decisionProvider')]
     public function testADecisionNamesTheInventoryAsLaunched(string $decision, string $event, string $jobStatus): void
     {
         $template = $this->inventoryGatedTemplate((int)$this->launcher->id, $this->rule);

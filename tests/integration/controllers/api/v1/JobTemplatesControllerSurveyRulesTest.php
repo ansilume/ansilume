@@ -9,6 +9,7 @@ use app\models\ApiToken;
 use app\models\JobTemplate;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\unit\components\UnusablePasswordNames;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * POST/PUT /api/v1/job-templates: the survey rules answer 422 with their
@@ -52,9 +53,8 @@ class JobTemplatesControllerSurveyRulesTest extends WebControllerTestCase
     /**
      * Regression: the API stored any survey JSON; malformed entries later
      * failed the edit and launch pages with a 500.
-     *
-     * @dataProvider rejectedSurveyProvider
      */
+    #[DataProvider('rejectedSurveyProvider')]
     public function testACreateWithABadSurveyIs422(mixed $survey, string $message): void
     {
         $this->setBody($this->templateBody() + ['survey_fields' => $survey]);
@@ -86,10 +86,8 @@ class JobTemplatesControllerSurveyRulesTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
-     */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testACreateWithAPasswordNameNoCallerSendsExactlyIs422(string $name, string $quoted): void
     {
         $this->setBody($this->templateBody() + ['survey_fields' => [['name' => $name, 'type' => 'password']]]);
@@ -100,10 +98,8 @@ class JobTemplatesControllerSurveyRulesTest extends WebControllerTestCase
         $this->assertSame(['error' => ['message' => sprintf(self::NAME_RULE, $quoted)]], $result);
     }
 
-    /**
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
-     */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testAnUpdateThatGivesAStoredPasswordNameSuchACharacterIs422(string $name, string $quoted): void
     {
         $template = $this->legacyTemplate('[{"name":"db_password","type":"password"}]');
@@ -123,10 +119,9 @@ class JobTemplatesControllerSurveyRulesTest extends WebControllerTestCase
      * leaves the survey alone saves, one that changes the survey and keeps
      * the name is 422, and so is retyping a field with such a name to
      * password.
-     *
-     * @dataProvider paddedNameProvider
-     * @dataProvider unicodeNameProvider
      */
+    #[DataProvider('paddedNameProvider')]
+    #[DataProvider('unicodeNameProvider')]
     public function testAChangedSurveyCannotKeepOrRetypeSuchAPasswordName(string $name, string $quoted): void
     {
         $password = $this->legacyTemplate((string)json_encode([['name' => $name, 'type' => 'password']]));
@@ -172,9 +167,7 @@ class JobTemplatesControllerSurveyRulesTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider realChangeProvider
-     */
+    #[DataProvider('realChangeProvider')]
     public function testAChangeOfALegacyPasswordKeysValueIs422(string $stored, string $changed): void
     {
         $template = $this->legacyTemplate('[{"name":"db_password","type":"password"}]');
@@ -228,9 +221,7 @@ class JobTemplatesControllerSurveyRulesTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider sameNumberWrittenAnotherWayProvider
-     */
+    #[DataProvider('sameNumberWrittenAnotherWayProvider')]
     public function testAPutThatSendsTheSameNumbersWrittenAnotherWayKeepsTheLegacyKey(string $stored, string $sent): void
     {
         $template = $this->legacyTemplate('[{"name":"db_password","type":"password"}]');

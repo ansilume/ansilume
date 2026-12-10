@@ -13,6 +13,7 @@ use app\services\LintService;
 use app\tests\unit\ProcessStartFailure;
 use PHPUnit\Framework\TestCase;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for LintService guard-clause paths and core logic.
@@ -75,10 +76,10 @@ class LintServiceTest extends TestCase
 
     private function makeTemplate(array $attributes, ?Project $project = null): JobTemplate
     {
-        $t = $this->getMockBuilder(JobTemplate::class)
+        $t = $this->getStubBuilder(JobTemplate::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['save'])
-            ->getMock();
+            ->getStub();
         $t->method('save')->willReturn(true);
 
         $ref = new \ReflectionProperty(BaseActiveRecord::class, '_attributes');
@@ -92,10 +93,10 @@ class LintServiceTest extends TestCase
 
     private function makeProject(string $scmType, ?string $localPath): Project
     {
-        $p = $this->getMockBuilder(Project::class)
+        $p = $this->getStubBuilder(Project::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['save'])
-            ->getMock();
+            ->getStub();
         $p->method('save')->willReturn(true);
 
         $ref = new \ReflectionProperty(BaseActiveRecord::class, '_attributes');
@@ -258,9 +259,7 @@ class LintServiceTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider refusedPlaybookProvider
-     */
+    #[DataProvider('refusedPlaybookProvider')]
     public function testRegressionAPlaybookThatTheClaimRefusesIsNotLinted(string $playbook, string $why): void
     {
         $base = $this->checkoutWithNeighbours();
@@ -296,9 +295,7 @@ class LintServiceTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider playbookOutsideProvider
-     */
+    #[DataProvider('playbookOutsideProvider')]
     public function testRegressionAPlaybookThatLeadsOutThroughASymlinkIsNotLinted(string $playbook): void
     {
         $base = $this->checkoutWithNeighbours();
@@ -338,9 +335,7 @@ class LintServiceTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider playbookInAHomeDirectoryProvider
-     */
+    #[DataProvider('playbookInAHomeDirectoryProvider')]
     public function testRegressionAPlaybookThatAnsibleLintReadsFromAHomeDirectoryIsNotLinted(string $playbook, string $inCheckout): void
     {
         $base = $this->checkoutWithNeighbours();
@@ -377,9 +372,7 @@ class LintServiceTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider playbookInsideProvider
-     */
+    #[DataProvider('playbookInsideProvider')]
     public function testAPlaybookInsideTheCheckoutIsLinted(string $playbook, string $linted): void
     {
         $base = $this->checkoutWithNeighbours();
@@ -409,9 +402,7 @@ class LintServiceTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider leadingSlashProvider
-     */
+    #[DataProvider('leadingSlashProvider')]
     public function testRegressionAPlaybookWithALeadingSlashIsLintedFromTheCheckout(string $playbook, string $linted): void
     {
         $base = $this->checkoutWithNeighbours();
@@ -440,9 +431,7 @@ class LintServiceTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider playbookThatIsNoFileProvider
-     */
+    #[DataProvider('playbookThatIsNoFileProvider')]
     public function testRegressionAPlaybookThatIsNoFileIsNotFound(string $playbook): void
     {
         $base = $this->checkoutWithNeighbours();

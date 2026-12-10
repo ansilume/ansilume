@@ -16,6 +16,7 @@ use app\tests\integration\controllers\SendsJsonNumbers;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\services\InventoryWriteFixtures;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: PUT /api/v1/inventories/{id} of a gated inventory by a user
@@ -53,9 +54,7 @@ class InventoriesControllerRuleSpellingsTest extends WebControllerTestCase
         parent::tearDown();
     }
 
-    /**
-     * @dataProvider jsonSpellingProvider
-     */
+    #[DataProvider('jsonSpellingProvider')]
     public function testRegressionAnOperatorMayRenameAGatedInventoryWithItsStoredRuleInEverySpelling(string $spelling): void
     {
         $inventory = $this->gate($this->staticInventory((int)$this->admin->id), $this->rule);
@@ -77,9 +76,8 @@ class InventoriesControllerRuleSpellingsTest extends WebControllerTestCase
     /**
      * Any other rule, in any spelling, stays a change that only admins make,
      * on a gated inventory and on an ungated one.
-     *
-     * @dataProvider jsonSpellingProvider
      */
+    #[DataProvider('jsonSpellingProvider')]
     public function testAnOperatorsOtherRuleIsRefusedInEverySpelling(string $spelling): void
     {
         $gated = $this->gate($this->staticInventory((int)$this->admin->id), $this->rule);
@@ -102,9 +100,8 @@ class InventoriesControllerRuleSpellingsTest extends WebControllerTestCase
     /**
      * An admin's rule in every spelling is assigned, changed and sent again
      * as the rule it stands for, and audited so, as before.
-     *
-     * @dataProvider jsonSpellingProvider
      */
+    #[DataProvider('jsonSpellingProvider')]
     public function testAnAdminsRuleIsTheRuleItStandsForInEverySpelling(string $spelling): void
     {
         $inventory = $this->staticInventory((int)$this->admin->id);

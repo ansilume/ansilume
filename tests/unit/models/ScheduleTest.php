@@ -130,10 +130,10 @@ class ScheduleTest extends TestCase
 
     private function makeSchedule(string $cron = '0 2 * * *'): Schedule
     {
-        $s = $this->getMockBuilder(Schedule::class)
+        $s = $this->getStubBuilder(Schedule::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $s->method('attributes')->willReturn(
             ['id', 'name', 'job_template_id', 'cron_expression', 'timezone',
              'extra_vars', 'enabled', 'last_run_at', 'next_run_at', 'created_by', 'created_at', 'updated_at']

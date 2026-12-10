@@ -12,6 +12,7 @@ use app\models\WorkflowTemplate;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\JsonParser;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * POST and PUT /api/v1/workflow-templates with a step whose
@@ -52,9 +53,7 @@ class WorkflowTemplatesExtraVarsObjectTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider tooLargeObjectProvider
-     */
+    #[DataProvider('tooLargeObjectProvider')]
     public function testACreateWithSuchAnObjectIs422AndWritesNothing(string $object): void
     {
         $s = $this->teamScope();
@@ -73,9 +72,7 @@ class WorkflowTemplatesExtraVarsObjectTest extends WebControllerTestCase
         $this->assertFalse(WorkflowStep::find()->where(['name' => 'inf-object-step'])->exists());
     }
 
-    /**
-     * @dataProvider tooLargeObjectProvider
-     */
+    #[DataProvider('tooLargeObjectProvider')]
     public function testAnUpdateWithSuchAnObjectIs422AndKeepsTheWorkflowAsItWas(string $object): void
     {
         $s = $this->teamScope();
@@ -110,9 +107,7 @@ class WorkflowTemplatesExtraVarsObjectTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider sameAnswerProvider
-     */
+    #[DataProvider('sameAnswerProvider')]
     public function testTheObjectGetsTheAnswerOfTheSameMappingAsJsonText(string $fields, string $message): void
     {
         $s = $this->teamScope();

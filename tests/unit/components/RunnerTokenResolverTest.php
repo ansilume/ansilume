@@ -97,7 +97,7 @@ class RunnerTokenResolverTest extends TestCase
         $_ENV['RUNNER_NAME'] = 'test-runner';
         $_ENV['RUNNER_BOOTSTRAP_SECRET'] = 'secret';
 
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('postUnauthenticated')
             ->willReturn(['ok' => true, 'data' => ['token' => 'new-token']]);
 
@@ -115,7 +115,7 @@ class RunnerTokenResolverTest extends TestCase
         $_ENV['RUNNER_NAME'] = 'test-runner';
         $_ENV['RUNNER_BOOTSTRAP_SECRET'] = 'secret';
 
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('postUnauthenticated')
             ->willReturn(['ok' => false, 'error' => 'bad secret']);
 
@@ -128,7 +128,7 @@ class RunnerTokenResolverTest extends TestCase
         $_ENV['RUNNER_NAME'] = 'test-runner';
         $_ENV['RUNNER_BOOTSTRAP_SECRET'] = 'secret';
 
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('postUnauthenticated')->willReturn(null);
 
         $resolver = $this->makeResolver($http);
@@ -150,7 +150,7 @@ class RunnerTokenResolverTest extends TestCase
         $_ENV['RUNNER_BOOTSTRAP_SECRET'] = 'secret';
 
         $notReady = ['ok' => false, 'error' => 'No users exist yet. Run setup/admin first.'];
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('postUnauthenticated')->willReturnOnConsecutiveCalls(
             $notReady,
             $notReady,
@@ -172,7 +172,7 @@ class RunnerTokenResolverTest extends TestCase
         $_ENV['RUNNER_NAME'] = 'test-runner';
         $_ENV['RUNNER_BOOTSTRAP_SECRET'] = 'secret';
 
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('postUnauthenticated')
             ->willReturn(['ok' => false, 'error' => 'Invalid bootstrap secret.']);
         $http->method('getLastHttpStatus')->willReturn(403);
@@ -190,7 +190,7 @@ class RunnerTokenResolverTest extends TestCase
         $_ENV['RUNNER_NAME'] = 'test-runner';
         $_ENV['RUNNER_BOOTSTRAP_SECRET'] = 'secret';
 
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('postUnauthenticated')
             ->willReturn(['ok' => false, 'error' => 'No users exist yet. Run setup/admin first.']);
         $http->method('getLastHttpStatus')->willReturn(503);
@@ -211,7 +211,7 @@ class RunnerTokenResolverTest extends TestCase
         $_ENV['RUNNER_NAME'] = 'test-runner';
         $_ENV['RUNNER_BOOTSTRAP_SECRET'] = 'secret';
 
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('postUnauthenticated')->willReturnOnConsecutiveCalls(
             ['ok' => false, 'error' => 'No users exist yet. Run setup/admin first.'],
             ['ok' => false, 'error' => 'Runner group "missing" not found.']
@@ -237,7 +237,7 @@ class RunnerTokenResolverTest extends TestCase
         // nginx answers 502/503 with an HTML error page while the app
         // container is still booting — the client returns null for the
         // unparsable body but the HTTP status is still available.
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('postUnauthenticated')->willReturnOnConsecutiveCalls(
             null,
             null,
@@ -258,7 +258,7 @@ class RunnerTokenResolverTest extends TestCase
         $_ENV['RUNNER_NAME'] = 'test-runner';
         $_ENV['RUNNER_BOOTSTRAP_SECRET'] = 'secret';
 
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('postUnauthenticated')->willReturn(null);
         $http->method('getLastHttpStatus')->willReturn(0);
 
@@ -278,7 +278,7 @@ class RunnerTokenResolverTest extends TestCase
         // nginx keeps answering 502 (HTML page, no JSON) because the app
         // container never came up. Telling the operator to "create the admin
         // user" would send them down the wrong path.
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('postUnauthenticated')->willReturn(null);
         $http->method('getLastHttpStatus')->willReturn(502);
 
@@ -349,7 +349,7 @@ class RunnerTokenResolverTest extends TestCase
         $_ENV['RUNNER_BOOTSTRAP_SECRET'] = 'secret';
         $_ENV['API_URL'] = 'http://ansilume.internal:8080';
 
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('postUnauthenticated')->willReturn(null);
         $http->method('getLastHttpStatus')->willReturn(0);
 
@@ -403,7 +403,7 @@ class RunnerTokenResolverTest extends TestCase
         $cacheFile = $this->tmpDir . '/runner-test-runner.token';
         file_put_contents($cacheFile, 'stale-token');
 
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('postUnauthenticated')
             ->willReturn(['ok' => true, 'data' => ['token' => 'fresh-token']]);
 

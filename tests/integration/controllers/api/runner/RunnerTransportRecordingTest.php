@@ -11,6 +11,7 @@ use app\models\Runner;
 use app\models\RunnerGroup;
 use app\tests\integration\controllers\WebControllerTestCase;
 use yii\web\UnauthorizedHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Every runner API request records how the runner reached the server
@@ -393,9 +394,7 @@ class RunnerTransportRecordingTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider insecureTransportProvider
-     */
+    #[DataProvider('insecureTransportProvider')]
     public function testOnlyPlainHttpFromOutsideIsInsecure(?string $transport, bool $insecure): void
     {
         $runner = new Runner();

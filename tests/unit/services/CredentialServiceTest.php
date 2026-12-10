@@ -211,10 +211,10 @@ class CredentialServiceTest extends TestCase
     {
         // Partial stub — only secret_data field is used by the service.
         // Pre-populate _attributes so __get/__set work without a DB connection.
-        $stub = $this->getMockBuilder(Credential::class)
+        $stub = $this->getStubBuilder(Credential::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['save'])
-            ->getMock();
+            ->getStub();
         $stub->method('save')->willReturn(true);
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
         $ref->setValue($stub, ['secret_data' => '', 'credential_type' => $type]);

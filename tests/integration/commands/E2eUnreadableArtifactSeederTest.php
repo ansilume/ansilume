@@ -11,6 +11,7 @@ use app\models\JobArtifact;
 use app\services\ArtifactService;
 use app\tests\integration\DbTestCase;
 use app\tests\unit\RunsUnprivileged;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 
 /**
  * The fixture of jobs/artifacts-unreadable.spec.ts: a finished job whose
@@ -68,9 +69,8 @@ class E2eUnreadableArtifactSeederTest extends DbTestCase
     /**
      * What the spec expects: the web server finds the gone files gone, the
      * locked one unreadable, and nothing to download.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testTheWebServerFindsNothingItCanServe(): void
     {
         if (posix_geteuid() !== 0) {
@@ -109,9 +109,8 @@ class E2eUnreadableArtifactSeederTest extends DbTestCase
      * Review finding: the entrypoints give runtime/ to www-data on every
      * start, and seeding again kept that owner, so the web server could read
      * the locked file, and the spec failed. Every seed creates it as root's.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testSeedingAgainMakesTheLockedFileRootsAgain(): void
     {
         if (posix_geteuid() !== 0) {

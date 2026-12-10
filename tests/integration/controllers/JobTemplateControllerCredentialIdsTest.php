@@ -23,6 +23,7 @@ use yii\helpers\Html;
 use yii\web\ForbiddenHttpException;
 use yii\web\JsonParser;
 use yii\web\Request;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The job template form posted as JSON (the request's JSON parser serves
@@ -133,9 +134,8 @@ class JobTemplateControllerCredentialIdsTest extends WebControllerTestCase
 
     /**
      * Regression: the form saved such an entry as credential A, #3 or #1.
-     *
-     * @dataProvider noCredentialIdProvider
      */
+    #[DataProvider('noCredentialIdProvider')]
     public function testRegressionTheFormShowsTheErrorOfAnEntryThatIsNoCredentialId(string $action, string $entry): void
     {
         $ctrl = new class ('job-template', \Yii::$app) extends JobTemplateController {

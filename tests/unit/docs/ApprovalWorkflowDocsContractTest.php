@@ -43,6 +43,7 @@ use app\services\WorkflowTemplateDeletionService;
 use app\tests\unit\services\WorkflowStepModels;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What the operator docs say about approvals and workflows is what the code
@@ -243,9 +244,9 @@ class ApprovalWorkflowDocsContractTest extends TestCase
     }
 
     /**
-     * @dataProvider messageProvider
      * @param list<string> $docs
      */
+    #[DataProvider('messageProvider')]
     public function testTheMessagesAreQuotedAsTheCodeWordsThem(string $message, array $docs): void
     {
         $texts = [

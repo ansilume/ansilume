@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\tests\unit;
 
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The rules of every time zone a schedule can run in are those of the
@@ -334,9 +335,7 @@ class TimeZoneRulesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider olderRunProvider
-     */
+    #[DataProvider('olderRunProvider')]
     public function testRegressionARunOnAnOlderPhpIsToldToBuildTheImagesAnew(string $php, string $data): void
     {
         $fixture = self::rules('8.5.13', '2026.6', ['America/Havana' => self::HAVANA_2026_6]);

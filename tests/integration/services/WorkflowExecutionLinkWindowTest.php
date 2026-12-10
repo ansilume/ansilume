@@ -26,6 +26,7 @@ use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Event;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The window between a job step's launch and its link. JobLaunchService
@@ -98,9 +99,8 @@ class WorkflowExecutionLinkWindowTest extends DbTestCase
      * before the step was linked to it, stayed running for ever: its run
      * never ended, and the active run blocked every step change of its
      * workflow until someone canceled it.
-     *
-     * @dataProvider gateClosedInTheWindowProvider
      */
+    #[DataProvider('gateClosedInTheWindowProvider')]
     public function testRegressionAGatedJobWhoseGateClosedBeforeTheLinkEndsItsStep(string $how, string $format): void
     {
         ['workflow' => $workflow, 'first' => $gated, 'next' => $next] = $this->workflowOf($this->gatedTemplateForTheApprover());
@@ -208,9 +208,8 @@ class WorkflowExecutionLinkWindowTest extends DbTestCase
      * and the run moves on with the usual routing: a job that ran (or was
      * canceled without waiting for approval) is no closed gate, so an empty
      * On Failure branch goes on with the next step.
-     *
-     * @dataProvider jobEndedInTheWindowProvider
      */
+    #[DataProvider('jobEndedInTheWindowProvider')]
     public function testRegressionAJobThatEndedBeforeTheLinkEndsItsStepAndTheRunMovesOn(string $how, string $stepStatus): void
     {
         ['workflow' => $workflow, 'first' => $first, 'next' => $next] = $this->workflowOf($this->openTemplate((int)$this->launcher->id));
@@ -264,9 +263,8 @@ class WorkflowExecutionLinkWindowTest extends DbTestCase
     /**
      * A job that has not ended at the link is left to its runner or its
      * approvers: the step waits for it, as it always did.
-     *
-     * @dataProvider jobStillGoingProvider
      */
+    #[DataProvider('jobStillGoingProvider')]
     public function testAJobThatHasNotEndedAtTheLinkKeepsItsStepWaiting(bool $gated, ?string $status): void
     {
         $template = $gated ? $this->gatedTemplateForTheApprover() : $this->openTemplate((int)$this->launcher->id);
@@ -405,9 +403,8 @@ class WorkflowExecutionLinkWindowTest extends DbTestCase
      * writes its request, so a decision made the moment the request is
      * announced (the earliest anyone can see it) already finds the step and
      * moves the run on through the approval's own effects.
-     *
-     * @dataProvider placeholderDecisionProvider
      */
+    #[DataProvider('placeholderDecisionProvider')]
     public function testADecisionTheMomentAnApprovalStepIsAnnouncedFindsTheStep(
         string $decision,
         string $stepStatus,

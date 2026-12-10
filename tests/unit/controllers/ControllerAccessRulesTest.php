@@ -37,10 +37,10 @@ class ControllerAccessRulesTest extends TestCase
      */
     private function getAccessRules(string $controllerClass): array
     {
-        $ctrl = $this->getMockBuilder($controllerClass)
+        $ctrl = $this->getStubBuilder($controllerClass)
             ->disableOriginalConstructor()
             ->onlyMethods([])
-            ->getMock();
+            ->getStub();
 
         $ref = new \ReflectionMethod($ctrl, 'accessRules');
         return $ref->invoke($ctrl);
@@ -48,10 +48,10 @@ class ControllerAccessRulesTest extends TestCase
 
     private function getVerbRules(string $controllerClass): array
     {
-        $ctrl = $this->getMockBuilder($controllerClass)
+        $ctrl = $this->getStubBuilder($controllerClass)
             ->disableOriginalConstructor()
             ->onlyMethods([])
-            ->getMock();
+            ->getStub();
 
         $ref = new \ReflectionMethod($ctrl, 'verbRules');
         return $ref->invoke($ctrl);

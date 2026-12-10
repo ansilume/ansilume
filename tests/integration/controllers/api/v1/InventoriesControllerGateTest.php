@@ -19,6 +19,7 @@ use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\CountsQueries;
 use app\tests\integration\services\InventoryWriteFixtures;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * /api/v1/inventories through InventoryWriteService: the list and the
@@ -70,9 +71,8 @@ class InventoriesControllerGateTest extends WebControllerTestCase
      * regression: DELETE of an inventory that a job template uses, also one
      * that only a soft-deleted template still refers to, failed on the
      * foreign key with a server error. It answers 409 with what uses it.
-     *
-     * @dataProvider usingTemplateProvider
      */
+    #[DataProvider('usingTemplateProvider')]
     public function testRegressionDeletingAnInventoryInUseAnswered500(bool $softDeleted): void
     {
         $admin = $this->inventoryAdmin();
@@ -131,9 +131,8 @@ class InventoriesControllerGateTest extends WebControllerTestCase
      * project became project #1 (saved there when it exists, else refused
      * as an unknown project); a list for the rule was ignored and the
      * inventory saved. It answers 422 naming the field, and writes nothing.
-     *
-     * @dataProvider listValueProvider
      */
+    #[DataProvider('listValueProvider')]
     public function testRegressionAListInAJsonBodyAnswered500(string $verb, string $field, mixed $value): void
     {
         $admin = $this->inventoryAdmin();
@@ -447,9 +446,7 @@ class InventoriesControllerGateTest extends WebControllerTestCase
         return ['GET' => ['view'], 'PUT' => ['update'], 'DELETE' => ['delete']];
     }
 
-    /**
-     * @dataProvider actionOnAMissingInventoryProvider
-     */
+    #[DataProvider('actionOnAMissingInventoryProvider')]
     public function testAMissingInventoryIsNotFound(string $action): void
     {
         $this->loginAs($this->inventoryAdmin());
@@ -478,9 +475,7 @@ class InventoriesControllerGateTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider refusalProvider
-     */
+    #[DataProvider('refusalProvider')]
     public function testARefusalAnswers403WithItsMessageAndWritesNothing(string $case): void
     {
         $user = $this->inventoryDeleter();
@@ -518,9 +513,7 @@ class InventoriesControllerGateTest extends WebControllerTestCase
         return ['PUT' => ['update'], 'DELETE' => ['delete']];
     }
 
-    /**
-     * @dataProvider writeProvider
-     */
+    #[DataProvider('writeProvider')]
     public function testAnInventoryDeletedMeanwhileAnswers404(string $write): void
     {
         $admin = $this->inventoryAdmin();
@@ -537,9 +530,7 @@ class InventoriesControllerGateTest extends WebControllerTestCase
         $this->assertSame(['error' => ['message' => sprintf(InventoryWriteService::NOT_FOUND, (int)$inventory->id)]], $result);
     }
 
-    /**
-     * @dataProvider writeProvider
-     */
+    #[DataProvider('writeProvider')]
     public function testAnInventoryMovedMeanwhileOutOfReachAnswers403(string $write): void
     {
         $scope = $this->teamScope();
@@ -570,9 +561,7 @@ class InventoriesControllerGateTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidRuleProvider
-     */
+    #[DataProvider('invalidRuleProvider')]
     public function testAnInvalidRuleAnswers422(string $case, string $error): void
     {
         $admin = $this->inventoryAdmin();

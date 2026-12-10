@@ -17,6 +17,7 @@ use app\services\WorkflowStepReorderService;
 use app\services\WorkflowStepWriteService;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\services\WorkflowStepWriteFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The per-step endpoints of the workflow API where the workflow's state
@@ -52,9 +53,8 @@ class WorkflowStepsControllerConflictTest extends WebControllerTestCase
     /**
      * Nobody changes the steps while a run of the workflow is active, an
      * admin neither: 409 with the runs in workflow_job_ids.
-     *
-     * @dataProvider endpointProvider
      */
+    #[DataProvider('endpointProvider')]
     public function testNobodyChangesTheStepsWhileARunIsActive(string $endpoint): void
     {
         [$workflow, $ids] = $this->pipeline();
@@ -71,9 +71,8 @@ class WorkflowStepsControllerConflictTest extends WebControllerTestCase
 
     /**
      * A finished run does not block a change.
-     *
-     * @dataProvider endpointProvider
      */
+    #[DataProvider('endpointProvider')]
     public function testAFinishedRunDoesNotBlockAChange(string $endpoint): void
     {
         [$workflow, $ids] = $this->pipeline();
@@ -161,9 +160,8 @@ class WorkflowStepsControllerConflictTest extends WebControllerTestCase
     /**
      * A workflow that another request deleted after the lookup answers 404
      * in the API's error shape, from the write path's lock.
-     *
-     * @dataProvider endpointProvider
      */
+    #[DataProvider('endpointProvider')]
     public function testAWorkflowDeletedMeanwhileIs404(string $endpoint): void
     {
         [$workflow, $ids] = $this->pipeline();
@@ -189,9 +187,8 @@ class WorkflowStepsControllerConflictTest extends WebControllerTestCase
     /**
      * A step that another request removed after the lookup answers 404
      * with STEP_NOT_FOUND.
-     *
-     * @dataProvider stepEndpointProvider
      */
+    #[DataProvider('stepEndpointProvider')]
     public function testAStepRemovedMeanwhileIs404(string $endpoint): void
     {
         [$workflow, $ids] = $this->pipeline();
@@ -209,9 +206,8 @@ class WorkflowStepsControllerConflictTest extends WebControllerTestCase
     /**
      * The lock is checked again with the workflow locked: an approval step
      * that an admin added meanwhile locks the steps for an operator (403).
-     *
-     * @dataProvider endpointProvider
      */
+    #[DataProvider('endpointProvider')]
     public function testALockAddedMeanwhileRefusesAnOperator(string $endpoint): void
     {
         [$workflow, $ids] = $this->pipeline();
@@ -251,9 +247,9 @@ class WorkflowStepsControllerConflictTest extends WebControllerTestCase
      * A position the step cannot take answers 422 with the placement's
      * text; nothing is written, also not the other fields of a PUT.
      *
-     * @dataProvider positionProvider
      * @param array<string, mixed> $placement
      */
+    #[DataProvider('positionProvider')]
     public function testAPositionTheStepCannotTakeIs422(string $endpoint, array $placement, string $message): void
     {
         [$workflow, $ids] = $this->pipeline();

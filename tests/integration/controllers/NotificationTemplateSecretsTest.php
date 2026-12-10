@@ -16,6 +16,7 @@ use app\tests\integration\TeamScopeFixtures;
 use yii\helpers\Html;
 use yii\rbac\BaseManager;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The secrets of a notification template's channel config on its page and
@@ -64,11 +65,11 @@ class NotificationTemplateSecretsTest extends WebControllerTestCase
     /**
      * regression: a viewer read every channel secret on the page.
      *
-     * @dataProvider channelProvider
      * @param array<string, mixed> $config
      * @param list<string> $secrets
      * @param array<string, mixed> $shown
      */
+    #[DataProvider('channelProvider')]
     public function testRegressionAViewerReadTheChannelSecretsOnThePage(string $channel, array $config, array $secrets, array $shown): void
     {
         $template = $this->secretTemplate($channel, $config);
@@ -133,11 +134,11 @@ class NotificationTemplateSecretsTest extends WebControllerTestCase
     // -- The edit form ----------------------------------------------------------
 
     /**
-     * @dataProvider channelProvider
      * @param array<string, mixed> $config
      * @param list<string> $secrets
      * @param array<string, mixed> $shown
      */
+    #[DataProvider('channelProvider')]
     public function testTheEditFormShowsThePlaceholder(string $channel, array $config, array $secrets, array $shown): void
     {
         $template = $this->secretTemplate($channel, $config);
@@ -156,9 +157,9 @@ class NotificationTemplateSecretsTest extends WebControllerTestCase
     /**
      * The round trip: the form submitted as shown keeps every stored secret.
      *
-     * @dataProvider channelProvider
      * @param array<string, mixed> $config
      */
+    #[DataProvider('storedConfigProvider')]
     public function testSubmittingTheEditFormUnchangedKeepsTheSecrets(string $channel, array $config): void
     {
         $template = $this->secretTemplate($channel, $config);

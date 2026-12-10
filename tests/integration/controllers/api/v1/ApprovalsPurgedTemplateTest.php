@@ -19,6 +19,7 @@ use app\services\ApprovalDecisionRefusedException;
 use app\services\JobCancellationService;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * POST /api/v1/approvals/{id}/approve and /reject on a request whose job's
@@ -44,9 +45,7 @@ class ApprovalsPurgedTemplateTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider actionProvider
-     */
+    #[DataProvider('actionProvider')]
     public function testRegressionAVoteOnAWaitingJobWhoseTemplateWasPurgedIs409AndCancelsTheJob(string $action): void
     {
         $approver = $this->createUserWithRole('purged-api-approver', 'admin');

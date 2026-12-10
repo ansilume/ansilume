@@ -8,6 +8,7 @@ use app\components\ErrorText;
 use PHPUnit\Framework\TestCase;
 use yii\db\Exception as DbException;
 use yii\db\IntegrityException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * ErrorText: what a log line or an audit entry may say about an error whose
@@ -71,9 +72,7 @@ class ErrorTextTest extends TestCase
         return $error;
     }
 
-    /**
-     * @dataProvider databaseErrorProvider
-     */
+    #[DataProvider('databaseErrorProvider')]
     public function testADatabaseErrorIsToldByItsClassSqlstateAndDriverCodeOnly(\Throwable $error, string $expected): void
     {
         $this->assertSame($expected, ErrorText::of($error));

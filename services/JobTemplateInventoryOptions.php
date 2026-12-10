@@ -135,7 +135,7 @@ final class JobTemplateInventoryOptions
         /** @var Project|null $project */
         $project = $inventory->project;
 
-        return sprintf(self::PROJECT_BOUND_LABEL, $inventory->name, $inventory->inventory_type, $project?->name ?? self::NO_PROJECT);
+        return sprintf(self::PROJECT_BOUND_LABEL, $inventory->name, $inventory->inventory_type, $project->name ?? self::NO_PROJECT);
     }
 
     /**

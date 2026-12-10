@@ -10,6 +10,7 @@ use app\models\JobTemplate;
 use app\models\User;
 use app\tests\integration\ApproverListFixtures;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ApprovalRuleTest extends DbTestCase
 {
@@ -90,9 +91,8 @@ class ApprovalRuleTest extends DbTestCase
      * list, a number, a string, null) was accepted, "0" even without any
      * check. Such a rule names no approvers, and the API returned its config
      * as a JSON list (or not at all) although it documents an object.
-     *
-     * @dataProvider configThatIsNoObjectProvider
      */
+    #[DataProvider('configThatIsNoObjectProvider')]
     public function testAnApproverConfigThatIsNoJsonObjectIsRefused(string $config): void
     {
         $rule = new ApprovalRule();
@@ -342,9 +342,8 @@ class ApprovalRuleTest extends DbTestCase
      * gates was then refused as one that could never be approved. The
      * count takes each user once, and only users who exist, as a role or a
      * team rule does.
-     *
-     * @dataProvider oneUserListedProvider
      */
+    #[DataProvider('oneUserListedProvider')]
     public function testRegressionAnEntryThatAddsNoApproverWasCounted(string $list): void
     {
         $rule = $this->usersRule($this->oneUserConfig($list), 2);

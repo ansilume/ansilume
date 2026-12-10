@@ -20,6 +20,7 @@ use app\tests\integration\TeamScopeFixtures;
 use yii\base\Event;
 use yii\db\BaseActiveRecord;
 use yii\db\IntegrityException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What a vote does when something other than the vote itself goes wrong:
@@ -217,9 +218,9 @@ class ApprovalVoteFailureTest extends DbTestCase
     }
 
     /**
-     * @dataProvider integrityErrorProvider
      * @param array<int, mixed> $errorInfo
      */
+    #[DataProvider('integrityErrorProvider')]
     public function testOnlyADuplicateKeyIsRefusedAsASecondVote(array $errorInfo, bool $alreadyVoted): void
     {
         $approver = $this->approverUser('integrity-approver');
@@ -297,9 +298,7 @@ class ApprovalVoteFailureTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider commentThatIsNoTextProvider
-     */
+    #[DataProvider('commentThatIsNoTextProvider')]
     public function testACommentThatIsNoTextIsAnInvalidDecision(mixed $comment): void
     {
         $approver = $this->approverUser('comment-approver');
@@ -332,9 +331,7 @@ class ApprovalVoteFailureTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider commentProvider
-     */
+    #[DataProvider('commentProvider')]
     public function testATextCommentOrNoneIsTakenAsItIs(?string $comment): void
     {
         $approver = $this->approverUser('comment-text-approver');

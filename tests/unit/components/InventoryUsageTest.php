@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\InventoryUsage;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Which job templates use an inventory: the summary that a refused delete
@@ -37,9 +38,8 @@ class InventoryUsageTest extends TestCase
     /**
      * A soft-deleted job template keeps its inventory for the history of
      * its jobs: it alone keeps the inventory in use.
-     *
-     * @dataProvider inUseProvider
      */
+    #[DataProvider('inUseProvider')]
     public function testLiveAndDeletedJobTemplatesMakeTheInventoryInUse(int $live, int $deleted, string $summary): void
     {
         $usage = new InventoryUsage('web-hosts', [], $live, $deleted);

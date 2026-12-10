@@ -6,6 +6,7 @@ namespace app\tests\unit\helpers;
 
 use app\helpers\TimeHelper;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class TimeHelperTest extends TestCase
 {
@@ -115,9 +116,8 @@ class TimeHelperTest extends TestCase
     /**
      * Hours and days, not minutes only ("133m 00s" for 7980 s), and no
      * wrap after 24 hours as gmdate('H:i:s') wraps.
-     *
-     * @dataProvider durationData
      */
+    #[DataProvider('durationData')]
     public function testDurationShowsItsTwoLargestUnits(int $seconds, string $expected): void
     {
         $this->assertSame($expected, TimeHelper::duration($seconds));

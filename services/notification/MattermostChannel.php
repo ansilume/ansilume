@@ -232,7 +232,7 @@ class MattermostChannel implements ThreadedChannelInterface, CheckedChannelInter
 
         return MattermostStatusPost::props(
             $state,
-            (string)($run->workflowTemplate?->name ?? ''),
+            (string)($run->workflowTemplate->name ?? ''),
             AppLinks::workflowRun((int)$run->id),
             array_flip(RunContext::stepIdsOf((int)$run->workflow_template_id)),
             $approval !== null && $approval->linkable ? AppLinks::approval($approval->requestId) : null,

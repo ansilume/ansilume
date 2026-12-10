@@ -34,6 +34,7 @@ use app\services\WorkflowStepsTable;
 use app\services\WorkflowTemplatePage;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What the docs say about approval rules on inventories (2.12.0) is what
@@ -253,9 +254,9 @@ class InventoryApprovalDocsContractTest extends TestCase
      * Every new text of the release is quoted, in backticks, as the code
      * words it.
      *
-     * @dataProvider messageProvider
      * @param list<string> $docs
      */
+    #[DataProvider('messageProvider')]
     public function testEveryNewTextIsQuotedAsTheCodeWordsIt(string $message, array $docs): void
     {
         foreach ($docs as $doc) {

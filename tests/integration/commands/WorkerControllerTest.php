@@ -12,6 +12,7 @@ use yii\base\Event;
 use yii\console\Exception as ConsoleException;
 use yii\queue\cli\Queue as CliQueue;
 use yii\queue\sync\Queue as SyncQueue;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integration tests for the console WorkerController.
@@ -73,9 +74,8 @@ class WorkerControllerTest extends DbTestCase
     /**
      * Each queue a worker runs is a component of the application, and the
      * worker beats under the key prefix of its queue.
-     *
-     * @dataProvider workerQueueProvider
      */
+    #[DataProvider('workerQueueProvider')]
     public function testEachQueueAWorkerRunsIsAComponentWithAHeartbeatOfItsOwn(string $queue, string $keyPrefix): void
     {
         $controller = $this->makeController();

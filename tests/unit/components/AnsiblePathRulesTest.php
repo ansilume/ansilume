@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\AnsiblePathRules;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The rules for the paths and host patterns a user chooses that Ansible
@@ -51,9 +52,7 @@ class AnsiblePathRulesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider acceptedPlaybookProvider
-     */
+    #[DataProvider('acceptedPlaybookProvider')]
     public function testAPlaybookInsideTheProjectIsAccepted(string $playbook): void
     {
         $this->assertNull(AnsiblePathRules::playbookRefusal($playbook));
@@ -82,9 +81,7 @@ class AnsiblePathRulesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider refusedPlaybookProvider
-     */
+    #[DataProvider('refusedPlaybookProvider')]
     public function testRegressionAPlaybookThatLeadsOutOfTheProjectIsRefused(string $playbook, string $why): void
     {
         $this->assertSame($why, AnsiblePathRules::playbookRefusal($playbook));
@@ -107,9 +104,7 @@ class AnsiblePathRulesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider acceptedSourcePathProvider
-     */
+    #[DataProvider('acceptedSourcePathProvider')]
     public function testASourcePathInsideTheProjectIsAccepted(string $sourcePath): void
     {
         $this->assertNull(AnsiblePathRules::sourcePathRefusal($sourcePath));
@@ -145,9 +140,7 @@ class AnsiblePathRulesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider refusedSourcePathProvider
-     */
+    #[DataProvider('refusedSourcePathProvider')]
     public function testRegressionASourcePathThatLeadsOutOfTheProjectIsRefused(string $sourcePath, string $why): void
     {
         $this->assertSame($why, AnsiblePathRules::sourcePathRefusal($sourcePath));
@@ -169,9 +162,7 @@ class AnsiblePathRulesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider acceptedLimitProvider
-     */
+    #[DataProvider('acceptedLimitProvider')]
     public function testALimitOfHostPatternsIsAccepted(string $limit): void
     {
         $this->assertNull(AnsiblePathRules::limitRefusal($limit));
@@ -193,9 +184,7 @@ class AnsiblePathRulesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider refusedLimitProvider
-     */
+    #[DataProvider('refusedLimitProvider')]
     public function testRegressionALimitThatNamesAFileIsRefused(string $limit): void
     {
         $this->assertSame(AnsiblePathRules::LIMIT_FILE, AnsiblePathRules::limitRefusal($limit));
@@ -228,9 +217,7 @@ class AnsiblePathRulesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider precedenceProvider
-     */
+    #[DataProvider('precedenceProvider')]
     public function testTheFirstRuleAValueBreaksNamesIt(string $kind, string $value, string $why): void
     {
         $refusal = $kind === 'playbook'
@@ -267,9 +254,7 @@ class AnsiblePathRulesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider parentSegmentProvider
-     */
+    #[DataProvider('parentSegmentProvider')]
     public function testAParentSegmentIsASegmentOfTwoDots(string $path, bool $expected): void
     {
         $this->assertSame($expected, AnsiblePathRules::hasParentSegment($path));

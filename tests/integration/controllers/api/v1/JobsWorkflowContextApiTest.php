@@ -14,6 +14,7 @@ use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\services\runstate\RunStateFixtures;
 use app\tests\integration\services\WorkflowEngineFixtures;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Where a job comes from, through the API (contract C13): the JobDetail of
@@ -58,9 +59,8 @@ class JobsWorkflowContextApiTest extends WebControllerTestCase
     /**
      * The job a workflow step created links its approval request, its run
      * and its step execution.
-     *
-     * @dataProvider workflowStepProvider
      */
+    #[DataProvider('workflowStepProvider')]
     public function testTheJobOfAWorkflowStepLinksItsRequestAndItsRun(string $stepType): void
     {
         $templateId = (int)$this->openTemplate((int)$this->launcher->id)->id;

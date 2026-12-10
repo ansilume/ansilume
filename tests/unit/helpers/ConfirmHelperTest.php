@@ -6,6 +6,7 @@ namespace app\tests\unit\helpers;
 
 use app\helpers\ConfirmHelper;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: confirm() dialogs interpolated names with addslashes() or
@@ -31,9 +32,7 @@ class ConfirmHelperTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider hostileNameProvider
-     */
+    #[DataProvider('hostileNameProvider')]
     public function testHostileNamesStayInsideTheMessage(string $name): void
     {
         $message = 'Delete runner "' . $name . '"?';

@@ -413,7 +413,7 @@ class RunnerControllerSecretVarsTest extends TestCase
         $_ENV['API_URL'] = 'http://test-server';
         $stale = $this->staleJobDirectory(self::jobName((int)getmypid(), 'directory'));
         $controller = $this->controller();
-        $resolver = $this->createMock(RunnerTokenResolver::class);
+        $resolver = $this->createStub(RunnerTokenResolver::class);
         $resolver->method('resolve')->willReturn('runner-token');
         $controller->setTokenResolver($resolver);
 
@@ -432,7 +432,7 @@ class RunnerControllerSecretVarsTest extends TestCase
         $_ENV['API_URL'] = 'http://test-server';
         $stale = $this->staleJobDirectory(self::jobName((int)getmypid(), 'directory'));
         $controller = $this->controller();
-        $resolver = $this->createMock(RunnerTokenResolver::class);
+        $resolver = $this->createStub(RunnerTokenResolver::class);
         $resolver->method('resolve')->willReturn('');
         $controller->setTokenResolver($resolver);
 
@@ -449,7 +449,7 @@ class RunnerControllerSecretVarsTest extends TestCase
     {
         $_ENV['API_URL'] = 'http://test-server';
         $controller = $this->controller();
-        $resolver = $this->createMock(RunnerTokenResolver::class);
+        $resolver = $this->createStub(RunnerTokenResolver::class);
         $resolver->method('resolve')->willReturn('runner-token');
         $controller->setTokenResolver($resolver);
 
@@ -668,7 +668,7 @@ class RunnerControllerSecretVarsTest extends TestCase
      */
     private function controller(?string $failingPath = null): TestableSecretVarsRunnerController
     {
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('post')->willReturnCallback(function (string $path, array $body) use ($failingPath): array {
             if ($path === $failingPath) {
                 $this->failedPosts[] = $body;

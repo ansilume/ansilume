@@ -355,7 +355,7 @@ class ApproverEligibility extends Component
 
         return count($projectIds) < count($templateIds)
             ? ApproverAudience::unrestrictedOnly()
-            : ApproverAudience::ofProjects($projectIds);
+            : ApproverAudience::ofProjects(array_values($projectIds));
     }
 
     private function newFilter(): ApproverFilter

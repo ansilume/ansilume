@@ -11,6 +11,7 @@ use yii\base\ErrorException;
 use yii\db\Exception as DbException;
 use yii\db\IntegrityException;
 use yii\web\NotFoundHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * ExceptionLogText: what the error handlers and the queue's log behaviour
@@ -40,9 +41,7 @@ class ExceptionLogTextTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider chainProvider
-     */
+    #[DataProvider('chainProvider')]
     public function testAChainHoldsADatabaseErrorWhenAnyOfItsExceptionsIsOne(\Throwable $error, bool $expected): void
     {
         $this->assertSame($expected, ExceptionLogText::hasDatabaseError($error));
@@ -175,9 +174,7 @@ class ExceptionLogTextTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider briefProvider
-     */
+    #[DataProvider('briefProvider')]
     public function testBriefIsOneLineAboutTheErrorAndTheDatabaseErrorItWraps(\Throwable $error, string $expected): void
     {
         $this->assertSame($expected, ExceptionLogText::brief($error));
@@ -203,9 +200,8 @@ class ExceptionLogTextTest extends TestCase
 
     /**
      * The categories Yii's error handler files an exception under.
-     *
-     * @dataProvider categoryProvider
      */
+    #[DataProvider('categoryProvider')]
     public function testTheCategoryIsTheOneYiisErrorHandlerUses(\Throwable $error, string $expected): void
     {
         $this->assertSame($expected, ExceptionLogText::category($error));

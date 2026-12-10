@@ -15,6 +15,7 @@ use app\tests\integration\services\InventoryGatedStepFixtures;
 use app\tests\integration\services\WorkflowStepWriteFixtures;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Rule 12 on the template page for job templates gated through their
@@ -93,9 +94,8 @@ final class WorkflowStepInventoryGateRaceTest extends WebControllerTestCase
      * template page, which is for admins (rule 12): the run then launched
      * the job as another user, and the operator could approve it. Now the
      * request is refused (403, the policy's text), and nothing is written.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testRegressionAnOperatorGaveAJobStepAJobTemplateGatedThroughItsInventory(string $path): void
     {
         $this->giveInventoryRule((int)$this->s['open']->inventory_id, $this->ruleId);
@@ -118,9 +118,8 @@ final class WorkflowStepInventoryGateRaceTest extends WebControllerTestCase
      * lock, or an inventory with a rule that an admin gave it, stops the
      * change. 403 with the policy's text, nothing written, no audit entry,
      * no flash.
-     *
-     * @dataProvider raceProvider
      */
+    #[DataProvider('raceProvider')]
     public function testAJobTemplateGatedThroughItsInventoryMeanwhileStopsTheChange(string $path, string $race): void
     {
         $workflow = $this->workflow();
@@ -155,9 +154,8 @@ final class WorkflowStepInventoryGateRaceTest extends WebControllerTestCase
     /**
      * An admin may give a job step such a job template: the same race
      * changes the steps for an admin.
-     *
-     * @dataProvider raceProvider
      */
+    #[DataProvider('raceProvider')]
     public function testAnAdminChangesTheStepsInTheSameRace(string $path, string $race): void
     {
         $workflow = $this->workflow();
@@ -176,9 +174,8 @@ final class WorkflowStepInventoryGateRaceTest extends WebControllerTestCase
     /**
      * Without the race, the same requests change the steps for the member:
      * the refusals above are the gate of the inventory.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testWithoutTheRaceTheMemberChangesTheSteps(string $path): void
     {
         $workflow = $this->workflow();

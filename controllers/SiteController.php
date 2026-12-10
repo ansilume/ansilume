@@ -321,12 +321,12 @@ class SiteController extends BaseController
         $ids = array_values(array_unique(array_map(static fn (WorkflowJob $wf): int => (int)$wf->workflow_template_id, $running)));
         $operable = $this->workflowChecker()->buildWorkflowTemplateFilter($userId, 'wt.id', true);
 
-        return $operable === null ? $ids : array_map('intval', (new Query())
+        return $operable === null ? $ids : array_values(array_map('intval', (new Query())
             ->select('wt.id')
             ->from(['wt' => WorkflowTemplate::tableName()])
             ->where(['wt.id' => $ids])
             ->andWhere($operable)
-            ->column());
+            ->column()));
     }
 
     private function countOutdatedRunners(): int

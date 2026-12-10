@@ -16,6 +16,7 @@ use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\RestoresComponents;
 use yii\log\Logger;
 use yii\web\JsonParser;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * scm_revision of POST /api/runner/v1/jobs/<id>/complete: the commit the
@@ -89,9 +90,7 @@ class JobsControllerScmRevisionTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider reportedCommitProvider
-     */
+    #[DataProvider('reportedCommitProvider')]
     public function testTheReportedCommitIsStoredWithTheCompletion(string $json, string $endsAs, string $commit): void
     {
         $job = $this->runningJob();
@@ -178,9 +177,7 @@ class JobsControllerScmRevisionTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider otherShapeProvider
-     */
+    #[DataProvider('otherShapeProvider')]
     public function testAValueOfAnotherShapeStoresNothingAndTheJobCompletes(string $value): void
     {
         $job = $this->runningJob();

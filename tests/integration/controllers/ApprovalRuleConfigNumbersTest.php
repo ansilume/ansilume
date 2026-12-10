@@ -12,6 +12,7 @@ use app\models\User;
 use app\services\ApproverEligibility;
 use app\services\JobTemplateGate;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The IDs of an approval rule's approver config (the team of a team rule,
@@ -46,9 +47,7 @@ class ApprovalRuleConfigNumbersTest extends WebControllerTestCase
         $this->loginAs($this->admin);
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testANumberBeyondTheIntRangeNamesNoApprover(string $number): void
     {
         $approver = $this->createUserWithRole('rule-config-approver', 'operator');
@@ -84,9 +83,8 @@ class ApprovalRuleConfigNumbersTest extends WebControllerTestCase
     /**
      * A launch the rule gates: refused before anything is written, as a
      * launch whose approval could never be granted (no eligible approver).
-     *
-     * @dataProvider beyondTheIntRangeProvider
      */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testALaunchWhoseOnlyApproverIsBeyondTheIntRangeIsRefused(string $number): void
     {
         $rule = $this->rule(ApprovalRule::APPROVER_TYPE_USERS, '{"user_ids": [' . $number . ']}');
@@ -109,9 +107,7 @@ class ApprovalRuleConfigNumbersTest extends WebControllerTestCase
         );
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testTheRulesPageShowsSuchAConfig(string $number): void
     {
         $teamRule = $this->rule(ApprovalRule::APPROVER_TYPE_TEAM, '{"team_id": ' . $number . '}');
@@ -144,9 +140,8 @@ class ApprovalRuleConfigNumbersTest extends WebControllerTestCase
      * sign of a team that no longer exists without an ID after it. It says
      * that none is configured now, as the page of a users rule without
      * users does.
-     *
-     * @dataProvider noTeamIdProvider
      */
+    #[DataProvider('noTeamIdProvider')]
     public function testRegressionTheRulesPageOfATeamRuleWithoutATeamIdSaysNoneIsConfigured(string $config): void
     {
         $this->assertNamesNoTeam($this->page($this->rule(ApprovalRule::APPROVER_TYPE_TEAM, $config)));
@@ -179,9 +174,8 @@ class ApprovalRuleConfigNumbersTest extends WebControllerTestCase
      * The rule form posted as JSON with such a config and an error in
      * another field: the form is shown again, with that error, and nothing
      * is created; no team and no user is selected for the number.
-     *
-     * @dataProvider beyondTheIntRangeProvider
      */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testTheFormIsShownAgainForSuchAConfig(string $number): void
     {
         foreach (['team' => '{"team_id": ' . $number . '}', 'users' => '{"user_ids": [' . $number . ']}'] as $type => $config) {

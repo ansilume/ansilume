@@ -7,6 +7,7 @@ namespace app\tests\unit\models;
 use app\models\Job;
 use PHPUnit\Framework\TestCase;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for Job model status helpers — no database required.
@@ -77,7 +78,7 @@ class JobTest extends TestCase
         ];
     }
 
-    /** @dataProvider statusLabelData */
+    #[DataProvider('statusLabelData')]
     public function testStatusLabelMapsToHumanText(string $status, string $expected): void
     {
         $this->assertSame($expected, Job::statusLabel($status));
@@ -108,7 +109,7 @@ class JobTest extends TestCase
         ];
     }
 
-    /** @dataProvider statusCssClassData */
+    #[DataProvider('statusCssClassData')]
     public function testStatusCssClassMapsToExpectedBadge(string $status, string $expected): void
     {
         $this->assertSame($expected, Job::statusCssClass($status));
@@ -153,10 +154,10 @@ class JobTest extends TestCase
 
     private function makeJob(string $status): Job
     {
-        $job = $this->getMockBuilder(Job::class)
+        $job = $this->getStubBuilder(Job::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $job->method('attributes')->willReturn(
             ['id', 'status', 'job_template_id', 'launched_by', 'queued_at',
              'started_at', 'finished_at', 'exit_code', 'created_at', 'updated_at']

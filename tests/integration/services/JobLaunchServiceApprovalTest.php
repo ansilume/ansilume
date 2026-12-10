@@ -20,6 +20,7 @@ use app\tests\integration\TeamScopeFixtures;
 use yii\base\Event;
 use yii\base\ModelEvent;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Launches of job templates that wait for an approval rule, and launches
@@ -184,9 +185,8 @@ class JobLaunchServiceApprovalTest extends DbTestCase
      * accepted and could never be approved. The launcher was the only
      * approver (or the only one who may decide), so the request stayed
      * pending for ever, or the launcher approved it.
-     *
-     * @dataProvider tooFewProvider
      */
+    #[DataProvider('tooFewProvider')]
     public function testRegressionALaunchWithTooFewEligibleApproversWasAcceptedAndCouldNeverBeApproved(string $other): void
     {
         $approvers = [$this->launcher];
@@ -269,9 +269,7 @@ class JobLaunchServiceApprovalTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider changedRuleProvider
-     */
+    #[DataProvider('changedRuleProvider')]
     public function testALaunchWhoseApprovalRuleChangedMeanwhileIsRefused(bool $assigned): void
     {
         $rule = $this->listRule((int)$this->launcher->id, [$this->approverUser()]);

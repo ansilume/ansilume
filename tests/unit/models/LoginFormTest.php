@@ -53,10 +53,10 @@ class LoginFormTest extends TestCase
     public function testValidatePasswordFailsWhenPasswordWrong(): void
     {
         // Create a real User stub that validates password
-        $user = $this->getMockBuilder(User::class)
+        $user = $this->getStubBuilder(User::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['validatePassword', 'isLocal', 'isLdap'])
-            ->getMock();
+            ->getStub();
         $user->method('validatePassword')->willReturn(false);
         $user->method('isLocal')->willReturn(true);
         $user->method('isLdap')->willReturn(false);
@@ -77,10 +77,10 @@ class LoginFormTest extends TestCase
     {
         // An active local user: an inactive one is refused whatever the
         // password (LoginFormInactiveAccountTest).
-        $user = $this->getMockBuilder(User::class)
+        $user = $this->getStubBuilder(User::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['validatePassword', 'isLocal', 'isLdap', 'isActive'])
-            ->getMock();
+            ->getStub();
         $user->method('validatePassword')->willReturn(true);
         $user->method('isLocal')->willReturn(true);
         $user->method('isLdap')->willReturn(false);

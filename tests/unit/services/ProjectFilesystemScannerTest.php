@@ -7,6 +7,7 @@ namespace app\tests\unit\services;
 use app\services\ProjectFilesystemScanner;
 use app\tests\unit\RunsUnprivileged;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 
 /**
  * Tests for ProjectFilesystemScanner — playbook detection and directory tree.
@@ -269,9 +270,8 @@ class ProjectFilesystemScannerTest extends TestCase
      * Regression: the project page answered 500 when the web server could
      * not list a directory of the project: scandir() warned, and the error
      * handler turned the warning into an exception.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testRegressionADirectoryTheWebServerMayNotListIsNamed(): void
     {
         mkdir($this->tmpDir . '/private');
@@ -286,9 +286,7 @@ class ProjectFilesystemScannerTest extends TestCase
         $this->assertSame(['private'], $unreadable);
     }
 
-    /**
-     * @requires extension posix
-     */
+    #[RequiresPhpExtension('posix')]
     public function testAProjectDirectoryTheWebServerMayNotListIsNamedAsDot(): void
     {
         $this->playbook('site.yml');
@@ -305,9 +303,8 @@ class ProjectFilesystemScannerTest extends TestCase
      * Regression: a playbook the web server may not read made
      * file_get_contents() warn, and the project page answered 500. The other
      * playbooks are still found.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testRegressionAPlaybookTheWebServerMayNotReadIsNamed(): void
     {
         $this->playbook('site.yml');
@@ -325,9 +322,8 @@ class ProjectFilesystemScannerTest extends TestCase
      * Regression: RecursiveDirectoryIterator threw for a directory below
      * playbooks/ that the web server may not list, and the project page
      * answered 500. The playbooks beside it are still found.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testRegressionADirectoryBelowPlaybooksTheWebServerMayNotListIsNamed(): void
     {
         $this->playbook('playbooks/deploy.yml');
@@ -345,9 +341,8 @@ class ProjectFilesystemScannerTest extends TestCase
      * A directory the web server may list but not enter: its entries are
      * listed, but cannot be examined or read, as with the project directory
      * of the E2E fixture E2eLintLockedProjectSeeder.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testTheEntriesOfADirectoryTheWebServerMayListButNotEnterAreNamed(): void
     {
         $this->playbook('playbooks/deploy.yml');
@@ -512,9 +507,8 @@ class ProjectFilesystemScannerTest extends TestCase
      * project, so a repository with a link to /etc made the project page list
      * the server's directories, and answer 500 at the first one the web
      * server may not list. A symlink is a link node now, never followed.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testRegressionASymlinkToADirectoryOutsideTheProjectIsNotFollowed(): void
     {
         mkdir($this->outside . '/private', 0755, true);
@@ -599,9 +593,8 @@ class ProjectFilesystemScannerTest extends TestCase
     /**
      * Both scans of one scanner name a path once; unreadable() names them
      * relative to the directory it is given.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testAPathBothScansCannotReadIsNamedOnce(): void
     {
         $this->playbook('playbooks/locked/a.yml');

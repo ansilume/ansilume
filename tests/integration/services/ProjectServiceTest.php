@@ -10,6 +10,7 @@ use app\services\NotificationDispatcher;
 use app\services\ProjectService;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\RestoresComponents;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * ProjectService::sync() for a git project that cannot be synced because it
@@ -56,9 +57,7 @@ class ProjectServiceTest extends DbTestCase
         return ['no URL' => [null], 'an empty URL' => ['']];
     }
 
-    /**
-     * @dataProvider missingUrlProvider
-     */
+    #[DataProvider('missingUrlProvider')]
     public function testSyncOfAGitProjectWithoutRepositoryUrlFailsTheProject(?string $url): void
     {
         $project = $this->queuedGitProject($url, null);

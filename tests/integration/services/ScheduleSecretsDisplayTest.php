@@ -10,6 +10,7 @@ use app\models\Schedule;
 use app\services\ScheduleSecrets;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\ScheduleAnswerFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What a schedule's pages show of its extra vars (ScheduleSecrets): the edit
@@ -90,9 +91,7 @@ class ScheduleSecretsDisplayTest extends DbTestCase
         return ['none' => [null], 'empty' => ['']];
     }
 
-    /**
-     * @dataProvider nothingToShowProvider
-     */
+    #[DataProvider('nothingToShowProvider')]
     public function testThePageShowsNoExtraVarsWhenThereAreNone(?string $extraVars): void
     {
         $schedule = $this->createPlainSchedule((int)$this->template->id, $this->userId, $extraVars);

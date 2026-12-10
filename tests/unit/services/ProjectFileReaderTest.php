@@ -17,6 +17,7 @@ use app\tests\unit\components\vault\TemporaryTree;
 use app\tests\unit\RunsUnprivileged;
 use app\tests\unit\WritesToFifo;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The project file reader: one file of a git project's checkout on the
@@ -99,9 +100,7 @@ class ProjectFileReaderTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider normalisedPathProvider
-     */
+    #[DataProvider('normalisedPathProvider')]
     public function testThePathIsReadAndNamedNormalised(string $requested, string $path): void
     {
         $this->put($this->root, 'roles/web/tasks/main.yml', "- name: web\n");
@@ -142,9 +141,7 @@ class ProjectFileReaderTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidPathProvider
-     */
+    #[DataProvider('invalidPathProvider')]
     public function testAnInvalidPathIsRefused(mixed $path, string $reason): void
     {
         $file = $this->read($path);
@@ -198,9 +195,8 @@ class ProjectFileReaderTest extends TestCase
     /**
      * Refused by its name, before the reader looks for it in the checkout:
      * whether a hidden file exists is not told either.
-     *
-     * @dataProvider hiddenPathProvider
      */
+    #[DataProvider('hiddenPathProvider')]
     public function testAHiddenPathIsRefused(string $path): void
     {
         $this->put($this->root, 'roles/.cache/web.yml', "- name: cached\n");
@@ -250,9 +246,7 @@ class ProjectFileReaderTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider outsideLinkProvider
-     */
+    #[DataProvider('outsideLinkProvider')]
     public function testALinkOutOfTheCheckoutIsRefused(string $target): void
     {
         $this->put($this->workspace, 'other/site.yml', "- hosts: other\n");
@@ -288,9 +282,7 @@ class ProjectFileReaderTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider symlinkedDirectoryProvider
-     */
+    #[DataProvider('symlinkedDirectoryProvider')]
     public function testAPathThroughASymlinkedDirectoryIsRefused(string $target, string $path): void
     {
         $this->put($this->root, 'roles/web/tasks/main.yml', "- name: web\n");
@@ -329,9 +321,7 @@ class ProjectFileReaderTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider unresolvableLinkProvider
-     */
+    #[DataProvider('unresolvableLinkProvider')]
     public function testADanglingLinkIsNotFound(string $target): void
     {
         symlink($target, $this->root . '/link.yml');
@@ -376,9 +366,7 @@ class ProjectFileReaderTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider passwordSourceProvider
-     */
+    #[DataProvider('passwordSourceProvider')]
     public function testAVaultPasswordSourceIsRefused(string $path): void
     {
         $this->put($this->root, 'ansible.cfg', "[defaults]\nvault_password_file = secrets/vault-password.txt\n"
@@ -462,9 +450,7 @@ class ProjectFileReaderTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider unreadableCfgProvider
-     */
+    #[DataProvider('unreadableCfgProvider')]
     public function testAnAnsibleCfgWhoseSettingsCannotBeReadRefusesEveryFile(string $kind): void
     {
         $settings = "[defaults]\nvault_password_file = secrets/vault-password.txt\n";
@@ -519,9 +505,7 @@ class ProjectFileReaderTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider cfgChangedWhileReadProvider
-     */
+    #[DataProvider('cfgChangedWhileReadProvider')]
     public function testAnAnsibleCfgThatChangesWhileItIsReadRefusesTheFile(bool $before, bool $after): void
     {
         $settings = "[defaults]\nvault_password_file = secrets/vault-password.txt\n";
@@ -578,9 +562,7 @@ class ProjectFileReaderTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider notFoundProvider
-     */
+    #[DataProvider('notFoundProvider')]
     public function testAMissingFileIsNotFound(string $path): void
     {
         $file = $this->read($path);
@@ -604,9 +586,7 @@ class ProjectFileReaderTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider directoryProvider
-     */
+    #[DataProvider('directoryProvider')]
     public function testADirectoryIsNoFile(string $path): void
     {
         $this->put($this->root, 'roles/web/tasks/main.yml', "- name: web\n");
@@ -736,9 +716,7 @@ class ProjectFileReaderTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider swappedForASymlinkProvider
-     */
+    #[DataProvider('swappedForASymlinkProvider')]
     public function testAPathSwappedForASymlinkBeforeTheOpenIsNotShown(string $swapped, bool $back): void
     {
         $this->put($this->root, 'roles/main.yml', "- name: inside\n");
@@ -1046,9 +1024,7 @@ class ProjectFileReaderTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider wholeFileVaultProvider
-     */
+    #[DataProvider('wholeFileVaultProvider')]
     public function testAWholeFileVaultIsShownWithoutItsContent(string $before): void
     {
         $vault = $before . self::fixtureContent('file-1.1.yml');

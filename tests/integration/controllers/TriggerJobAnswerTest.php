@@ -19,6 +19,7 @@ use app\tests\integration\TeamScopeFixtures;
 use yii\web\BadRequestHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What POST /trigger/fire answers: 201 with the launched job's ID and its
@@ -71,9 +72,8 @@ class TriggerJobAnswerTest extends WebControllerTestCase
      * job that waits for an approval and may never run, so a caller (a CI
      * pipeline) could not tell that it waits. It answers the job's status:
      * pending_approval.
-     *
-     * @dataProvider gateProvider
      */
+    #[DataProvider('gateProvider')]
     public function testRegressionTheJobTriggerDidNotSayItsJobWaitsForApproval(bool $byInventory): void
     {
         $ruleId = (int)$this->ruleListing($this->approver)->id;

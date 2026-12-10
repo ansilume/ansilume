@@ -7,6 +7,7 @@ namespace app\tests\integration\models;
 use app\components\SurveySecrets;
 use app\models\WorkflowJob;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What a workflow run keeps of its launch (m000084): the public extra vars
@@ -42,9 +43,8 @@ class WorkflowJobLaunchVarsTest extends DbTestCase
     /**
      * Only a running run is active: one that waits at a pause or approval
      * step, or for a child job, is running too.
-     *
-     * @dataProvider statusProvider
      */
+    #[DataProvider('statusProvider')]
     public function testOnlyARunningRunIsActive(string $status, bool $active): void
     {
         $run = new WorkflowJob();
@@ -134,9 +134,9 @@ class WorkflowJobLaunchVarsTest extends DbTestCase
     /**
      * Only a stored JSON object counts as vars.
      *
-     * @dataProvider storedValueProvider
      * @param array<string, mixed> $expected
      */
+    #[DataProvider('storedValueProvider')]
     public function testOnlyAStoredJsonObjectCounts(?string $stored, array $expected): void
     {
         $run = $this->newRun();
@@ -159,9 +159,8 @@ class WorkflowJobLaunchVarsTest extends DbTestCase
     /**
      * A launch refuses such vars first; if they get here anyway, nothing is
      * stored and the message names no value.
-     *
-     * @dataProvider unencodableProvider
      */
+    #[DataProvider('unencodableProvider')]
     public function testVarsJsonCannotHoldAreRefused(mixed $value, string $message): void
     {
         $run = $this->newRun();

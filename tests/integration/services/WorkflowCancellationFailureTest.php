@@ -19,6 +19,7 @@ use app\services\WorkflowCancellationService;
 use app\services\WorkflowRunEvents;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A run cancel that fails part-way. Once WorkflowCancellationService has
@@ -169,9 +170,8 @@ class WorkflowCancellationFailureTest extends DbTestCase
     /**
      * A deadlock or lock wait timeout rolled the job cancel back: it is
      * tried once more, and then it goes through, nothing logged.
-     *
-     * @dataProvider lockConflictProvider
      */
+    #[DataProvider('lockConflictProvider')]
     public function testALockConflictOfAStepsJobCancelIsTriedOnceMore(\yii\db\Exception $conflict): void
     {
         ['run' => $run, 'job' => $job] = $this->runWaitingForItsJob($this->operator, $this->template);
@@ -299,9 +299,8 @@ class WorkflowCancellationFailureTest extends DbTestCase
 
     /**
      * Why a run was canceled, and by whom, from its workflow.canceled entry.
-     *
-     * @dataProvider cancelReasonProvider
      */
+    #[DataProvider('cancelReasonProvider')]
     public function testCancelOfReadsTheReasonAndTheUserOfTheCancel(string $reason, bool $withActor): void
     {
         ['run' => $run] = $this->runWaitingForItsJob($this->operator, $this->template);
@@ -327,9 +326,8 @@ class WorkflowCancellationFailureTest extends DbTestCase
      * Without a usable workflow.canceled entry (none yet, one of an older
      * version without a reason, one with a reason this version does not
      * know), the template's state decides, and no user is named.
-     *
-     * @dataProvider missingEntryProvider
      */
+    #[DataProvider('missingEntryProvider')]
     public function testCancelOfFallsBackToTheTemplatesState(?string $metadata, bool $templateDeleted, string $expected): void
     {
         ['run' => $run] = $this->runWaitingForItsJob($this->operator, $this->template);
@@ -419,9 +417,7 @@ class WorkflowCancellationFailureTest extends DbTestCase
         return ['stepMessage' => ['stepMessage'], 'jobReason' => ['jobReason']];
     }
 
-    /**
-     * @dataProvider mappingProvider
-     */
+    #[DataProvider('mappingProvider')]
     public function testAReasonARunIsNotCanceledForHasNoMapping(string $method): void
     {
         $this->expectException(\InvalidArgumentException::class);

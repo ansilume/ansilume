@@ -298,13 +298,13 @@ class RunnerProcessExecutorTest extends TestCase
      */
     private function createStubHttp(array &$logs): RunnerHttpClient
     {
-        $mock = $this->createMock(RunnerHttpClient::class);
-        $mock->method('post')
+        $stub = $this->createStub(RunnerHttpClient::class);
+        $stub->method('post')
             ->willReturnCallback(function (string $path, array $body) use (&$logs): ?array {
                 $logs[] = ['path' => $path, 'body' => $body];
                 return ['ok' => true];
             });
 
-        return $mock;
+        return $stub;
     }
 }

@@ -14,6 +14,7 @@ use app\services\JobTemplateRuleAssignment;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Model;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * One rule per launch: a job template on an inventory with an approval rule
@@ -91,9 +92,7 @@ class JobTemplateRulesDifferTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noConflictProvider
-     */
+    #[DataProvider('noConflictProvider')]
     public function testNoConflictNoError(string $case): void
     {
         $template = $case === 'ungated-inventory'
@@ -128,9 +127,7 @@ class JobTemplateRulesDifferTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider earlierErrorProvider
-     */
+    #[DataProvider('earlierErrorProvider')]
     public function testAnEarlierErrorSkipsTheCheck(string $attribute): void
     {
         $template = $this->inventoryGated((int)$this->admin->id, $this->inventoryRule);
@@ -244,9 +241,8 @@ class JobTemplateRulesDifferTest extends WebControllerTestCase
 
     /**
      * RULES_DIFFER is checked inside the save only when the pair changes.
-     *
-     * @dataProvider pairProvider
      */
+    #[DataProvider('pairProvider')]
     public function testRulesDifferIsCheckedWhenThePairChanges(string $change, bool $vetoed): void
     {
         $template = $this->templateFor($change);
@@ -312,9 +308,7 @@ class JobTemplateRulesDifferTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider raceProvider
-     */
+    #[DataProvider('raceProvider')]
     public function testARuleTheInventoryGetsWhileTheSaveRunsIsSeenUnderTheShareLock(string $change): void
     {
         $inventory = $this->createInventory((int)$this->admin->id);

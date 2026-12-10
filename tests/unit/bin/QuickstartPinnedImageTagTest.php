@@ -6,6 +6,7 @@ namespace app\tests\unit\bin;
 
 use app\helpers\FileHelper;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * ANSILUME_IMAGE_TAG pins the images of docker-compose.prebuilt.yml to a
@@ -51,8 +52,8 @@ class QuickstartPinnedImageTagTest extends TestCase
 
     /**
      * @param array<string, string> $env
-     * @dataProvider pinProvider
      */
+    #[DataProvider('pinProvider')]
     public function testItReadsThePinAsComposeDoes(?string $dotenv, array $env, string $pin): void
     {
         if ($dotenv !== null) {

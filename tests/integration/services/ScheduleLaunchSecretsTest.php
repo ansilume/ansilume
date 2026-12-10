@@ -15,6 +15,7 @@ use app\tests\integration\ScheduleAnswerFixtures;
 use yii\base\Event;
 use yii\db\BaseActiveRecord;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * ScheduleLaunchSecrets: a schedule's password answers at its scheduled
@@ -84,9 +85,7 @@ class ScheduleLaunchSecretsTest extends DbTestCase
         return ['none' => [null], 'empty' => ['']];
     }
 
-    /**
-     * @dataProvider emptyExtraVarsProvider
-     */
+    #[DataProvider('emptyExtraVarsProvider')]
     public function testWithoutExtraVarsNoneAreLaunched(?string $extraVars): void
     {
         $schedule = $this->createPlainSchedule((int)$this->template->id, $this->userId, $extraVars);

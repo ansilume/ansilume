@@ -211,7 +211,10 @@ class ProjectCheckout extends Component
 
     private static function idOf(Project $project): ?int
     {
-        return $project->id === null ? null : (int)$project->id;
+        // Read as stored: an unsaved project has no ID, which Project's @property int $id does not say.
+        $id = $project->getAttribute('id');
+
+        return $id === null ? null : (int)$id;
     }
 
     /**

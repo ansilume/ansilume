@@ -8,6 +8,7 @@ use app\components\DbErrorSummary;
 use PHPUnit\Framework\TestCase;
 use yii\db\Exception as DbException;
 use yii\db\IntegrityException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * DbErrorSummary: what a log line may say about an error. A database error's
@@ -84,9 +85,7 @@ class DbErrorSummaryTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider databaseErrorProvider
-     */
+    #[DataProvider('databaseErrorProvider')]
     public function testADatabaseErrorIsAYiiDbExceptionOrAPdoException(\Throwable $error, bool $expected): void
     {
         $this->assertSame($expected, DbErrorSummary::isDatabaseError($error));
@@ -130,9 +129,8 @@ class DbErrorSummaryTest extends TestCase
      * Only the driver's text of a failed or lost connection is kept: it
      * names the host, the user or the database, never a statement or a
      * value.
-     *
-     * @dataProvider connectionFailureProvider
      */
+    #[DataProvider('connectionFailureProvider')]
     public function testTheDriverTextIsKeptOnlyForAFailedOrLostConnection(\Throwable $error, ?string $expected): void
     {
         $this->assertSame($expected, DbErrorSummary::connectionFailure($error));
@@ -162,9 +160,8 @@ class DbErrorSummaryTest extends TestCase
      * 4031 counted as no connection failure, so the log line of such an
      * error lost the driver's text, the part that says why. MariaDB still
      * reports 2006.
-     *
-     * @dataProvider inactivityDisconnectProvider
      */
+    #[DataProvider('inactivityDisconnectProvider')]
     public function testRegressionAnInactivityDisconnectOfMysqlKeepsTheDriverText(\Throwable $error): void
     {
         $this->assertSame(self::INACTIVITY, DbErrorSummary::connectionFailure($error));
@@ -190,8 +187,8 @@ class DbErrorSummaryTest extends TestCase
 
     /**
      * @param array{0: string, 1: string, 2: string} $expected
-     * @dataProvider errorProvider
      */
+    #[DataProvider('errorProvider')]
     public function testOfGivesTheClassTheSqlstateAndTheDriverCode(\Throwable $error, array $expected): void
     {
         $this->assertSame($expected, DbErrorSummary::of($error));
@@ -240,9 +237,7 @@ class DbErrorSummaryTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider lockConflictProvider
-     */
+    #[DataProvider('lockConflictProvider')]
     public function testALockConflictIsADeadlockOrALockWaitTimeout(\Throwable $error, bool $expected): void
     {
         $this->assertSame($expected, DbErrorSummary::isLockConflict($error));

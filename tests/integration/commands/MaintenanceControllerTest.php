@@ -14,6 +14,7 @@ use app\tests\integration\DbTestCase;
 use app\tests\integration\services\CancellationFixtures;
 use app\tests\integration\TeamScopeFixtures;
 use yii\console\ExitCode;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integration tests for the console MaintenanceController.
@@ -195,9 +196,8 @@ class MaintenanceControllerTest extends DbTestCase
      * maintenance/reset-survey-secret-scrub makes the next run check the
      * whole history again. It deletes nothing else: flushing the cache
      * instead would also drop the sessions and the queue, which share Redis.
-     *
-     * @dataProvider scrubStateBeforeTheRestoreProvider
      */
+    #[DataProvider('scrubStateBeforeTheRestoreProvider')]
     public function testResetSurveySecretScrubMakesTheNextRunEncryptARestoredHistory(string $stateBeforeTheRestore): void
     {
         $answer = 'console-reset-marker-5521';

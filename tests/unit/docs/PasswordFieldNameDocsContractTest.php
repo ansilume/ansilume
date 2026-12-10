@@ -7,6 +7,7 @@ namespace app\tests\unit\docs;
 use app\components\SurveyDefinition;
 use app\components\SurveySecretTemplateScan;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What the operator docs say about password field names that cannot carry
@@ -49,9 +50,7 @@ class PasswordFieldNameDocsContractTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider unusableNameProvider
-     */
+    #[DataProvider('unusableNameProvider')]
     public function testEveryPasswordFieldNameIsASecretKeyAndItsTemplateIsListed(string $name): void
     {
         $survey = (string)json_encode([

@@ -13,6 +13,7 @@ use app\models\RunnerGroup;
 use app\models\User;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What web/openapi.yaml says about who manages runner groups and runners
@@ -105,9 +106,8 @@ class OpenApiRunnerManagementContractTest extends WebControllerTestCase
      * RunnerManagementForbidden documents, also for an ID that does not
      * exist, and nothing is written; the spec references that response for
      * every write.
-     *
-     * @dataProvider writeProvider
      */
+    #[DataProvider('writeProvider')]
     public function testAnOperatorGetsTheDocumentedRefusal(string $path, string $method, string $controller, string $action): void
     {
         $this->assertSame(self::REFUSAL, $this->dig($this->spec(), ['paths', $path, $method, 'responses', '403', '$ref'], "{$method} {$path} documents its 403."));
@@ -136,9 +136,8 @@ class OpenApiRunnerManagementContractTest extends WebControllerTestCase
     /**
      * A user without runner-group.view, here one without any role, is
      * refused the reads with 403, as each read documents it.
-     *
-     * @dataProvider readProvider
      */
+    #[DataProvider('readProvider')]
     public function testAReadWithoutRunnerGroupViewIsRefusedAsDocumented(string $path, string $method, string $controller, string $action): void
     {
         $this->assertSame('#/components/responses/Forbidden', $this->dig($this->spec(), ['paths', $path, $method, 'responses', '403', '$ref'], "{$method} {$path} documents its 403."));

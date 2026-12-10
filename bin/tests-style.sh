@@ -20,15 +20,43 @@ source "$(dirname "$0")/tests-common.sh"
 # puts it into the output, and PHPCPD reported such a crash as clones
 # (tests/unit/bin/StyleSuiteExitStatusTest.php).
 
+# Fails the check $1 when the tool $2 cannot start: its --version probe
+# exited with another code than 0, with the probe's code and its last lines.
+# A tool that cannot start is no tool to skip.
+# Regression: each check skipped its tool as "not available" when the probe
+# failed, and the summary passes with skips, so a tool that could not start
+# (a fatal error, phpcs 4's exit 64 for requirements it does not meet, a
+# vendor/ without the dev packages) passed the suite with no check run
+# (tests/unit/bin/StyleSuiteExitStatusTest.php). Where the app container is
+# not running, the suite runs PHP on this host (dc in bin/tests-common.sh,
+# which ends the suite where this host has no PHP either), and the check
+# says so.
+tool_starts() {
+    local name="$1" tool="$2" rc=0 out
+    out=$(dc php -d display_errors=stderr "$tool" --version 2>&1) || rc=$?
+    if [[ $rc -eq 0 ]]; then
+        return 0
+    fi
+    fail "$name could not start (exit $rc)"
+    show_output_tail "$out"
+    if [[ $DOCKER_AVAILABLE -eq 0 ]]; then
+        echo "     The app container is not running, so the suite ran PHP on this host: start the stack (docker compose up -d)."
+    fi
+    return 1
+}
+
 # =============================================================================
 # PHP_CodeSniffer — PSR-12
 # =============================================================================
 section "PHP_CodeSniffer (PSR-12)"
 
-# phpcs exits 0 without errors, 1 with errors, 2 when phpcbf can fix some of
-# them, 3 when it cannot run (a ruleset it cannot read, a standard that is
-# not installed, a path that does not exist) and 255 on a fatal error.
-if dc php vendor/bin/phpcs --version >/dev/null 2>&1; then
+# The exit code of phpcs 4 is a bit mask: 0 without errors, 1 with errors
+# phpcbf can fix, 2 with errors it cannot fix, 3 with both; 16 when it
+# cannot run (a ruleset it cannot read, a standard that is not installed, a
+# path that does not exist, an unknown option), 64 when the PHP it runs on
+# does not meet its requirements and 255 on a fatal error. Up to phpcs 3 an
+# exit 3 meant that it could not run (tests/unit/bin/StyleSuiteExitStatusTest.php).
+if tool_starts "PSR-12: phpcs" vendor/bin/phpcs; then
     PHPCS_RC=0
     PHPCS_OUT=$(dc php -d display_errors=stderr vendor/bin/phpcs \
         --standard=PSR12 \
@@ -40,7 +68,7 @@ if dc php vendor/bin/phpcs --version >/dev/null 2>&1; then
         . 2>&1) || PHPCS_RC=$?
     if [[ $PHPCS_RC -eq 0 ]]; then
         ok "PSR-12 check passed"
-    elif [[ $PHPCS_RC -eq 1 || $PHPCS_RC -eq 2 ]]; then
+    elif [[ $PHPCS_RC -ge 1 && $PHPCS_RC -le 3 ]]; then
         PHPCS_ERROR_COUNT=$(grep -m1 -oP 'A TOTAL OF \K\d+(?= ERROR)' <<< "$PHPCS_OUT" || echo "?")
         fail "PSR-12: $PHPCS_ERROR_COUNT error(s) found"
         tail -20 <<< "$PHPCS_OUT" | sed 's/^/     /'
@@ -48,8 +76,6 @@ if dc php vendor/bin/phpcs --version >/dev/null 2>&1; then
         fail "PSR-12: phpcs did not complete (exit $PHPCS_RC)"
         show_output_tail "$PHPCS_OUT"
     fi
-else
-    skip "phpcs not available"
 fi
 
 # =============================================================================
@@ -63,7 +89,7 @@ section "PHP-CS-Fixer (Scrutinizer style)"
 # exits 1 on a PHP version newer than it supports, before it checks a file:
 # 3.94 supports PHP syntax up to 8.5 (PHP_CS_FIXER_IGNORE_ENV would run it
 # anyway, with the risk of wrong results), and 255 on a fatal error.
-if dc php vendor/bin/php-cs-fixer --version >/dev/null 2>&1; then
+if tool_starts PHP-CS-Fixer vendor/bin/php-cs-fixer; then
     CSFIXER_RC=0
     CSFIXER_OUT=$(dc php -d display_errors=stderr vendor/bin/php-cs-fixer fix \
         --dry-run \
@@ -80,8 +106,6 @@ if dc php vendor/bin/php-cs-fixer --version >/dev/null 2>&1; then
         fail "PHP-CS-Fixer did not complete (exit $CSFIXER_RC)"
         show_output_tail "$CSFIXER_OUT"
     fi
-else
-    skip "php-cs-fixer not available"
 fi
 
 # =============================================================================
@@ -89,7 +113,7 @@ fi
 # =============================================================================
 section "PHPMD (complexity + unused code)"
 
-if dc php vendor/bin/phpmd --version >/dev/null 2>&1; then
+if tool_starts PHPMD vendor/bin/phpmd; then
     # Every line PHPMD prints counts as a violation. PHPMD 3 takes the
     # format and the ruleset as options: the positional form of PHPMD 2
     # (phpmd <dir> text phpmd.xml) prints a deprecation, and without
@@ -131,8 +155,6 @@ if dc php vendor/bin/phpmd --version >/dev/null 2>&1; then
     elif [[ $PHPMD_INCOMPLETE -eq 0 ]]; then
         ok "PHPMD passed (no violations)"
     fi
-else
-    skip "phpmd not available"
 fi
 
 # =============================================================================
@@ -140,10 +162,11 @@ fi
 # =============================================================================
 section "PHPCPD (copy-paste detection)"
 
-if dc php vendor/bin/phpcpd --version >/dev/null 2>&1; then
-    # phpcpd 7 exits 0 without clones and 1 with them, after "Found N code
-    # clones" (plural for one too), but 1 as well for an argument error and
-    # for "No files found to scan", and 255 on a fatal error. An exit 1 is
+if tool_starts PHPCPD vendor/bin/phpcpd; then
+    # phpcpd 9.2 exits 0 without clones and 1 with them, after "Found N code
+    # clones" (plural for one too), but 1 as well for an unknown option and
+    # for "No files found to scan" (a path that does not exist, or a file
+    # instead of a directory), and 255 on a fatal error. An exit 1 is
     # clones only with that line; anything else did not complete. Up to
     # 2.14.0 every code but 0 counted as clones, so a fatal error failed as
     # "? clone(s) found" with nothing under it but phpcpd's version. The
@@ -172,8 +195,6 @@ if dc php vendor/bin/phpcpd --version >/dev/null 2>&1; then
         fail "PHPCPD did not complete (exit $PHPCPD_RC)"
         show_output_tail "$PHPCPD_OUT"
     fi
-else
-    skip "phpcpd not available"
 fi
 
 print_summary

@@ -16,6 +16,7 @@ use app\models\TeamProject;
 use app\models\User;
 use app\services\VaultScanService;
 use app\tests\integration\controllers\WebControllerTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * PUT /api/v1/inventories/{id}: which projects an inventory may be moved to,
@@ -82,9 +83,7 @@ class InventoriesControllerTest extends WebControllerTestCase
         return ['another team\'s project' => ['foreign'], 'a project the team only views' => ['viewed']];
     }
 
-    /**
-     * @dataProvider projectTheCallerMayNotOperateProvider
-     */
+    #[DataProvider('projectTheCallerMayNotOperateProvider')]
     public function testUpdateCannotMoveAnInventoryIntoAProjectTheCallerMayNotOperate(string $target): void
     {
         $scope = $this->apiTeamScope();
@@ -110,9 +109,7 @@ class InventoriesControllerTest extends WebControllerTestCase
         return ['another project the team operates' => ['ownSecond'], 'no project' => ['none']];
     }
 
-    /**
-     * @dataProvider projectTheCallerMayOperateProvider
-     */
+    #[DataProvider('projectTheCallerMayOperateProvider')]
     public function testUpdateMovesAnInventoryIntoAProjectTheCallerMayOperate(string $target): void
     {
         $scope = $this->apiTeamScope();
@@ -239,9 +236,8 @@ class InventoriesControllerTest extends WebControllerTestCase
      * Regression: POST /api/v1/inventories saved a file inventory with the
      * source path "/etc/hosts" or "$HOME/hosts", which the runner read from
      * its own filesystem (-i), outside the project.
-     *
-     * @dataProvider refusedSourcePathProvider
      */
+    #[DataProvider('refusedSourcePathProvider')]
     public function testRegressionCreateRefusesASourcePathThatLeadsOutOfTheProject(string $type, string $sourcePath, string $why): void
     {
         $scope = $this->apiTeamScope();

@@ -14,6 +14,7 @@ use app\models\WorkflowStep;
 use app\services\WorkflowExecutionService;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What a decision does to the job of a workflow step, and what the engine
@@ -75,9 +76,9 @@ class ApprovalWorkflowOutcomeTest extends DbTestCase
     }
 
     /**
-     * @dataProvider voteProvider
      * @param list<bool> $calls what the engine is told
      */
+    #[DataProvider('voteProvider')]
     public function testAVoteOnAWorkflowStepsJob(string $stepType, string $decision, string $jobStatus, array $calls): void
     {
         $flow = $this->workflowStepWaiting($stepType, $this->rule(), $this->launcher);
@@ -110,9 +111,9 @@ class ApprovalWorkflowOutcomeTest extends DbTestCase
     }
 
     /**
-     * @dataProvider timeoutProvider
      * @param list<bool> $calls what the engine is told
      */
+    #[DataProvider('timeoutProvider')]
     public function testATimeoutOfAWorkflowStepsJob(string $stepType, string $action, string $jobStatus, array $calls): void
     {
         $flow = $this->workflowStepWaiting($stepType, $this->rule(), $this->launcher);

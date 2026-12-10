@@ -14,6 +14,7 @@ use app\models\User;
 use app\tests\integration\controllers\SendsJsonNumbers;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The user_id of POST /api/v1/teams/{id}/members and the project_id of
@@ -51,9 +52,7 @@ class TeamsControllerNumbersTest extends WebControllerTestCase
         \Yii::$app->request->headers->set('Authorization', 'Bearer ' . $raw);
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAMemberWhoseUserIdIsBeyondTheIntRangeIsNotFound(string $number): void
     {
         $auditBefore = $this->lastAuditId();
@@ -70,9 +69,7 @@ class TeamsControllerNumbersTest extends WebControllerTestCase
         $this->assertSame([], $problems, 'nothing was logged as a failure');
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAProjectWhoseIdIsBeyondTheIntRangeIsNotFound(string $number): void
     {
         $auditBefore = $this->lastAuditId();
@@ -110,9 +107,7 @@ class TeamsControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noIdProvider
-     */
+    #[DataProvider('noIdProvider')]
     public function testAMemberWhoseUserIdIsNoIdIsNotFound(string $value): void
     {
         $user = $this->createUser('numbers-teams-member');
@@ -126,9 +121,7 @@ class TeamsControllerNumbersTest extends WebControllerTestCase
         $this->assertSame([], $problems);
     }
 
-    /**
-     * @dataProvider noIdProvider
-     */
+    #[DataProvider('noIdProvider')]
     public function testAProjectWhoseIdIsNoIdIsNotFound(string $value): void
     {
         $project = $this->createProject((int)$this->admin->id);
@@ -157,9 +150,7 @@ class TeamsControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider idProvider
-     */
+    #[DataProvider('idProvider')]
     public function testAMemberIsAddedAsBefore(string $value): void
     {
         $user = $this->createUser('numbers-teams-member');
@@ -175,9 +166,7 @@ class TeamsControllerNumbersTest extends WebControllerTestCase
         );
     }
 
-    /**
-     * @dataProvider idProvider
-     */
+    #[DataProvider('idProvider')]
     public function testAProjectIsAssignedAsBefore(string $value): void
     {
         $project = $this->createProject((int)$this->admin->id);

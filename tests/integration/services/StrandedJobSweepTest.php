@@ -22,6 +22,7 @@ use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Event;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * StrandedJobSweep, run by the maintenance run: cancels the waiting jobs that
@@ -464,9 +465,9 @@ class StrandedJobSweepTest extends DbTestCase
      * is told by its step's type, as WorkflowJobStep::isApprovalPlaceholder()
      * tells it, and left alone while its run waits for the decision.
      *
-     * @dataProvider placeholderProvider
      * @param \Closure(WorkflowJobStep, WorkflowStep): void $change
      */
+    #[DataProvider('placeholderProvider')]
     public function testAnApprovalStepsPlaceholderIsToldByItsStepsType(\Closure $change, bool $canceled): void
     {
         $flow = $this->runAtApprovalStep();

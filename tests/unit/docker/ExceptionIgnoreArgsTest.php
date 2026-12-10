@@ -7,6 +7,7 @@ namespace app\tests\unit\docker;
 use app\components\ProcessStarter;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Every PHP process of Ansilume's images runs with
@@ -113,9 +114,9 @@ class ExceptionIgnoreArgsTest extends TestCase
      * Every service that runs Ansilume's PHP gets the setting; a service
      * that runs PHP from anywhere else fails the test.
      *
-     * @dataProvider composeProvider
      * @param array<string, string> $expected
      */
+    #[DataProvider('composeProvider')]
     public function testEveryPhpServiceGetsIt(?string $file, bool $prebuilt, array $expected): void
     {
         $yaml = $file === null ? $this->renderDeployTemplate('docker-compose.yaml', $prebuilt) : $this->read($file);

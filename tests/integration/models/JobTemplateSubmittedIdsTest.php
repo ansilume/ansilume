@@ -15,6 +15,7 @@ use app\tests\integration\services\TemplateInventoryLockFixtures;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\AssetManager;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The IDs a job template holds as a request submitted them, read where they
@@ -48,9 +49,7 @@ class JobTemplateSubmittedIdsTest extends WebControllerTestCase
         $this->loginAs($this->admin);
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testASnapshotWithACredentialBeyondTheIntRangeHasNoPrimary(string $number): void
     {
         ['template' => $template, 'primary' => $primary, 'additional' => $additional] = $this->templateWithCredentials();
@@ -73,9 +72,7 @@ class JobTemplateSubmittedIdsTest extends WebControllerTestCase
         return ['the ID' => ['%d'], 'the ID as digits' => ['"%d"'], 'a leading zero' => ['"0%d"'], 'a whole float' => ['%d.0']];
     }
 
-    /**
-     * @dataProvider idFormProvider
-     */
+    #[DataProvider('idFormProvider')]
     public function testEveryFormOfTheIdNamesThePrimary(string $form): void
     {
         ['template' => $template, 'primary' => $primary, 'additional' => $additional] = $this->templateWithCredentials();
@@ -91,9 +88,8 @@ class JobTemplateSubmittedIdsTest extends WebControllerTestCase
      * The edit form, rendered for such a submission without the
      * controller's reset: every credential is offered as an additional one,
      * as for no primary credential.
-     *
-     * @dataProvider beyondTheIntRangeProvider
      */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testTheFormWithACredentialBeyondTheIntRangeOffersEveryCredential(string $number): void
     {
         ['template' => $template, 'primary' => $primary, 'additional' => $additional] = $this->templateWithCredentials();
@@ -120,9 +116,8 @@ class JobTemplateSubmittedIdsTest extends WebControllerTestCase
      * The veto, asked without the integer rules that run before it in the
      * template's validation: an own rule beyond the int range is no rule,
      * an inventory beyond it no inventory, and neither vetoes.
-     *
-     * @dataProvider beyondTheIntRangeProvider
      */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testTheVetoReadsANumberBeyondTheIntRangeAsNoId(string $number): void
     {
         $rule = $this->createApprovalRule((int)$this->admin->id);
@@ -140,9 +135,8 @@ class JobTemplateSubmittedIdsTest extends WebControllerTestCase
     /**
      * Every form of the IDs keeps its answer: another own rule than the
      * inventory's is vetoed.
-     *
-     * @dataProvider idFormProvider
      */
+    #[DataProvider('idFormProvider')]
     public function testTheVetoReadsEveryFormOfTheIds(string $form): void
     {
         $rule = $this->createApprovalRule((int)$this->admin->id);

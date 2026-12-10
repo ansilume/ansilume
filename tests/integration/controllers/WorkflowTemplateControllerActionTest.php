@@ -25,6 +25,7 @@ use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class WorkflowTemplateControllerActionTest extends WebControllerTestCase
 {
@@ -1392,9 +1393,7 @@ class WorkflowTemplateControllerActionTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider storedIdFormProvider
-     */
+    #[DataProvider('storedIdFormProvider')]
     public function testAddStepReportsAnotherTeamsTemplateMissingInEveryIdForm(string $form): void
     {
         $s = $this->teamScope();
@@ -1409,9 +1408,7 @@ class WorkflowTemplateControllerActionTest extends WebControllerTestCase
         $this->assertFalse(WorkflowStep::find()->where(['job_template_id' => $s['foreign']->id])->exists());
     }
 
-    /**
-     * @dataProvider storedIdFormProvider
-     */
+    #[DataProvider('storedIdFormProvider')]
     public function testAddStepForbidsATemplateTheTeamOnlyViewsInEveryIdForm(string $form): void
     {
         $s = $this->teamScope();
@@ -1424,9 +1421,7 @@ class WorkflowTemplateControllerActionTest extends WebControllerTestCase
         $this->assertFalse(WorkflowStep::find()->where(['workflow_template_id' => $wf->id, 'name' => 'padded-viewed'])->exists());
     }
 
-    /**
-     * @dataProvider storedIdFormProvider
-     */
+    #[DataProvider('storedIdFormProvider')]
     public function testAddStepStoresTheTeamsTemplateGivenInEveryIdForm(string $form): void
     {
         $s = $this->teamScope();

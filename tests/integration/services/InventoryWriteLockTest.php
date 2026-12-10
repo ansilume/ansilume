@@ -22,6 +22,7 @@ use yii\db\BaseActiveRecord;
 use yii\db\Exception as DbException;
 use yii\db\IntegrityException;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The inventory write path under its row lock (C16): an update and a delete
@@ -247,9 +248,7 @@ class InventoryWriteLockTest extends DbTestCase
         return ['an update' => ['update'], 'a delete' => ['delete']];
     }
 
-    /**
-     * @dataProvider writeProvider
-     */
+    #[DataProvider('writeProvider')]
     public function testAnInventoryDeletedMeanwhileIsNotFound(string $write): void
     {
         $admin = $this->inventoryAdmin();
@@ -267,9 +266,8 @@ class InventoryWriteLockTest extends DbTestCase
     /**
      * The inventory moved meanwhile into a project the user may not operate:
      * refused under the lock (TEAM_SCOPE_REFUSED).
-     *
-     * @dataProvider writeProvider
      */
+    #[DataProvider('writeProvider')]
     public function testAnInventoryMovedMeanwhileOutOfTheUsersReachIsRefused(string $write): void
     {
         $scope = $this->teamScope();
@@ -304,9 +302,8 @@ class InventoryWriteLockTest extends DbTestCase
 
     /**
      * The project it moves to, too, as the model's integer rule reads it.
-     *
-     * @dataProvider targetProjectProvider
      */
+    #[DataProvider('targetProjectProvider')]
     public function testTheProjectItMovesToIsCheckedUnderTheLock(string $target, bool $allowed): void
     {
         $scope = $this->teamScope();
@@ -387,9 +384,9 @@ class InventoryWriteLockTest extends DbTestCase
      * A lock conflict in the first attempt is rolled back, and the second
      * attempt writes once, with one audit entry.
      *
-     * @dataProvider lockConflictProvider
      * @param array{0: string, 1: int, 2: string} $errorInfo
      */
+    #[DataProvider('lockConflictProvider')]
     public function testALockConflictInTheFirstAttemptIsRetried(string $write, array $errorInfo): void
     {
         $admin = $this->inventoryAdmin();
@@ -418,9 +415,8 @@ class InventoryWriteLockTest extends DbTestCase
 
     /**
      * A lock conflict in both attempts is thrown: nothing is written.
-     *
-     * @dataProvider writeProvider
      */
+    #[DataProvider('writeProvider')]
     public function testALockConflictInBothAttemptsIsThrown(string $write): void
     {
         $admin = $this->inventoryAdmin();
@@ -491,9 +487,8 @@ class InventoryWriteLockTest extends DbTestCase
      * The first attempt's statement meets the refusal (thrown from its model
      * event, as InventoryWriteRaceTest shows the database does); the row goes
      * before the second attempt validates.
-     *
-     * @dataProvider deletedReferenceProvider
      */
+    #[DataProvider('deletedReferenceProvider')]
     public function testRegressionARowDeletedMeanwhileEndedTheSaveInAForeignKeyError(string $write, string $reference): void
     {
         $admin = $this->inventoryAdmin();
@@ -545,9 +540,8 @@ class InventoryWriteLockTest extends DbTestCase
     /**
      * The foreign key's refusal in both attempts is thrown, as a second lock
      * conflict is: nothing is written.
-     *
-     * @dataProvider saveProvider
      */
+    #[DataProvider('saveProvider')]
     public function testAForeignKeyRefusalInBothAttemptsIsThrown(string $write): void
     {
         $admin = $this->inventoryAdmin();
@@ -587,10 +581,10 @@ class InventoryWriteLockTest extends DbTestCase
      * driver error 1452) is made once more: any other integrity error is
      * thrown at once.
      *
-     * @dataProvider otherIntegrityErrorProvider
      * @param class-string<DbException> $class
      * @param array{0: string, 1: int, 2: string} $errorInfo
      */
+    #[DataProvider('otherIntegrityErrorProvider')]
     public function testAnyOtherIntegrityErrorIsNotRetried(string $class, array $errorInfo): void
     {
         $admin = $this->inventoryAdmin();

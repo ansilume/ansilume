@@ -6,6 +6,7 @@ namespace app\tests\unit\components\vault;
 
 use app\components\vault\TemplateVaultFiles;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class TemplateVaultFilesTest extends TestCase
 {
@@ -66,9 +67,9 @@ class TemplateVaultFilesTest extends TestCase
     }
 
     /**
-     * @dataProvider fixtureTemplateProvider
      * @param list<string> $expected
      */
+    #[DataProvider('fixtureTemplateProvider')]
     public function testSelectsWhatAJobTemplateLoads(string $playbook, string $type, ?string $source, array $expected): void
     {
         $root = self::fixture('repo');
@@ -217,9 +218,7 @@ class TemplateVaultFilesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider noPlaysProvider
-     */
+    #[DataProvider('noPlaysProvider')]
     public function testAFileThatIsNoListOfPlaysHasNoVarsFiles(string $content): void
     {
         $root = $this->newTree();
@@ -243,9 +242,8 @@ class TemplateVaultFilesTest extends TestCase
     /**
      * The playbook is read line by line: YAML errors elsewhere in the file
      * do not hide its vars_files (Ansible itself loads duplicate keys).
-     *
-     * @dataProvider invalidYamlProvider
      */
+    #[DataProvider('invalidYamlProvider')]
     public function testYamlErrorsElsewhereDoNotHideTheVarsFiles(string $content): void
     {
         $root = $this->newTree();

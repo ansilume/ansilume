@@ -6,6 +6,7 @@ namespace app\tests\unit\components\vault;
 
 use app\components\vault\PlaybookVarsFiles;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class PlaybookVarsFilesTest extends TestCase
 {
@@ -81,9 +82,9 @@ class PlaybookVarsFilesTest extends TestCase
     }
 
     /**
-     * @dataProvider valueProvider
      * @param list<string> $expected
      */
+    #[DataProvider('valueProvider')]
     public function testValues(string $playbook, array $expected): void
     {
         $this->assertSame($expected, PlaybookVarsFiles::read($playbook));
@@ -102,9 +103,7 @@ class PlaybookVarsFilesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider noPlaysProvider
-     */
+    #[DataProvider('noPlaysProvider')]
     public function testAFileThatIsNoListOfPlaysHasNone(string $content): void
     {
         $this->assertSame([], PlaybookVarsFiles::read($content));

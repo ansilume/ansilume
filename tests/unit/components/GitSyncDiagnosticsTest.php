@@ -8,6 +8,7 @@ use app\components\GitSyncDiagnostics;
 use app\helpers\FileHelper;
 use app\tests\unit\ProcessStartFailure;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * What a failed runner git sync tells the operator in the job log.
@@ -42,9 +43,7 @@ class GitSyncDiagnosticsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider urlProvider
-     */
+    #[DataProvider('urlProvider')]
     public function testRedactUrlHidesCredentials(string $url, string $expected): void
     {
         $this->assertSame($expected, GitSyncDiagnostics::redactUrl($url));
@@ -73,9 +72,7 @@ class GitSyncDiagnosticsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider rawAtProvider
-     */
+    #[DataProvider('rawAtProvider')]
     public function testRegressionAPasswordWithARawAtShowedItsRest(string $text, string $expected): void
     {
         $redacted = GitSyncDiagnostics::redactUrl($text);
@@ -98,9 +95,7 @@ class GitSyncDiagnosticsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider namedByGitProvider
-     */
+    #[DataProvider('namedByGitProvider')]
     public function testTheRestOfAPasswordAsGitNamesItIsHidden(string $text, string $expected): void
     {
         $redacted = GitSyncDiagnostics::redactUrl($text);
@@ -130,9 +125,7 @@ class GitSyncDiagnosticsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider shapeProvider
-     */
+    #[DataProvider('shapeProvider')]
     public function testRedactUrlKeepsTheShapeOfWhatIsNoCredential(string $text, string $expected): void
     {
         $this->assertSame($expected, GitSyncDiagnostics::redactUrl($text));

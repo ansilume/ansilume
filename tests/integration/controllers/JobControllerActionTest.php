@@ -10,6 +10,7 @@ use app\services\ArtifactService;
 use app\tests\unit\RunsUnprivileged;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 
 /**
  * Integration tests for JobController artifact actions.
@@ -493,9 +494,8 @@ class JobControllerActionTest extends WebControllerTestCase
     /**
      * Regression: a download of an artifact whose file the web server may
      * not read answered 500: sendFile()'s fopen() warned.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testRegressionDownloadArtifactWhoseFileCannotBeReadAnswers404(): void
     {
         $job = $this->jobWithArtifactFiles(['locked.txt' => 0o000]);
@@ -510,9 +510,8 @@ class JobControllerActionTest extends WebControllerTestCase
      * Review finding: with a directory above the job directory closed to the
      * web server, as runtime/artifacts after a restore by root, the download
      * answered that the file no longer exists. It cannot be read.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testADownloadBelowAStorageDirectoryTheWebServerMayNotEnterCannotBeRead(): void
     {
         $job = $this->jobWithArtifactFiles(['report.txt' => 0o644]);
@@ -527,9 +526,8 @@ class JobControllerActionTest extends WebControllerTestCase
     /**
      * Regression: the preview of an artifact whose file the web server may
      * not read answered 500: fopen() warned.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testRegressionArtifactContentWhoseFileCannotBeReadAnswers404(): void
     {
         $job = $this->jobWithArtifactFiles(['locked.txt' => 0o000]);
@@ -543,9 +541,8 @@ class JobControllerActionTest extends WebControllerTestCase
     /**
      * Regression: "Download All" answered 500 when one artifact file could
      * not be read; the archive leaves it out now.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testRegressionDownloadAllArtifactsLeavesOutAFileThatCannotBeRead(): void
     {
         $job = $this->jobWithArtifactFiles(['locked.txt' => 0o000, 'readable.txt' => 0o644]);

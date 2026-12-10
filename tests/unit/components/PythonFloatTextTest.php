@@ -7,6 +7,7 @@ namespace app\tests\unit\components;
 use app\components\ProcessStarter;
 use app\components\PythonFloatText;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * PythonFloatText writes a float as Python does, so that the runner's
@@ -94,9 +95,7 @@ class PythonFloatTextTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider pythonTextProvider
-     */
+    #[DataProvider('pythonTextProvider')]
     public function testTheTextsAreThoseOfPython(float $value, string $repr, string $yaml, string $json): void
     {
         $this->assertSame($repr, PythonFloatText::repr($value), 'repr()');

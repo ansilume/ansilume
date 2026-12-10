@@ -12,6 +12,7 @@ use app\components\vault\VaultFindings;
 use app\components\vault\VaultScanEntry;
 use app\components\vault\VaultScanResult;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class VaultFindingsTest extends TestCase
 {
@@ -66,9 +67,7 @@ class VaultFindingsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider modeProvider
-     */
+    #[DataProvider('modeProvider')]
     public function testAConfiguredPasswordFileIsAFileOrAScript(int $mode, string $code, string $message): void
     {
         $root = $this->newTree();
@@ -111,9 +110,7 @@ class VaultFindingsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider promptProvider
-     */
+    #[DataProvider('promptProvider')]
     public function testAPromptInTheIdentityListFailsJobsLikeAskVaultPass(string $identityList): void
     {
         $root = $this->newTree();
@@ -137,9 +134,7 @@ class VaultFindingsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider wellKnownNameProvider
-     */
+    #[DataProvider('wellKnownNameProvider')]
     public function testAWellKnownPasswordFileCountsEvenWhenUnused(string $name): void
     {
         $root = $this->newTree();
@@ -303,9 +298,9 @@ class VaultFindingsTest extends TestCase
     }
 
     /**
-     * @dataProvider settingProvider
      * @param list<string> $messages
      */
+    #[DataProvider('settingProvider')]
     public function testRiskySettingsPointAtAnsibleCfg(AnsibleCfgVaultSettings $settings, array $messages): void
     {
         $findings = VaultFindings::collect($this->newTree(), $settings, self::emptyScan());

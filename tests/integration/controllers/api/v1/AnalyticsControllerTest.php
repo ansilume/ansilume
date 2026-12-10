@@ -14,6 +14,7 @@ use app\models\WorkflowJob;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Analytics API under team scoping.
@@ -154,9 +155,7 @@ class AnalyticsControllerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider csvProjectNameProvider
-     */
+    #[DataProvider('csvProjectNameProvider')]
     public function testRegressionTheCsvExportAnswered500AndReadsBackEveryProjectName(
         string $name,
         string $written

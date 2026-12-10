@@ -9,6 +9,7 @@ use app\components\AnsiblePathValidator;
 use PHPUnit\Framework\TestCase;
 use yii\base\DynamicModel;
 use yii\base\InvalidConfigException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The model rule of AnsiblePathRules: each kind adds the refusal of its
@@ -36,9 +37,7 @@ class AnsiblePathValidatorTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider refusedValueProvider
-     */
+    #[DataProvider('refusedValueProvider')]
     public function testEachKindAddsTheRefusalOfItsRule(string $kind, string $value, string $why): void
     {
         $model = self::validated($kind, $value);
@@ -66,9 +65,7 @@ class AnsiblePathValidatorTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider acceptedValueProvider
-     */
+    #[DataProvider('acceptedValueProvider')]
     public function testAnAcceptedValueGetsNoError(string $kind, string $value): void
     {
         $this->assertSame([], self::validated($kind, $value)->getErrors());
@@ -88,9 +85,7 @@ class AnsiblePathValidatorTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider valueThatIsNoTextProvider
-     */
+    #[DataProvider('valueThatIsNoTextProvider')]
     public function testAValueThatIsNoTextGetsOnlyTheErrorOfTheStringRule(mixed $value): void
     {
         // The string rule's own error, as the framework words it.
@@ -131,9 +126,9 @@ class AnsiblePathValidatorTest extends TestCase
     }
 
     /**
-     * @dataProvider unknownKindProvider
      * @param array<string, mixed> $config
      */
+    #[DataProvider('unknownKindProvider')]
     public function testAnUnknownKindIsAConfigurationError(array $config): void
     {
         $this->expectException(InvalidConfigException::class);

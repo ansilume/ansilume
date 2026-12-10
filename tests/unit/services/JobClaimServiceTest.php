@@ -14,6 +14,7 @@ use app\services\JobClaimRefusedException;
 use app\services\JobClaimService;
 use PHPUnit\Framework\TestCase;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for JobClaimService::buildExecutionPayload() — pure payload assembly logic.
@@ -181,9 +182,9 @@ class JobClaimServiceTest extends TestCase
      * directory stops the payload before any credential is resolved, and no
      * command is stored.
      *
-     * @dataProvider refusingStepProvider
      * @param list<string> $calls
      */
+    #[DataProvider('refusingStepProvider')]
     public function testARefusalStopsThePayloadBeforeAnyCredentialIsResolved(string $refusingStep, string $reason, array $calls): void
     {
         $service = $this->spyService($refusingStep);
@@ -219,9 +220,9 @@ class JobClaimServiceTest extends TestCase
      * project's directory is known and before any credential is resolved,
      * and no command is stored.
      *
-     * @dataProvider refusedPlaybookOrLimitProvider
      * @param array<string, mixed> $raw
      */
+    #[DataProvider('refusedPlaybookOrLimitProvider')]
     public function testRegressionAPlaybookOrALimitIsRefusedBeforeAnyCredentialIsResolved(array $raw, string $message): void
     {
         $service = $this->spyService(null);
@@ -293,9 +294,9 @@ class JobClaimServiceTest extends TestCase
     }
 
     /**
-     * @dataProvider refusedLimitSourceProvider
      * @param array<string, int|string> $context
      */
+    #[DataProvider('refusedLimitSourceProvider')]
     public function testRegressionARefusedLimitSaysWhereToChangeIt(?string $recorded, ?int $templateId, string $format, array $context): void
     {
         $service = $this->spyService(null);
@@ -725,9 +726,9 @@ class JobClaimServiceTest extends TestCase
      * The runner learns the project's vault password source from the
      * payload; a runner that does not know the field ignores it.
      *
-     * @dataProvider vaultSourceProvider
      * @param 'ansilume'|'repository' $source
      */
+    #[DataProvider('vaultSourceProvider')]
     public function testPayloadCarriesTheProjectsVaultPasswordSource(string $source): void
     {
         $payload = $this->makeService(vaultSource: $source)->buildExecutionPayload($this->makeJob(1, ['project_id' => 4]));
@@ -856,10 +857,10 @@ class JobClaimServiceTest extends TestCase
      */
     private function makeJob(int $id, array $rawPayload, ?int $jobTemplateId = self::JOB_TEMPLATE_ID, ?string $limit = null): \app\models\Job
     {
-        $job = $this->getMockBuilder(\app\models\Job::class)
+        $job = $this->getStubBuilder(\app\models\Job::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $job->method('attributes')->willReturn(['id', 'runner_payload', 'status', 'job_template_id', 'limit']);
         $job->method('save')->willReturn(true);
         $ref = new \ReflectionProperty(BaseActiveRecord::class, '_attributes');

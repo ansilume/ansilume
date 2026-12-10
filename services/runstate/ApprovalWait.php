@@ -41,7 +41,7 @@ final class ApprovalWait
      * @param string|null $decisionNote how the request was decided, as the viewer may see it
      *     (Texts::DECIDED_*); filled by ApprovalWaits::forJobs() with decisions, null otherwise
      *
-     * @SuppressWarnings(PHPMD.ExcessiveParameterList) Immutable DTO; splitting reduces cohesion without benefit.
+     * @SuppressWarnings("PHPMD.ExcessiveParameterList") Immutable DTO; splitting reduces cohesion without benefit.
      */
     public function __construct(
         public readonly int $requestId,

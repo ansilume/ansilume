@@ -24,6 +24,7 @@ use app\tests\integration\TeamScopeFixtures;
 use yii\base\Event;
 use yii\base\Model;
 use yii\base\ModelEvent;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowExecutionService::launch(): one transaction holds the workflow
@@ -295,9 +296,8 @@ class WorkflowExecutionLaunchTest extends DbTestCase
     /**
      * Launch extra vars the run cannot take are refused before it is
      * written: they would reach every job step.
-     *
-     * @dataProvider refusedExtraVarsProvider
      */
+    #[DataProvider('refusedExtraVarsProvider')]
     public function testExtraVarsTheRunCannotTakeAreRefused(mixed $extraVars, string $message): void
     {
         $user = $this->operator('wf-launch-vars');
@@ -418,9 +418,9 @@ class WorkflowExecutionLaunchTest extends DbTestCase
     }
 
     /**
-     * @dataProvider noExtraVarsProvider
      * @param array<string, mixed> $overrides
      */
+    #[DataProvider('noExtraVarsProvider')]
     public function testNoExtraVarsStoreNone(array $overrides): void
     {
         $user = $this->operator('wf-launch-novars');

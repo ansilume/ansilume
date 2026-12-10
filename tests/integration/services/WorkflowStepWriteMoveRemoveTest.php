@@ -15,6 +15,7 @@ use app\services\WorkflowStepChangeSummary;
 use app\services\WorkflowStepReorderService;
 use app\services\WorkflowStepWriteService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowStepWriteService::move() and remove() (contract C5). A move: 404
@@ -63,9 +64,9 @@ class WorkflowStepWriteMoveRemoveTest extends DbTestCase
     /**
      * Any distance is one call; the step keeps its ID.
      *
-     * @dataProvider moveProvider
      * @param list<string> $order
      */
+    #[DataProvider('moveProvider')]
     public function testAStepMovesWhereThePositionPutsIt(string $step, string $to, array $order, int $from, int $position): void
     {
         $moved = $this->stepNamed($step);
@@ -103,9 +104,8 @@ class WorkflowStepWriteMoveRemoveTest extends DbTestCase
      * is a MOVED change with from === to, so the summary says where the step
      * stays (STAYS) instead of calling it unchanged like an edit that
      * changed nothing.
-     *
-     * @dataProvider stayProvider
      */
+    #[DataProvider('stayProvider')]
     public function testAMoveToWhereTheStepStandsWritesNothing(string $step, string $to): void
     {
         $stays = $this->stepNamed($step);
@@ -302,9 +302,8 @@ class WorkflowStepWriteMoveRemoveTest extends DbTestCase
     /**
      * Regression guard: removing a step left the routes of other steps
      * pointing at it; a run that reached such a route ended there.
-     *
-     * @dataProvider routeProvider
      */
+    #[DataProvider('routeProvider')]
     public function testRemovingAStepThatAnotherStepRoutesToIsRefused(string $route): void
     {
         $this->deploy->name = 'Deploy "prod"';

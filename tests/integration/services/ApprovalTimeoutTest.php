@@ -17,6 +17,7 @@ use app\services\ApprovalSettlement;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Approval timeouts (ApprovalService::processTimeouts(), settled one by one
@@ -131,9 +132,7 @@ class ApprovalTimeoutTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider graceProvider
-     */
+    #[DataProvider('graceProvider')]
     public function testTheGracePeriodEndsAfterAnHour(int $after, string $jobStatus): void
     {
         ['job' => $job, 'request' => $request] = $this->waitingRequest([$this->approverUser()]);

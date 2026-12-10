@@ -12,6 +12,7 @@ use app\models\User;
 use app\tests\integration\controllers\SendsJsonNumbers;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The project_id of POST and PUT /api/v1/inventories. A value that is no
@@ -41,9 +42,7 @@ class InventoriesControllerNumbersTest extends WebControllerTestCase
 
     private const CONTENT = "all:\n  hosts:\n    web1.example.com:\n";
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testACreateWithAProjectIdBeyondTheIntRangeIsRefused(string $number): void
     {
         $this->authenticate($this->createUserWithRole('numbers-inv-create', 'operator'));
@@ -59,9 +58,7 @@ class InventoriesControllerNumbersTest extends WebControllerTestCase
         $this->assertSame([], $problems, 'nothing was logged as a failure');
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAnUpdateWithAProjectIdBeyondTheIntRangeIsRefused(string $number): void
     {
         $operator = $this->createUserWithRole('numbers-inv-update', 'operator');
@@ -103,9 +100,7 @@ class InventoriesControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noProjectIdProvider
-     */
+    #[DataProvider('noProjectIdProvider')]
     public function testAnUpdateWithAValueThatIsNoProjectIdIsRefused(string $value): void
     {
         $operator = $this->createUserWithRole('numbers-inv-other', 'operator');
@@ -141,9 +136,7 @@ class InventoriesControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider takenAsBeforeProvider
-     */
+    #[DataProvider('takenAsBeforeProvider')]
     public function testACreateTakesAProjectIdAsBefore(string $value, bool $inTheProject): void
     {
         $operator = $this->createUserWithRole('numbers-inv-valid', 'operator');
@@ -205,9 +198,8 @@ class InventoriesControllerNumbersTest extends WebControllerTestCase
      * The order the class docblock states: on PUT the stored inventory's
      * access check comes before those 422s, so a caller who may not change
      * the inventory gets 403 whatever the body holds, and nothing is written.
-     *
-     * @dataProvider refusedBodyProvider
      */
+    #[DataProvider('refusedBodyProvider')]
     public function testAnUpdateByACallerWhoMayNotChangeTheInventoryIs403First(string $value): void
     {
         $owner = (int)$this->createUser('numbers-inv-team-owner')->id;

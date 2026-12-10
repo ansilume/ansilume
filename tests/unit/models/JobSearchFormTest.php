@@ -7,6 +7,7 @@ namespace app\tests\unit\models;
 use app\models\Job;
 use app\models\JobSearchForm;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for JobSearchForm validation.
@@ -206,9 +207,8 @@ class JobSearchFormTest extends TestCase
      * the date rule; one with a NUL byte answered 500 on every version (see
      * below). The dates are trimmed first: such a date is empty, as an
      * empty one is, on every version.
-     *
-     * @dataProvider whitespaceOnlyDateProvider
      */
+    #[DataProvider('whitespaceOnlyDateProvider')]
     public function testRegressionAWhitespaceOnlyDateIsEmpty(string $value): void
     {
         $form = new JobSearchForm();

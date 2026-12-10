@@ -11,6 +11,7 @@ use app\models\Project;
 use app\services\JobTemplateInventoryOptions;
 use app\services\JobTemplateRuleAssignment;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The inventories the job template form offers, and its two hints:
@@ -95,9 +96,8 @@ class JobTemplateInventoryOptionsTest extends TestCase
     /**
      * An inventory counts as gated as the template lock counts it: its
      * approval_rule_id is a positive ID.
-     *
-     * @dataProvider ruleIdProvider
      */
+    #[DataProvider('ruleIdProvider')]
     public function testOnlyAPositiveRuleIdGatesAnInventory(mixed $ruleId, bool $gated): void
     {
         $rule = $gated ? $this->rule(self::CHANGE_BOARD_ID, 'Change board') : null;
@@ -233,9 +233,7 @@ class JobTemplateInventoryOptionsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider hintProvider
-     */
+    #[DataProvider('hintProvider')]
     public function testTheHintSaysWhenInventoriesWithARuleWereLeftOut(bool $mayAssign, bool $changeLocked, bool $gatedExists, bool $hint): void
     {
         $inventories = $gatedExists
@@ -290,9 +288,7 @@ class JobTemplateInventoryOptionsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider noRuleHintProvider
-     */
+    #[DataProvider('noRuleHintProvider')]
     public function testNoRuleHintWithoutARuleOfTheInventory(string $case): void
     {
         $inventory = match ($case) {

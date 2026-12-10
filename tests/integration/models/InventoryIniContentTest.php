@@ -12,6 +12,7 @@ use app\services\InventoryRuleAssignment;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\services\InventoryWriteFixtures;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The YAML check of a static inventory's content (Inventory::validateYaml())
@@ -73,9 +74,9 @@ class InventoryIniContentTest extends WebControllerTestCase
      * Regression (API-5): a stored INI inventory is valid as long as its
      * content stays what is stored.
      *
-     * @dataProvider unchangedContentProvider
      * @param callable(Inventory): void $change
      */
+    #[DataProvider('unchangedContentProvider')]
     public function testRegressionAStoredIniInventoryWasInvalidWhateverChanged(callable $change): void
     {
         $inventory = $this->iniInventory();
@@ -112,9 +113,9 @@ class InventoryIniContentTest extends WebControllerTestCase
      * Content a request brings must still be a YAML mapping, and so must
      * the content of an inventory that becomes static.
      *
-     * @dataProvider newContentProvider
      * @param callable(Inventory): void $change
      */
+    #[DataProvider('newContentProvider')]
     public function testNewOrChangedContentMustBeAYamlMapping(callable $change, string $error): void
     {
         $inventory = $this->iniInventory();

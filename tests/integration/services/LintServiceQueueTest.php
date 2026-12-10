@@ -13,6 +13,7 @@ use app\tests\integration\DbTestCase;
 use app\tests\integration\RecordingQueue;
 use app\tests\integration\RestoresComponents;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The queued state of lint (LintService): a request marks the record
@@ -165,9 +166,8 @@ class LintServiceQueueTest extends DbTestCase
      * The compare rule of a run's UPDATE: a mark no newer than the time the
      * run serves up to is cleared, a newer one stays; the result is stored
      * either way.
-     *
-     * @dataProvider marks
      */
+    #[DataProvider('marks')]
     public function testARunClearsOnlyTheMarksItServes(?int $mark, int $servedUpTo, ?int $left): void
     {
         $template = $this->template();

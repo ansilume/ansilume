@@ -26,6 +26,7 @@ use app\tests\integration\services\RecordingNotificationDispatcher;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\NotFoundHttpException;
 use yii\web\UnauthorizedHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * required_by, inventory_id and inventory_name of /api/v1/approvals: what
@@ -86,9 +87,8 @@ class ApprovalsGateFieldsApiTest extends WebControllerTestCase
      * its job was launched with (none for the placeholder of an approval
      * step), right after approval_rule_id: the list, the detail, and the
      * answers of approve and of reject.
-     *
-     * @dataProvider requiredByProvider
      */
+    #[DataProvider('requiredByProvider')]
     public function testEveryAnswerSaysWhatRequiredTheRequest(string $requiredBy): void
     {
         [$approved, $fields] = $this->launchedRequest($requiredBy);
@@ -215,9 +215,7 @@ class ApprovalsGateFieldsApiTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider endpointProvider
-     */
+    #[DataProvider('endpointProvider')]
     public function testWithoutAValidTokenTheAnswerIs401(string $action, string $verb): void
     {
         [$request] = $this->launchedRequest('inventory');
@@ -239,9 +237,8 @@ class ApprovalsGateFieldsApiTest extends WebControllerTestCase
      * A user without the endpoint's permission (approval.view to read,
      * approval.decide to vote) gets 403 before anything is read or written:
      * one without any role, and a viewer, who may read but not vote.
-     *
-     * @dataProvider endpointProvider
      */
+    #[DataProvider('endpointProvider')]
     public function testWithoutThePermissionTheAnswerIs403(string $action, string $verb): void
     {
         [$request] = $this->launchedRequest('inventory');
@@ -294,9 +291,7 @@ class ApprovalsGateFieldsApiTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider oneRequestProvider
-     */
+    #[DataProvider('oneRequestProvider')]
     public function testAnUnknownRequestIs404(string $action, string $verb): void
     {
         $this->bearerOf($this->admin);

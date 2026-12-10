@@ -275,7 +275,7 @@ final class E2eWorkflowWaitSeeder
             ->where(['workflow_job_id' => $runIds])
             ->andWhere(['not', ['job_id' => null]])
             ->column();
-        self::deleteJobs(array_map('intval', $jobIds));
+        self::deleteJobs(array_values(array_map('intval', $jobIds)));
         // The executions go with their run.
         WorkflowJob::deleteAll(['id' => $runIds]);
     }
@@ -383,9 +383,9 @@ final class E2eWorkflowWaitSeeder
      */
     private function seedUnreachableJob(int $userId, int $jobTemplateId): string
     {
-        self::deleteJobs(array_map('intval', Job::find()->select('id')
+        self::deleteJobs(array_values(array_map('intval', Job::find()->select('id')
             ->where(['execution_command' => self::UNREACHABLE_JOB])
-            ->column()));
+            ->column())));
 
         $finishedAt = time() - 60;
         $job = new Job();

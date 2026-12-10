@@ -23,6 +23,7 @@ use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Event;
 use yii\db\BaseActiveRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowCancellationService::cancelRun(): the run is claimed first, its
@@ -253,9 +254,8 @@ class WorkflowCancellationServiceTest extends DbTestCase
     /**
      * A finished run is not canceled, and nothing is written, also when the
      * caller's model still shows it running.
-     *
-     * @dataProvider finishedRunProvider
      */
+    #[DataProvider('finishedRunProvider')]
     public function testAFinishedRunIsNotCanceled(string $status): void
     {
         $flow = $this->runAtApprovalStep();
@@ -370,9 +370,7 @@ class WorkflowCancellationServiceTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider wrongReasonProvider
-     */
+    #[DataProvider('wrongReasonProvider')]
     public function testAReasonARunIsNotCanceledForIsRefused(string $reason): void
     {
         $flow = $this->runAtApprovalStep();

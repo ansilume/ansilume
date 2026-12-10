@@ -482,11 +482,11 @@ class WorkflowTemplateController extends BaseController
         if ($filter === null) {
             return null;
         }
-        return array_map('intval', WorkflowTemplate::find()
+        return array_values(array_map('intval', WorkflowTemplate::find()
             ->select('workflow_template.id')
             ->andWhere(['workflow_template.id' => $dataProvider->getKeys()])
             ->andWhere($filter)
-            ->column());
+            ->column()));
     }
 
     /**

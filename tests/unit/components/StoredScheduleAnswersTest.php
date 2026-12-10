@@ -8,6 +8,7 @@ use app\components\StoredScheduleAnswers;
 use app\components\SurveySecretException;
 use app\components\SurveySecrets;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The password answers a schedule has stored: sealed ones, and plain ones
@@ -117,9 +118,7 @@ class StoredScheduleAnswersTest extends TestCase
         return ['null' => [null], 'empty' => [''], 'a JSON number' => ['5'], 'invalid JSON' => ['{not json']];
     }
 
-    /**
-     * @dataProvider extraVarsWithoutKeysProvider
-     */
+    #[DataProvider('extraVarsWithoutKeysProvider')]
     public function testExtraVarsWithoutKeysHoldNoPlainAnswer(?string $extraVars): void
     {
         $answers = new StoredScheduleAnswers($extraVars, null, self::NAMES);

@@ -462,7 +462,7 @@ class JobClaimService extends Component
         /** @var Project|null $project */
         $project = Project::findOne($payload['project_id'] ?? 0);
         return [
-            'scm_type' => $project?->scm_type ?? Project::SCM_TYPE_MANUAL,
+            'scm_type' => $project->scm_type ?? Project::SCM_TYPE_MANUAL,
             'scm_url' => $project?->scm_url,
             'scm_branch' => $project?->scm_branch,
             // Resolve the project-level SCM credential so the runner can

@@ -12,6 +12,7 @@ use app\models\Job;
 use app\models\JobTemplate;
 use app\models\JobTemplateVaultCheck;
 use app\tests\integration\controllers\WebControllerTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Jobs API: launching by job_template_id (the documented field), the
@@ -88,9 +89,9 @@ class JobsControllerCredentialsTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider missingTemplateIdProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('missingTemplateIdProvider')]
     public function testLaunchWithoutATemplateIdIs422(array $body): void
     {
         $this->setBody($body);

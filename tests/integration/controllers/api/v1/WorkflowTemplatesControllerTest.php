@@ -23,6 +23,7 @@ use yii\base\Event;
 use yii\base\ModelEvent;
 use yii\db\ActiveRecord;
 use yii\web\NotFoundHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * API v1 workflow templates.
@@ -297,9 +298,8 @@ class WorkflowTemplatesControllerTest extends WebControllerTestCase
     /**
      * Every step is validated before anything is written: no template, no
      * step of the request may remain.
-     *
-     * @dataProvider invalidStepsProvider
      */
+    #[DataProvider('invalidStepsProvider')]
     public function testCreateRejectsAnInvalidStepWithoutWritingAnything(mixed $steps, string $message): void
     {
         $s = $this->teamScope();
@@ -526,9 +526,7 @@ class WorkflowTemplatesControllerTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider rejectedUpdateProvider
-     */
+    #[DataProvider('rejectedUpdateProvider')]
     public function testARejectedUpdateLeavesTheStepsIntact(string $case, int $status): void
     {
         $s = $this->teamScope();
@@ -644,9 +642,8 @@ class WorkflowTemplatesControllerTest extends WebControllerTestCase
      * API then answered in a shape its schema does not have. A create and an
      * update answer 422 now, in the words of the list's errors
      * (steps[<n>]: ...), and write nothing.
-     *
-     * @dataProvider noMappingProvider
      */
+    #[DataProvider('noMappingProvider')]
     public function testRegressionAStepsListWithAMappingOfAnotherShapeIs422(mixed $mapping): void
     {
         $s = $this->teamScope();
@@ -764,9 +761,8 @@ class WorkflowTemplatesControllerTest extends WebControllerTestCase
      * (waiting_for) and the approval request it waits for
      * (approval_request_id): an approval step's or a gated job step's, as
      * the run page shows them.
-     *
-     * @dataProvider startStepProvider
      */
+    #[DataProvider('startStepProvider')]
     public function testTheLaunchSaysWhatTheRunWaitsFor(string $start, string $waitingFor): void
     {
         $s = $this->teamScope();

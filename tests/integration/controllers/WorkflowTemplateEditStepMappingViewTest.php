@@ -11,6 +11,7 @@ use app\services\WorkflowStepFormView;
 use app\services\WorkflowTemplatePage;
 use app\tests\integration\TeamScopeFixtures;
 use yii\helpers\Html;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The variable mapping on the page that edits a step
@@ -53,9 +54,8 @@ class WorkflowTemplateEditStepMappingViewTest extends WebControllerTestCase
      * '[]' or '{}', its way of storing none, showed "Variable mapping
      * (change it through the API):" with [] or {}, as if the step had a
      * mapping. The API answers [] for it and runs map nothing from it.
-     *
-     * @dataProvider noMappingProvider
      */
+    #[DataProvider('noMappingProvider')]
     public function testRegressionAStepWithoutAMappingShowsNone(?string $stored): void
     {
         $step = $this->deployStep($stored);
@@ -81,9 +81,8 @@ class WorkflowTemplateEditStepMappingViewTest extends WebControllerTestCase
 
     /**
      * A step with a mapping shows it as stored, read-only and encoded.
-     *
-     * @dataProvider mappingProvider
      */
+    #[DataProvider('mappingProvider')]
     public function testAStepWithAMappingShowsItReadOnly(string $stored): void
     {
         $step = $this->deployStep($stored);

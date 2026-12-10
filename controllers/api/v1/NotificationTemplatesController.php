@@ -9,6 +9,7 @@ use app\components\NotificationTestVariables;
 use app\models\AuditLog;
 use app\models\NotificationDelivery;
 use app\models\NotificationTemplate;
+use app\models\User;
 use app\services\notification\NotificationIdentity;
 use app\services\notification\NotificationTemplateBody;
 use app\services\notification\NotificationTemplateResource;
@@ -188,7 +189,8 @@ class NotificationTemplatesController extends BaseApiController
     public function actionTest(int $id): array
     {
         $model = $this->findModel($id);
-        $launchedBy = \Yii::$app->user->identity?->username ?? NotificationTestVariables::NO_USER;
+        $identity = \Yii::$app->user->identity;
+        $launchedBy = $identity instanceof User ? $identity->username : NotificationTestVariables::NO_USER;
 
         try {
             // The event asks the template's channel which events it sends.

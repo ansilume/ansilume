@@ -6,6 +6,7 @@ namespace app\tests\unit\docker;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The deploy role (deploy/roles/ansilume) renders its own compose file,
@@ -82,10 +83,10 @@ class DeployRoleComposeTest extends TestCase
      * remove_orphans would remove its services. Regression found in review:
      * only docker-compose.override.yml was kept.
      *
-     * @dataProvider overrideProvider
      * @param list<string> $present
      * @param list<string> $files
      */
+    #[DataProvider('overrideProvider')]
     public function testAnOverrideOfTheOperatorStaysPartOfTheStack(array $present, array $files): void
     {
         $tasks = $this->tasks('tasks/main.yaml');
@@ -143,9 +144,8 @@ class DeployRoleComposeTest extends TestCase
 
     /**
      * Regression: ghcr.io/ansilume/ansilume:v2.12.1 and :main do not exist.
-     *
-     * @dataProvider imageTagProvider
      */
+    #[DataProvider('imageTagProvider')]
     public function testRegressionPrebuiltImagesHaveTheTagsTheReleasePushes(string $version, string $tag): void
     {
         $services = $this->renderDeployTemplate(true, ['ansilume_version' => $version])['services'];
@@ -213,9 +213,8 @@ class DeployRoleComposeTest extends TestCase
      * schedule-runner and queue-worker got an empty depends_on, which
      * Compose refuses ("services.app.depends_on must be a array"). The
      * notification-worker waits for the same services.
-     *
-     * @dataProvider backendProvider
      */
+    #[DataProvider('backendProvider')]
     public function testRegressionEveryDependencyListNamesAService(bool $prebuilt, bool $db, bool $redis): void
     {
         $services = $this->renderDeployTemplate($prebuilt, ['ansilume_db_local' => $db, 'ansilume_redis_local' => $redis])['services'];

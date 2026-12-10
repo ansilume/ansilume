@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace app\controllers\api\v1;
 
 use app\controllers\api\v1\traits\ApiTeamScopingTrait;
+use app\controllers\api\v1\traits\OneVerbPerActionTrait;
 use app\models\JobTemplate;
 use app\models\WorkflowTemplate;
 use app\services\TriggerTokenService;
 use app\services\WorkflowAccessChecker;
-use yii\filters\VerbFilter;
-use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
 
 /**
@@ -38,6 +37,7 @@ use yii\web\NotFoundHttpException;
 class TriggerTokensController extends BaseApiController
 {
     use ApiTeamScopingTrait;
+    use OneVerbPerActionTrait;
 
     /**
      * The one verb each action takes.
@@ -49,30 +49,9 @@ class TriggerTokensController extends BaseApiController
         'revoke-for-workflow-template' => ['DELETE'],
     ];
 
-    public function behaviors(): array
+    protected function actionVerbs(): array
     {
-        $behaviors = parent::behaviors();
-        // After the content negotiator, so that a 405 is JSON.
-        $behaviors['verbs'] = ['class' => VerbFilter::class, 'actions' => self::VERBS];
-
-        return $behaviors;
-    }
-
-    /**
-     * The verb filter throws MethodNotAllowedHttpException, which the error
-     * handler would render in the framework's shape; answer it in the API's
-     * shape instead, as the access rules answer 403. The filter has already
-     * set the Allow header to the action's verb, which its message names.
-     */
-    public function beforeAction($action): bool
-    {
-        try {
-            return parent::beforeAction($action);
-        } catch (MethodNotAllowedHttpException $e) {
-            \Yii::$app->response->data = $this->error($e->getMessage(), 405);
-
-            return false;
-        }
+        return self::VERBS;
     }
 
     protected function apiAccessRules(): array

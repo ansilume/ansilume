@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\WorkflowStepPosition;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * WorkflowStepPosition (contract C2): the factories and accessors, and how
@@ -75,9 +76,9 @@ class WorkflowStepPositionTest extends TestCase
     }
 
     /**
-     * @dataProvider webAddProvider
      * @param list<int|string|null>|null $expected
      */
+    #[DataProvider('webAddProvider')]
     public function testTheAddFormTakesItsValuesAndDefaultsToTheEnd(mixed $value, ?array $expected): void
     {
         $this->assertSame($expected, self::shape(WorkflowStepPosition::fromWeb($value, false)));
@@ -99,9 +100,9 @@ class WorkflowStepPositionTest extends TestCase
     }
 
     /**
-     * @dataProvider webEditProvider
      * @param list<int|string|null>|null $expected
      */
+    #[DataProvider('webEditProvider')]
     public function testTheEditFormTakesItsValuesAndDefaultsToKeep(mixed $value, ?array $expected): void
     {
         $this->assertSame($expected, self::shape(WorkflowStepPosition::fromWeb($value, true)));
@@ -153,9 +154,7 @@ class WorkflowStepPositionTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider webRefusedProvider
-     */
+    #[DataProvider('webRefusedProvider')]
     public function testAnyOtherWebValueIsRefusedOnAddAndEdit(mixed $value): void
     {
         $this->assertSame(WorkflowStepPosition::FORM_INVALID, WorkflowStepPosition::fromWeb($value, false), 'add');
@@ -189,10 +188,10 @@ class WorkflowStepPositionTest extends TestCase
     }
 
     /**
-     * @dataProvider apiAcceptedProvider
      * @param array<string, mixed> $body
      * @param list<int|string|null> $expected
      */
+    #[DataProvider('apiAcceptedProvider')]
     public function testAnApiAddOrUpdateTakesAPositionOrAnAfterStepId(array $body, array $expected): void
     {
         $this->assertSame($expected, self::shape(WorkflowStepPosition::fromApi($body, true)), 'create');
@@ -213,9 +212,9 @@ class WorkflowStepPositionTest extends TestCase
     }
 
     /**
-     * @dataProvider apiNeitherProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('apiNeitherProvider')]
     public function testAnApiBodyWithoutAPositionAddsAtTheEndAndUpdatesInPlace(array $body): void
     {
         $this->assertSame(self::END, self::shape(WorkflowStepPosition::fromApi($body, true)), 'create');
@@ -236,9 +235,9 @@ class WorkflowStepPositionTest extends TestCase
     }
 
     /**
-     * @dataProvider apiBothProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('apiBothProvider')]
     public function testAnApiBodyWithPositionAndAfterStepIdIsRefused(array $body): void
     {
         $this->assertSame(WorkflowStepPosition::BOTH_GIVEN, WorkflowStepPosition::fromApi($body, true), 'create');
@@ -280,9 +279,7 @@ class WorkflowStepPositionTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidPositionProvider
-     */
+    #[DataProvider('invalidPositionProvider')]
     public function testAnApiPositionOtherThanStartEndOrAWholeNumberFromOneIsRefused(mixed $position): void
     {
         $this->assertSame(WorkflowStepPosition::POSITION_INVALID, WorkflowStepPosition::fromApi(['position' => $position], true), 'create');
@@ -316,9 +313,7 @@ class WorkflowStepPositionTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidAfterStepIdProvider
-     */
+    #[DataProvider('invalidAfterStepIdProvider')]
     public function testAnApiAfterStepIdOtherThanAWholeNumberFromOneIsRefused(mixed $stepId): void
     {
         $this->assertSame(WorkflowStepPosition::AFTER_INVALID, WorkflowStepPosition::fromApi(['after_step_id' => $stepId], true), 'create');
@@ -346,10 +341,10 @@ class WorkflowStepPositionTest extends TestCase
     }
 
     /**
-     * @dataProvider moveAcceptedProvider
      * @param array<string, mixed> $body
      * @param list<int|string|null> $expected
      */
+    #[DataProvider('moveAcceptedProvider')]
     public function testAnApiMoveTakesExactlyOneOfItsThreeKeys(array $body, array $expected): void
     {
         $this->assertSame($expected, self::shape(WorkflowStepPosition::fromApiMove($body)));
@@ -373,9 +368,9 @@ class WorkflowStepPositionTest extends TestCase
     }
 
     /**
-     * @dataProvider moveNeedsOneProvider
      * @param array<string, mixed> $body
      */
+    #[DataProvider('moveNeedsOneProvider')]
     public function testAnApiMoveWithNoneOrSeveralOfItsKeysIsRefused(array $body): void
     {
         $this->assertSame(WorkflowStepPosition::MOVE_NEEDS_ONE, WorkflowStepPosition::fromApiMove($body));
@@ -393,9 +388,9 @@ class WorkflowStepPositionTest extends TestCase
     }
 
     /**
-     * @dataProvider directionProvider
      * @param list<int|string|null> $expected
      */
+    #[DataProvider('directionProvider')]
     public function testADirectionIsUpOrDown(mixed $direction, array $expected): void
     {
         $this->assertSame($expected, self::shape(WorkflowStepPosition::fromDirection($direction)), 'web');
@@ -424,9 +419,7 @@ class WorkflowStepPositionTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidDirectionProvider
-     */
+    #[DataProvider('invalidDirectionProvider')]
     public function testAnyOtherDirectionIsRefused(mixed $direction): void
     {
         $this->assertSame(WorkflowStepPosition::DIRECTION_INVALID, WorkflowStepPosition::fromDirection($direction), 'web');

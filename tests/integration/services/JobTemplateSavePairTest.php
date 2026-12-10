@@ -15,6 +15,7 @@ use app\services\JobTemplateRuleAssignment;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
 use yii\base\Model;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The persist veto of a job template save
@@ -74,9 +75,8 @@ class JobTemplateSavePairTest extends WebControllerTestCase
      * column it changes, so after another admin's change of the other column
      * the template stored two different rules, and every launch of it was
      * refused (JobLaunchService::RULES_DIFFER).
-     *
-     * @dataProvider otherColumnProvider
      */
+    #[DataProvider('otherColumnProvider')]
     public function testRegressionAnotherAdminsChangeOfTheOtherColumnWasNotChecked(string $order): void
     {
         $adminId = (int)$this->admin->id;
@@ -116,9 +116,8 @@ class JobTemplateSavePairTest extends WebControllerTestCase
      * The pair the save stores decides, not the pair the request loaded: the
      * own rule another admin gave the template after the load stays, and a
      * re-point to an inventory with the same rule, or with none, is saved.
-     *
-     * @dataProvider keptOwnRuleProvider
      */
+    #[DataProvider('keptOwnRuleProvider')]
     public function testAnOwnRuleGivenAfterTheLoadStaysWhenTheRepointMatchesIt(bool $sameRule): void
     {
         $adminId = (int)$this->admin->id;
@@ -234,9 +233,8 @@ class JobTemplateSavePairTest extends WebControllerTestCase
      * IntegrityException (SQLSTATE 23000, driver error 1452) and so HTTP
      * 500, although the share-locked read had found no row for it. Now the
      * save is refused with the validation error, and nothing is written.
-     *
-     * @dataProvider deletedInventoryProvider
      */
+    #[DataProvider('deletedInventoryProvider')]
     public function testRegressionAnInventoryDeletedWhileTheSaveRanFailedOnTheForeignKey(string $change, string $role): void
     {
         $adminId = (int)$this->admin->id;

@@ -14,6 +14,7 @@ use app\services\WorkflowStepChangeRefusedException;
 use app\tests\integration\services\WorkflowStepWriteFixtures;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Rule 12 on the template page, checked again under the lock: giving a job
@@ -69,9 +70,8 @@ final class WorkflowStepGatedTemplateRaceTest extends WebControllerTestCase
      * which is for admins. Now the write path checks it again under the
      * lock: 403 with the policy's text, nothing written, no audit entry, no
      * flash.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testRegressionAJobTemplateGatedMeanwhileStopsTheChange(string $path): void
     {
         $workflow = $this->workflow();
@@ -105,9 +105,8 @@ final class WorkflowStepGatedTemplateRaceTest extends WebControllerTestCase
     /**
      * An admin may give a job step a gated job template: the same race
      * changes the steps for an admin.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testAnAdminChangesTheStepsInTheSameRace(string $path): void
     {
         $workflow = $this->workflow();
@@ -129,9 +128,8 @@ final class WorkflowStepGatedTemplateRaceTest extends WebControllerTestCase
     /**
      * Without the race, the same requests change the steps for the member:
      * the refusal above is the check under the lock.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testWithoutTheRaceTheMemberChangesTheSteps(string $path): void
     {
         $workflow = $this->workflow();

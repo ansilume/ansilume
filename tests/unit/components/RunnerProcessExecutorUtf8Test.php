@@ -8,6 +8,7 @@ use app\components\OutputMasker;
 use app\components\RunnerHttpClient;
 use app\components\RunnerProcessExecutor;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Job output is read in 8192-byte chunks, which can end inside a UTF-8
@@ -66,9 +67,8 @@ class RunnerProcessExecutorUtf8Test extends TestCase
     /**
      * Every chunk is posted, the content is intact and the sequence numbers
      * are consecutive.
-     *
-     * @dataProvider cutCharacterProvider
      */
+    #[DataProvider('cutCharacterProvider')]
     public function testAChunkThatEndsInsideACharacterIsPostedWholeAndInOrder(string $character, int $cut): void
     {
         $before = str_repeat('a', self::CHUNK - $cut);
@@ -101,9 +101,8 @@ class RunnerProcessExecutorUtf8Test extends TestCase
     /**
      * A chunk that ends right after a character is posted as it is; nothing
      * is held back.
-     *
-     * @dataProvider wholeCharacterProvider
      */
+    #[DataProvider('wholeCharacterProvider')]
     public function testAChunkThatEndsAfterAWholeCharacterIsPostedAtOnce(string $character): void
     {
         $first = str_repeat('a', self::CHUNK - strlen($character)) . $character;
@@ -205,7 +204,7 @@ class RunnerProcessExecutorUtf8Test extends TestCase
     public function testTheEndOfTheOutputComesBeforeTheTimeoutLine(): void
     {
         $posts = [];
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('post')->willReturnCallback(static function (string $path, array $body) use (&$posts): array {
             $posts[] = $body;
 

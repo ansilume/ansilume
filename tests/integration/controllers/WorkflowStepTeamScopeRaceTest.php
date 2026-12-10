@@ -17,6 +17,7 @@ use app\services\WorkflowStepChangeRefusedException;
 use app\tests\integration\services\WorkflowStepWriteFixtures;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The team scope of the template page's step changes, checked again under
@@ -79,9 +80,8 @@ final class WorkflowStepTeamScopeRaceTest extends WebControllerTestCase
      * check before the lock refuses the same user with
      * BaseController::MODIFY_FORBIDDEN. It answers that text now, on every
      * web path.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testRegressionAStepOfAViewOnlyProjectAddedMeanwhileStopsTheChange(string $path): void
     {
         $e = $this->refusedMeanwhile(
@@ -102,9 +102,8 @@ final class WorkflowStepTeamScopeRaceTest extends WebControllerTestCase
      * between the member's checks and the lock, which locks the steps for
      * the member (rule 12): the page says so in the policy's words, and
      * nothing of the member's change is written.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testAWorkflowLockedMeanwhileKeepsThePolicysText(string $path): void
     {
         $e = $this->refusedMeanwhile(
@@ -125,9 +124,8 @@ final class WorkflowStepTeamScopeRaceTest extends WebControllerTestCase
     /**
      * Without a step added meanwhile, the same requests change the steps for
      * the member: the refusal above is the check under the lock.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testWithoutTheRaceTheMemberChangesTheSteps(string $path): void
     {
         $workflow = $this->workflow();

@@ -255,7 +255,6 @@ final class ChannelDefinition
             }
         }
 
-        /** @var list<string> $keys */
         return $keys;
     }
 
@@ -276,7 +275,6 @@ final class ChannelDefinition
             }
         }
 
-        /** @var array<string, string> $boundTo */
         return $boundTo;
     }
 

@@ -16,6 +16,7 @@ use app\services\WorkflowLaunchRejectedException;
 use app\tests\integration\CountsQueries;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The workflow pre-flight (ApproverEligibility::workflowLaunchRefusal())
@@ -174,9 +175,8 @@ class ApproverEligibilityInventoryGateTest extends DbTestCase
      * A job step whose gating rule is gone can never be approved, whether
      * it was the template's own rule or its inventory's. Only data written
      * without the foreign keys names a rule that does not exist.
-     *
-     * @dataProvider sources
      */
+    #[DataProvider('sources')]
     public function testAJobStepWhoseRuleIsGoneRefusesTheLaunch(string $source): void
     {
         $launcher = $this->operator('launcher');

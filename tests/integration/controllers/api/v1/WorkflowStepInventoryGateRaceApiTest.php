@@ -14,6 +14,7 @@ use app\services\ApprovalRuleAssignmentPolicy;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\services\InventoryGatedStepFixtures;
 use app\tests\integration\services\WorkflowStepWriteFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Rule 12 in the API for job templates gated through their inventory
@@ -103,9 +104,8 @@ final class WorkflowStepInventoryGateRaceApiTest extends WebControllerTestCase
      * the API (per-step POST and PUT, and the "steps" list of POST and PUT
      * /workflow-templates), which is for admins (rule 12). Now the request
      * answers 403 with the policy's text, and nothing is written.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testRegressionAnOperatorGaveAJobStepAJobTemplateGatedThroughItsInventory(string $path): void
     {
         $this->giveInventoryRule((int)$this->s['open']->inventory_id, $this->ruleId);
@@ -168,9 +168,8 @@ final class WorkflowStepInventoryGateRaceApiTest extends WebControllerTestCase
      * that an admin gave its inventory between the caller's checks and the
      * lock, or an inventory with a rule that an admin gave it, stops the
      * change: 403 with the policy's text, nothing written, no audit entry.
-     *
-     * @dataProvider raceProvider
      */
+    #[DataProvider('raceProvider')]
     public function testAJobTemplateGatedThroughItsInventoryMeanwhileStopsTheChange(string $path, string $race): void
     {
         $workflow = $this->workflow();
@@ -196,9 +195,8 @@ final class WorkflowStepInventoryGateRaceApiTest extends WebControllerTestCase
      * An admin may give a job step such a job template: the same race
      * writes the steps for an admin, and the answer gives the step its
      * closed gate, as for any gated job step.
-     *
-     * @dataProvider raceProvider
      */
+    #[DataProvider('raceProvider')]
     public function testAnAdminChangesTheStepsInTheSameRace(string $path, string $race): void
     {
         $workflow = $this->workflow();
@@ -216,9 +214,8 @@ final class WorkflowStepInventoryGateRaceApiTest extends WebControllerTestCase
     /**
      * Without the race, the same requests change the steps for the member:
      * the refusals above are the gate of the inventory.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testWithoutTheRaceTheMemberChangesTheSteps(string $path): void
     {
         $workflow = $this->workflow();
@@ -235,9 +232,8 @@ final class WorkflowStepInventoryGateRaceApiTest extends WebControllerTestCase
      * A job template on a gated inventory that the caller cannot see answers
      * as any job template they cannot see (422, not found): a 403 would tell
      * that its inventory has an approval rule.
-     *
-     * @dataProvider pathProvider
      */
+    #[DataProvider('pathProvider')]
     public function testAJobTemplateOnAGatedInventoryTheCallerCannotSeeIsNotFound(string $path): void
     {
         $foreign = (int)$this->s['foreign']->id;

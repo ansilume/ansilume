@@ -81,10 +81,10 @@ class WebhookTest extends TestCase
      */
     private function makeWebhook(array $attrs = []): Webhook
     {
-        $w = $this->getMockBuilder(Webhook::class)
+        $w = $this->getStubBuilder(Webhook::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $w->method('attributes')->willReturn(
             ['id', 'name', 'url', 'events', 'secret', 'enabled', 'created_by', 'created_at', 'updated_at']
         );

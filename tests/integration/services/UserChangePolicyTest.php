@@ -15,6 +15,7 @@ use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\CountsQueries;
 use app\tests\integration\TeamScopeFixtures;
 use yii\rbac\DbManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * UserChangePolicy decides who may change or delete which user: a
@@ -242,8 +243,8 @@ final class UserChangePolicyTest extends WebControllerTestCase
      *
      * @param list<array<string, string>> $memberTeams
      * @param list<array<string, string>> $managerTeams
-     * @dataProvider teamAccessProvider
      */
+    #[DataProvider('teamAccessProvider')]
     public function testAUserManagerChangesATeamMemberOnlyWithAtLeastTheMembersAccess(array $memberTeams, array $managerTeams, bool $expected): void
     {
         $admin = $this->userWithRoles('change-team-admin', ['admin']);

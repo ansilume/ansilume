@@ -19,6 +19,7 @@ use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Team scoping of the schedule pages: a schedule may only point at a job
@@ -47,9 +48,7 @@ class ScheduleControllerActionTest extends WebControllerTestCase
         return ['the team\'s project' => ['own'], 'an open project' => ['open']];
     }
 
-    /**
-     * @dataProvider templateTheUserMayOperateProvider
-     */
+    #[DataProvider('templateTheUserMayOperateProvider')]
     public function testCreateSchedulesATemplateTheUserMayOperate(string $key): void
     {
         $scope = $this->loggedInScope();
@@ -316,9 +315,7 @@ class ScheduleControllerActionTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider storedIdFormProvider
-     */
+    #[DataProvider('storedIdFormProvider')]
     public function testCreateReportsAnotherTeamsTemplateMissingInEveryIdForm(string $form): void
     {
         $scope = $this->loggedInScope();
@@ -329,9 +326,7 @@ class ScheduleControllerActionTest extends WebControllerTestCase
         $this->assertNull(Schedule::findOne(['name' => $this->scheduleName('form-foreign')]));
     }
 
-    /**
-     * @dataProvider storedIdFormProvider
-     */
+    #[DataProvider('storedIdFormProvider')]
     public function testCreateForbidsATemplateTheTeamOnlyViewsInEveryIdForm(string $form): void
     {
         $scope = $this->loggedInScope();
@@ -346,9 +341,7 @@ class ScheduleControllerActionTest extends WebControllerTestCase
         $this->assertNull(Schedule::findOne(['name' => $this->scheduleName('form-viewed')]));
     }
 
-    /**
-     * @dataProvider storedIdFormProvider
-     */
+    #[DataProvider('storedIdFormProvider')]
     public function testCreateStoresTheTeamsTemplateGivenInEveryIdForm(string $form): void
     {
         $scope = $this->loggedInScope();
@@ -366,9 +359,8 @@ class ScheduleControllerActionTest extends WebControllerTestCase
     /**
      * The attack: an operator repoints the schedule of an open project,
      * which runs as its creator (an admin here), to another team's template.
-     *
-     * @dataProvider storedIdFormProvider
      */
+    #[DataProvider('storedIdFormProvider')]
     public function testUpdateReportsAnotherTeamsTemplateMissingInEveryIdForm(string $form): void
     {
         $scope = $this->loggedInScope();
@@ -385,9 +377,7 @@ class ScheduleControllerActionTest extends WebControllerTestCase
         $this->assertSame((int)$scope['open']->id, $this->storedTemplateId($schedule));
     }
 
-    /**
-     * @dataProvider storedIdFormProvider
-     */
+    #[DataProvider('storedIdFormProvider')]
     public function testUpdateForbidsATemplateTheTeamOnlyViewsInEveryIdForm(string $form): void
     {
         $scope = $this->loggedInScope();
@@ -403,9 +393,7 @@ class ScheduleControllerActionTest extends WebControllerTestCase
         $this->assertSame((int)$scope['open']->id, $this->storedTemplateId($schedule));
     }
 
-    /**
-     * @dataProvider storedIdFormProvider
-     */
+    #[DataProvider('storedIdFormProvider')]
     public function testUpdateStoresTheTeamsTemplateGivenInEveryIdForm(string $form): void
     {
         $scope = $this->loggedInScope();
@@ -434,9 +422,7 @@ class ScheduleControllerActionTest extends WebControllerTestCase
         return ['view' => ['view'], 'update' => ['update'], 'toggle' => ['toggle'], 'delete' => ['delete']];
     }
 
-    /**
-     * @dataProvider pathActionProvider
-     */
+    #[DataProvider('pathActionProvider')]
     public function testAScheduleOfAnotherTeamsDeletedTemplateStaysForbidden(string $action): void
     {
         $scope = $this->loggedInScope();
@@ -627,9 +613,7 @@ class ScheduleControllerActionTest extends WebControllerTestCase
         return ['toggle' => ['toggle'], 'delete' => ['delete']];
     }
 
-    /**
-     * @dataProvider operateActionProvider
-     */
+    #[DataProvider('operateActionProvider')]
     public function testAScheduleOfAProjectTheTeamOnlyViewsCannotBeChanged(string $action): void
     {
         $scope = $this->loggedInScope();

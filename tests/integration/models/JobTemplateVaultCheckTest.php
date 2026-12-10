@@ -9,6 +9,7 @@ use app\models\JobTemplate;
 use app\models\JobTemplateVaultCheck;
 use app\models\Project;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The stored vault check of a job template. Its unopened column is JSON
@@ -49,9 +50,7 @@ class JobTemplateVaultCheckTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider unreadableUnopenedProvider
-     */
+    #[DataProvider('unreadableUnopenedProvider')]
     public function testUnopenedEntriesAreEmptyWhenNothingReadableIsStored(?string $unopened): void
     {
         $this->assertSame([], $this->checkWith($unopened)->unopenedEntries());

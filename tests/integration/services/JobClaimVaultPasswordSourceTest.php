@@ -14,6 +14,7 @@ use app\models\User;
 use app\services\JobClaimService;
 use app\services\JobLaunchService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The claim payload carries the project's vault password source, read when
@@ -128,9 +129,9 @@ class JobClaimVaultPasswordSourceTest extends DbTestCase
     }
 
     /**
-     * @dataProvider auditProvider
      * @param 'ansilume'|'repository' $source
      */
+    #[DataProvider('auditProvider')]
     public function testTheStartAuditRecordsTheModeAndWhetherTheRunnerHonoursIt(?string $capabilities, string $source, bool $supported): void
     {
         $this->setSource($source);

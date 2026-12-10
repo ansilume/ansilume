@@ -22,6 +22,7 @@ use app\services\ldap\FakeLdapClient;
 use app\services\ldap\LdapConfig;
 use app\services\ldap\LdapService;
 use app\tests\integration\controllers\WebControllerTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A superadmin holds every permission in the REST API, also without any
@@ -119,9 +120,8 @@ class ApiSuperadminTest extends WebControllerTestCase
      * regression: a superadmin without RBAC roles got 403 from these
      * endpoints, which an admin may call. The LDAP test knew superadmins
      * already; it is here because its check moved to userCan() as well.
-     *
-     * @dataProvider endpointProvider
      */
+    #[DataProvider('endpointProvider')]
     public function testARolelessSuperadminIsAnsweredAsAnAdmin(string $controller, string $action, string $verb, int $expected): void
     {
         $asAdmin = $this->callPrepared($this->tokenUser(false, 'admin'), $controller, $action, $verb);
@@ -152,9 +152,8 @@ class ApiSuperadminTest extends WebControllerTestCase
      * approval step, whose steps only admins may change (rule 12): a
      * superadmin without RBAC roles passes the gate, the team scope and the
      * policy, as an admin does.
-     *
-     * @dataProvider workflowStepProvider
      */
+    #[DataProvider('workflowStepProvider')]
     public function testARolelessSuperadminChangesTheStepsOfAGatedWorkflow(string $action, string $verb, int $expected): void
     {
         $asAdmin = $this->changeStep($this->tokenUser(false, 'admin'), $action, $verb);

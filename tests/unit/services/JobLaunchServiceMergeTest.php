@@ -94,10 +94,10 @@ class JobLaunchServiceMergeTest extends TestCase
 
     private function makeTemplate(?string $extraVars): JobTemplate
     {
-        $t = $this->getMockBuilder(JobTemplate::class)
+        $t = $this->getStubBuilder(JobTemplate::class)
             ->disableOriginalConstructor()
             ->onlyMethods([])
-            ->getMock();
+            ->getStub();
         // Bypass Yii's __set magic (which needs DB for attribute validation)
         // and write directly into BaseActiveRecord's internal attributes array.
         $ref = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');

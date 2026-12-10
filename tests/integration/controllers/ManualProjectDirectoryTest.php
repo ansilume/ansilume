@@ -24,6 +24,7 @@ use app\tests\integration\TeamScopeFixtures;
 use yii\base\Module;
 use yii\helpers\Html;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The directory of a manual project (local_path) is read by the project
@@ -205,9 +206,8 @@ class ManualProjectDirectoryTest extends WebControllerTestCase
      * Parse Inventory of a file inventory of such a project, with the source
      * path of team A's hosts.yml from there, passed the containment check
      * and answered the host with the variables of team A's group_vars.
-     *
-     * @dataProvider holdingDirectoryProvider
      */
+    #[DataProvider('holdingDirectoryProvider')]
     public function testRegressionParseInventoryOfAManualProjectThatHoldsTheCheckoutsReadsNothing(string $directory, string $sourcePath): void
     {
         if (!(new AnsibleInventoryRunner())->isAvailable()) {

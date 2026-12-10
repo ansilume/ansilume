@@ -12,6 +12,7 @@ use app\models\User;
 use app\tests\integration\controllers\SendsJsonNumbers;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The scm_credential_id of POST and PUT /api/v1/projects reaches the model
@@ -54,9 +55,7 @@ class ProjectsControllerNumbersTest extends WebControllerTestCase
         \Yii::$app->request->headers->set('Authorization', 'Bearer ' . $raw);
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testACreateWithACredentialIdBeyondTheIntRangeIsRefused(string $number): void
     {
         $auditBefore = $this->lastAuditId();
@@ -72,9 +71,7 @@ class ProjectsControllerNumbersTest extends WebControllerTestCase
         $this->assertSame([], $problems, 'nothing was logged as a failure');
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAnUpdateWithACredentialIdBeyondTheIntRangeIsRefused(string $number): void
     {
         $project = $this->projectWithTheCredential();
@@ -114,9 +111,7 @@ class ProjectsControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noCredentialIdProvider
-     */
+    #[DataProvider('noCredentialIdProvider')]
     public function testAnUpdateWithAValueThatIsNoCredentialIdIsRefused(string $value): void
     {
         $project = $this->projectWithTheCredential();
@@ -149,9 +144,7 @@ class ProjectsControllerNumbersTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider takenAsBeforeProvider
-     */
+    #[DataProvider('takenAsBeforeProvider')]
     public function testACreateTakesACredentialIdAsBefore(string $value, bool $withTheCredential): void
     {
         $this->sendJsonText($this->createBody(sprintf($value, $this->credentialId)));

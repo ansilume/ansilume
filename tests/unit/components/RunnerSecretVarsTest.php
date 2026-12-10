@@ -8,6 +8,7 @@ use app\components\RunnerSecretVars;
 use app\tests\unit\TraceArguments;
 use PHPUnit\Framework\TestCase;
 use yii\helpers\FileHelper;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Every job gets a new directory that only the runner's user can open; the
@@ -57,9 +58,9 @@ class RunnerSecretVarsTest extends TestCase
     /**
      * Without answers the command runs as sent and nothing is written.
      *
-     * @dataProvider noAnswersProvider
      * @param array<string, mixed> $payload
      */
+    #[DataProvider('noAnswersProvider')]
     public function testWithoutAnswersNothingIsWritten(array $payload): void
     {
         $vars = new RunnerSecretVars($this->dir);
@@ -230,9 +231,8 @@ class RunnerSecretVarsTest extends TestCase
      * Whatever someone put at the path first (in a shared temp directory
      * anyone can), it is neither reused nor followed nor removed: the job
      * gets no directory, so it fails.
-     *
-     * @dataProvider plantedPathProvider
      */
+    #[DataProvider('plantedPathProvider')]
     public function testAPathThatExistsIsNeverReusedFollowedOrRemoved(string $planted): void
     {
         $path = $this->dir . '/' . RunnerSecretVars::DIRECTORY_PREFIX . getmypid() . '_planted';
@@ -645,9 +645,8 @@ class RunnerSecretVarsTest extends TestCase
      * sweep now takes only that form: every other name is neither removed
      * nor reported, whatever is at it and whoever the runner is. Names of
      * that form beside them still go, or are reported, as before.
-     *
-     * @dataProvider namesTheRunnerNeverCreatesProvider
      */
+    #[DataProvider('namesTheRunnerNeverCreatesProvider')]
     public function testRemoveStaleNeitherRemovesNorReportsNamesTheRunnerNeverCreates(string $kind, string $runner): void
     {
         $dead = $this->deadPid();

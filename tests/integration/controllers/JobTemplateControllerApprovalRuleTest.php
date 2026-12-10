@@ -22,6 +22,7 @@ use yii\web\AssetManager;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 use yii\web\View;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The approval rule of a job template in the web UI: only users who may
@@ -99,9 +100,8 @@ class JobTemplateControllerApprovalRuleTest extends WebControllerTestCase
     /**
      * Regression: an operator could change or remove a template's approval
      * rule through a crafted web POST, removing the gate of every launch.
-     *
-     * @dataProvider changedRuleProvider
      */
+    #[DataProvider('changedRuleProvider')]
     public function testAnOperatorCannotChangeOrRemoveTheRuleOfATemplate(string $change): void
     {
         $template = $this->gatedTemplate();
@@ -234,9 +234,7 @@ class JobTemplateControllerApprovalRuleTest extends WebControllerTestCase
         return ['a superadmin without roles' => ['superadmin'], 'a custom role with approval-rule.update' => ['custom']];
     }
 
-    /**
-     * @dataProvider assignerProvider
-     */
+    #[DataProvider('assignerProvider')]
     public function testEveryHolderOfTheAssignPermissionMayChangeTheRule(string $kind): void
     {
         $template = $this->gatedTemplate();
@@ -260,9 +258,7 @@ class JobTemplateControllerApprovalRuleTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidRuleProvider
-     */
+    #[DataProvider('invalidRuleProvider')]
     public function testAnInvalidRuleIsAValidationErrorOnTheForm(string $submitted, string $message): void
     {
         $template = $this->gatedTemplate();

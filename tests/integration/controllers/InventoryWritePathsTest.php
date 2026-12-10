@@ -13,6 +13,7 @@ use app\services\InventoryRuleAssignment;
 use app\tests\integration\services\InventoryWriteFixtures;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\ForbiddenHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Durable guard: every write path of inventories, web and API, refuses a
@@ -63,9 +64,9 @@ class InventoryWritePathsTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider pathProvider
      * @param class-string $controller
      */
+    #[DataProvider('pathProvider')]
     public function testTheWritePathRefusesAUserWhoMayNotAssignRules(string $controller, string $action, string $case): void
     {
         // An operator, or for a delete (which operators may not do at all) a custom role that may delete inventories.

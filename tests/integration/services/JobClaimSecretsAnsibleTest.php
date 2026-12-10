@@ -128,7 +128,7 @@ class JobClaimSecretsAnsibleTest extends DbTestCase
         ]);
 
         $posts = [];
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('post')->willReturnCallback(static function (string $path, array $body) use (&$posts): array {
             $posts[] = $body;
             return ['ok' => true];

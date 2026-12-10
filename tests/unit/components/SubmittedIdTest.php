@@ -7,6 +7,7 @@ namespace app\tests\unit\components;
 use app\components\SubmittedId;
 use PHPUnit\Framework\TestCase;
 use yii\base\DynamicModel;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * SubmittedId reads a submitted reference ID as the model's integer rule
@@ -35,9 +36,7 @@ class SubmittedIdTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider idProvider
-     */
+    #[DataProvider('idProvider')]
     public function testAValueTheIntegerRuleAcceptsIsTheIntTheColumnStores(int|float|string $submitted, int $id): void
     {
         $this->assertSame($id, SubmittedId::of($submitted));
@@ -65,9 +64,7 @@ class SubmittedIdTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider noIdProvider
-     */
+    #[DataProvider('noIdProvider')]
     public function testAnyOtherValueIsNoIdAndLeftAsItIs(mixed $submitted): void
     {
         $this->assertNull(SubmittedId::of($submitted));

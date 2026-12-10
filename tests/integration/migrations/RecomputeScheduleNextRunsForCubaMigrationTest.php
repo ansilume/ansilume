@@ -11,6 +11,7 @@ use app\tests\integration\DbTestCase;
 use m000090_000000_recompute_schedule_next_runs_for_time_zone_data as TimeZoneDataMigration;
 use m000095_000000_recompute_schedule_next_runs_for_cuba as CubaMigration;
 use yii\db\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * m000095_000000_recompute_schedule_next_runs_for_cuba: the next runs of the
@@ -77,9 +78,7 @@ class RecomputeScheduleNextRunsForCubaMigrationTest extends DbTestCase
         return ['America/Havana' => ['America/Havana'], 'Cuba, its alias' => ['Cuba']];
     }
 
-    /**
-     * @dataProvider cubanZoneProvider
-     */
+    #[DataProvider('cubanZoneProvider')]
     public function testRegressionANextRunOf2151MovesToItsTime(string $zone): void
     {
         $now = self::at('2026-11-20 12:30');
@@ -154,9 +153,9 @@ class RecomputeScheduleNextRunsForCubaMigrationTest extends DbTestCase
     }
 
     /**
-     * @dataProvider havanaProvider
      * @param list<string> $launches
      */
+    #[DataProvider('havanaProvider')]
     public function testRegressionInCubaNoRunIsLateOrLost(
         string $cron,
         string $zone,
@@ -200,9 +199,9 @@ class RecomputeScheduleNextRunsForCubaMigrationTest extends DbTestCase
     }
 
     /**
-     * @dataProvider endOfTheWinterProvider
      * @param list<string> $launches
      */
+    #[DataProvider('endOfTheWinterProvider')]
     public function testAtTheEndOfTheWinterOnlyTheRunsOf2026Point5Move(
         string $cron,
         string $zone,
@@ -240,9 +239,9 @@ class RecomputeScheduleNextRunsForCubaMigrationTest extends DbTestCase
     }
 
     /**
-     * @dataProvider otherZoneProvider
      * @param list<string> $launches
      */
+    #[DataProvider('otherZoneProvider')]
     public function testRegressionTheNextRunsInOtherZonesStay(
         string $cron,
         string $zone,
@@ -283,9 +282,9 @@ class RecomputeScheduleNextRunsForCubaMigrationTest extends DbTestCase
      * stored an hour late is gone when this migration runs; it finds that
      * run from the schedule's last run.
      *
-     * @dataProvider updateFrom2131Provider
      * @param list<string> $launches
      */
+    #[DataProvider('updateFrom2131Provider')]
     public function testRegressionAfterAnUpdateFrom2131TheRunThatPassedComesToo(
         string $now,
         string $cron,
@@ -430,9 +429,9 @@ class RecomputeScheduleNextRunsForCubaMigrationTest extends DbTestCase
     }
 
     /**
-     * @dataProvider changedOnceProvider
      * @param array{moved: int, owed: int} $first
      */
+    #[DataProvider('changedOnceProvider')]
     public function testRunningItAgainChangesNothing(
         string $cron,
         string $zone,
@@ -464,9 +463,7 @@ class RecomputeScheduleNextRunsForCubaMigrationTest extends DbTestCase
         return ['2026.5, of PHP 8.5.12' => ['2026.5'], '2026.1, of PHP 8.3.36' => ['2026.1'], '2025.2' => ['2025.2']];
     }
 
-    /**
-     * @dataProvider olderTimeZoneDataProvider
-     */
+    #[DataProvider('olderTimeZoneDataProvider')]
     public function testWithOlderTimeZoneDataItMovesNothingAndSaysSo(string $timeZoneData): void
     {
         $at = self::at('2026-11-20 13:30');
@@ -495,9 +492,7 @@ class RecomputeScheduleNextRunsForCubaMigrationTest extends DbTestCase
         return ['2026.6, of PHP 8.5.13' => ['2026.6'], 'regression: 2026.10' => ['2026.10'], '2027.1' => ['2027.1']];
     }
 
-    /**
-     * @dataProvider newTimeZoneDataProvider
-     */
+    #[DataProvider('newTimeZoneDataProvider')]
     public function testWithTimeZoneData2026Point6OrLaterItMovesTheNextRuns(string $timeZoneData): void
     {
         $at = self::at('2026-11-20 13:30');

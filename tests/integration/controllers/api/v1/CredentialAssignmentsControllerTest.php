@@ -17,6 +17,7 @@ use app\services\VaultCredentialAssignmentService;
 use app\tests\integration\controllers\WebControllerTestCase;
 use yii\web\NotFoundHttpException;
 use yii\web\UnauthorizedHttpException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * REST API for assigning one vault password to several job templates:
@@ -233,9 +234,9 @@ class CredentialAssignmentsControllerTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider invalidJobTemplateIdsProvider
      * @param \Closure(int): array<string, mixed> $body
      */
+    #[DataProvider('invalidJobTemplateIdsProvider')]
     public function testJobTemplateIdsMustBeANonEmptyListOfIds(\Closure $body): void
     {
         $userId = (int)$this->authenticateWithRoles(['operator'])->id;

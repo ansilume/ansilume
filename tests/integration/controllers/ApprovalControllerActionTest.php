@@ -17,6 +17,7 @@ use yii\data\ActiveDataProvider;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * ApprovalController with a stubbed ApprovalService: what the actions do
@@ -224,9 +225,7 @@ class ApprovalControllerActionTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider noteProvider
-     */
+    #[DataProvider('noteProvider')]
     public function testViewExplainsWhyThereAreNoButtons(string $reason, bool $noted): void
     {
         $user = $this->createUserWithRole('view-note', 'operator');
@@ -316,9 +315,9 @@ class ApprovalControllerActionTest extends WebControllerTestCase
     }
 
     /**
-     * @dataProvider commentThatIsNoTextProvider
      * @param array<int|string, string> $comment
      */
+    #[DataProvider('commentThatIsNoTextProvider')]
     public function testRegressionACommentThatIsNoTextEndedInAServerError(string $action, array $comment): void
     {
         $user = $this->createUser();
@@ -356,9 +355,8 @@ class ApprovalControllerActionTest extends WebControllerTestCase
     /**
      * Regression: another approver resolved the request after this one passed
      * the checks; the service's refusal surfaced as a server error.
-     *
-     * @dataProvider conflictProvider
      */
+    #[DataProvider('conflictProvider')]
     public function testARefusalAboutTheRequestsStateIsAWarning(string $reason): void
     {
         $user = $this->createUser();
@@ -385,9 +383,7 @@ class ApprovalControllerActionTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidProvider
-     */
+    #[DataProvider('invalidProvider')]
     public function testARefusalOfTheVoteItselfIsFlashedNotAServerError(string $reason): void
     {
         $user = $this->createUser();
@@ -416,9 +412,7 @@ class ApprovalControllerActionTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider forbiddenProvider
-     */
+    #[DataProvider('forbiddenProvider')]
     public function testARefusalOfTheVoterIs403WithItsMessage(string $reason): void
     {
         $user = $this->createUser();

@@ -8,6 +8,7 @@ use app\components\SecretCipher;
 use app\components\SecretCipherException;
 use app\tests\unit\TraceArguments;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * SecretCipher: the AES-256-CBC format credentials and TOTP secrets have
@@ -103,9 +104,8 @@ class SecretCipherTest extends TestCase
      * which shows the first 15 characters of a text argument, never the
      * whole marker, so it passed without the mark too. TraceArguments reads
      * the arguments themselves.
-     *
-     * @dataProvider unusableKeyProvider
      */
+    #[DataProvider('unusableKeyProvider')]
     public function testAnUnusableKeyFailsBothWaysWithTheSetupMessage(mixed $key): void
     {
         $encoded = (new SecretCipher())->encrypt('x');
@@ -147,9 +147,7 @@ class SecretCipherTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidCiphertextProvider
-     */
+    #[DataProvider('invalidCiphertextProvider')]
     public function testAValueThatIsNotIvPlusCiphertextIsRejected(string $encoded): void
     {
         try {
@@ -208,9 +206,7 @@ class SecretCipherTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider describeProvider
-     */
+    #[DataProvider('describeProvider')]
     public function testDescribeForKeepsTheWordingOfTheCallers(int $code, string $operation, string $expected): void
     {
         $message = $code === SecretCipherException::KEY_UNUSABLE ? 'APP_SECRET_KEY is not set or too short. Set it in your .env file.' : 'cipher detail';

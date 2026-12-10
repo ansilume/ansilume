@@ -6,6 +6,7 @@ namespace app\tests\integration\models;
 
 use app\models\NotificationTemplate;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class NotificationTemplateTest extends DbTestCase
 {
@@ -57,9 +58,7 @@ class NotificationTemplateTest extends DbTestCase
         $this->assertArrayHasKey('channel', $nt->getErrors());
     }
 
-    /**
-     * @dataProvider validChannelProvider
-     */
+    #[DataProvider('validChannelProvider')]
     public function testValidationAcceptsValidChannel(string $channel): void
     {
         $nt = new NotificationTemplate();

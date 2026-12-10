@@ -7,6 +7,7 @@ namespace app\tests\unit\services;
 use app\services\JobLaunchRejectedException;
 use app\services\JobLaunchService;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * JobLaunchService::failureReason() is the one way for the texts that word
@@ -54,9 +55,7 @@ final class JobLaunchServiceFailureReasonTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider failureProvider
-     */
+    #[DataProvider('failureProvider')]
     public function testTheReasonLeavesOutTheServicesPrefix(\Throwable $error, string $reason): void
     {
         $this->assertSame($reason, JobLaunchService::failureReason($error));

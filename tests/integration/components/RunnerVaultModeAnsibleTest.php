@@ -13,6 +13,7 @@ use app\helpers\FileHelper;
 use app\models\Credential;
 use app\tests\unit\components\SilentController;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Runs real ansible-playbook the way the runner does (PlaybookEnvironment,
@@ -159,9 +160,9 @@ class RunnerVaultModeAnsibleTest extends TestCase
     }
 
     /**
-     * @dataProvider legacyPayloadProvider
      * @param array<string, mixed> $payload
      */
+    #[DataProvider('legacyPayloadProvider')]
     public function testTheRepositoryPasswordScriptStillRunsNextToTheTemplatePassword(array $payload): void
     {
         $this->cfg('vault_password_file = vault-pass.sh');
@@ -246,7 +247,7 @@ class RunnerVaultModeAnsibleTest extends TestCase
         ['command' => $cmd, 'env' => $env] = $mode->apply($cmd, $env);
 
         $posts = [];
-        $http = $this->createMock(RunnerHttpClient::class);
+        $http = $this->createStub(RunnerHttpClient::class);
         $http->method('post')->willReturnCallback(static function (string $path, array $body) use (&$posts): array {
             $posts[] = $body;
             return ['ok' => true];

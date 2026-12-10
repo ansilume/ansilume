@@ -23,6 +23,7 @@ use app\tests\integration\services\RecordingNotificationDispatcher;
 use app\tests\integration\TeamScopeFixtures;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Team scoping of the inbound triggers, with the real launch services: a
@@ -131,9 +132,7 @@ class TriggerControllerTeamScopeTest extends WebControllerTestCase
         return ['left the team' => ['left'], 'the team only views the project now' => ['downgraded']];
     }
 
-    /**
-     * @dataProvider lostAccessProvider
-     */
+    #[DataProvider('lostAccessProvider')]
     public function testFireIsRefusedWhenTheTokenCreatorLostOperatorAccess(string $change): void
     {
         $scope = $this->teamScope();
@@ -263,9 +262,7 @@ class TriggerControllerTeamScopeTest extends WebControllerTestCase
         return ['another team\'s template' => ['foreign'], 'a template the team only views' => ['viewed']];
     }
 
-    /**
-     * @dataProvider stepTheTokenCreatorMayNotOperateProvider
-     */
+    #[DataProvider('stepTheTokenCreatorMayNotOperateProvider')]
     public function testFireWorkflowIsRefusedForAStepTheTokenCreatorMayNotOperate(string $key): void
     {
         $scope = $this->teamScope();

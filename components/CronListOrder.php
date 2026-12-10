@@ -133,9 +133,9 @@ final class CronListOrder
      */
     private static function valuesOf(string $item, int $smallest, int $largest): array
     {
-        preg_match(self::ITEM, $item, $match);
-        $asterisk = ($match['from'] ?? '*') === '*';
-        $from = $asterisk ? $smallest : (int)($match['from'] ?? $smallest);
+        $first = preg_match(self::ITEM, $item, $match) === 1 ? $match['from'] : '*';
+        $asterisk = $first === '*';
+        $from = $asterisk ? $smallest : (int)$first;
         $to = ($match['to'] ?? '') === '' ? ($asterisk ? $largest : $from) : (int)$match['to'];
         $step = max(1, (int)($match['step'] ?? 1));
         $values = [];

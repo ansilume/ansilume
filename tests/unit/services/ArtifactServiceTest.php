@@ -12,6 +12,8 @@ use app\services\ArtifactService;
 use app\tests\unit\RunsUnprivileged;
 use PHPUnit\Framework\TestCase;
 use yii\log\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 
 /**
  * Tests for ArtifactService collection, limits, and MIME detection.
@@ -654,9 +656,8 @@ class ArtifactServiceTest extends TestCase
      * Regression: libzip opened the files only when it closed the archive,
      * and one the web server may not read failed the whole archive with a
      * warning: "Download All" answered 500. Such a file is left out now.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testRegressionCreateZipArchiveLeavesOutAFileItCannotRead(): void
     {
         chmod($this->tempDir, 0755);
@@ -678,9 +679,7 @@ class ArtifactServiceTest extends TestCase
         $this->assertSame([sprintf(ArtifactArchive::LEFT_OUT, 0, '7')], $logged);
     }
 
-    /**
-     * @requires extension posix
-     */
+    #[RequiresPhpExtension('posix')]
     public function testCreateZipArchiveOfFilesItCannotReadIsNullAndLeavesNothingBehind(): void
     {
         chmod($this->tempDir, 0755);
@@ -774,9 +773,8 @@ class ArtifactServiceTest extends TestCase
      * When libzip cannot write the archive while its temporary file is still
      * there, here as no file descriptor is left, the file is removed: it was
      * left behind, as no download sent it.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testCreateZipArchiveThatCannotBeWrittenRemovesItsTemporaryFile(): void
     {
         $first = $this->tempDir . '/first.txt';
@@ -886,9 +884,8 @@ class ArtifactServiceTest extends TestCase
      * Regression: a download of an artifact whose file the web server may
      * not read answered 500, as fopen() warned in sendFile(). The file is
      * opened once, without the warning, and the reason logged.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testRegressionFileProblemOfAFileTheWebServerCannotRead(): void
     {
         chmod($this->tempDir, 0755);
@@ -913,9 +910,8 @@ class ArtifactServiceTest extends TestCase
      * Review finding: a file in a job directory the web server may not
      * enter, as a restore by root leaves one, was reported as gone and not
      * logged. It cannot be read, and the log says why.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testAFileInADirectoryTheWebServerMayNotEnterCannotBeRead(): void
     {
         chmod($this->tempDir, 0755);
@@ -950,10 +946,8 @@ class ArtifactServiceTest extends TestCase
         return ['a file that is there' => ['report.txt'], 'a file that is gone' => ['gone.txt']];
     }
 
-    /**
-     * @dataProvider belowAClosedDirectoryProvider
-     * @requires extension posix
-     */
+    #[DataProvider('belowAClosedDirectoryProvider')]
+    #[RequiresPhpExtension('posix')]
     public function testAFileBelowADirectoryTheWebServerMayNotEnterCannotBeRead(string $name): void
     {
         chmod($this->tempDir, 0755);
@@ -996,9 +990,8 @@ class ArtifactServiceTest extends TestCase
     /**
      * Regression: the preview of an artifact whose file the web server may
      * not read answered 500, as fopen() warned.
-     *
-     * @requires extension posix
      */
+    #[RequiresPhpExtension('posix')]
     public function testRegressionGetArtifactContentOfAFileTheWebServerCannotReadIsNull(): void
     {
         chmod($this->tempDir, 0755);
@@ -1031,9 +1024,7 @@ class ArtifactServiceTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider notUtf8Provider
-     */
+    #[DataProvider('notUtf8Provider')]
     public function testRegressionGetArtifactContentIsValidUtf8(string $bytes, int $maxBytes, string $content): void
     {
         $path = $this->tempDir . '/data.csv';

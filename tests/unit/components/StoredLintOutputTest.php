@@ -6,6 +6,7 @@ namespace app\tests\unit\components;
 
 use app\components\StoredLintOutput;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The output of a lint run as it is stored (StoredLintOutput): whole when it
@@ -76,9 +77,8 @@ final class StoredLintOutputTest extends TestCase
      * An output without line breaks is cut at a character boundary, never
      * inside a character of two, three or four bytes, which the column
      * (utf8mb4) refuses.
-     *
-     * @dataProvider characterProvider
      */
+    #[DataProvider('characterProvider')]
     public function testAnOutputWithoutLineBreaksIsCutAtACharacterBoundary(string $character): void
     {
         // An odd byte count before the characters moves every boundary.

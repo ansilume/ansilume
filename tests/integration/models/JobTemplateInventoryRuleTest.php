@@ -7,6 +7,7 @@ namespace app\tests\integration\models;
 use app\models\Inventory;
 use app\models\JobTemplate;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * File and dynamic inventories must come from the job template's project:
@@ -91,9 +92,7 @@ class JobTemplateInventoryRuleTest extends DbTestCase
 
     // -- JobTemplate: new templates --------------------------------------------
 
-    /**
-     * @dataProvider crossProjectInventoryProvider
-     */
+    #[DataProvider('crossProjectInventoryProvider')]
     public function testANewTemplateRejectsAProjectBoundInventoryOfAnotherProject(string $type, string $owner): void
     {
         $inventory = $this->inventory($type, $this->projectIdFor($owner));
@@ -103,9 +102,7 @@ class JobTemplateInventoryRuleTest extends DbTestCase
         $this->assertSame(['inventory_id' => [$this->crossProjectError($inventory)]], $template->getErrors());
     }
 
-    /**
-     * @dataProvider usableInventoryProvider
-     */
+    #[DataProvider('usableInventoryProvider')]
     public function testANewTemplateAcceptsAnInventoryItsRunnerCanRead(string $type, string $owner): void
     {
         $inventory = $this->inventory($type, $this->projectIdFor($owner));
@@ -232,9 +229,8 @@ class JobTemplateInventoryRuleTest extends DbTestCase
 
     /**
      * The warning flags exactly the combinations the rule rejects.
-     *
-     * @dataProvider inventoryProvider
      */
+    #[DataProvider('inventoryProvider')]
     public function testHasCrossProjectInventoryFlagsWhatTheRuleRejects(
         string $type,
         string $owner,
@@ -270,9 +266,7 @@ class JobTemplateInventoryRuleTest extends DbTestCase
         }
     }
 
-    /**
-     * @dataProvider inventoryProvider
-     */
+    #[DataProvider('inventoryProvider')]
     public function testBelongsToOtherProjectThan(string $type, string $owner, bool $expected): void
     {
         $inventory = $this->inventory($type, $this->projectIdFor($owner));
@@ -442,9 +436,7 @@ class JobTemplateInventoryRuleTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider clearedProjectProvider
-     */
+    #[DataProvider('clearedProjectProvider')]
     public function testAnEmptyProjectFromTheFormIsNoProject(string $type, string $owner): void
     {
         $inventory = $this->inventory($type, $this->projectIdFor($owner));

@@ -13,6 +13,7 @@ use app\services\JobLaunchRejectedException;
 use app\services\JobLaunchSecrets;
 use app\services\JobLaunchService;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Extra vars that json_decode() reads but json_encode() cannot write back
@@ -69,9 +70,7 @@ class ExtraVarsTooLargeForJsonTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider unencodableProvider
-     */
+    #[DataProvider('unencodableProvider')]
     public function testAJobTemplateRefusesThem(string $json): void
     {
         $template = $this->template();
@@ -81,9 +80,7 @@ class ExtraVarsTooLargeForJsonTest extends DbTestCase
         $this->assertSame([self::MESSAGE], $template->getErrors('extra_vars'));
     }
 
-    /**
-     * @dataProvider unencodableProvider
-     */
+    #[DataProvider('unencodableProvider')]
     public function testAScheduleRefusesThem(string $json): void
     {
         $schedule = $this->schedule($json);
@@ -92,9 +89,7 @@ class ExtraVarsTooLargeForJsonTest extends DbTestCase
         $this->assertSame([self::MESSAGE], $schedule->getErrors('extra_vars'));
     }
 
-    /**
-     * @dataProvider unencodableProvider
-     */
+    #[DataProvider('unencodableProvider')]
     public function testAWorkflowStepRefusesThem(string $json): void
     {
         $step = new WorkflowStep();
@@ -108,9 +103,8 @@ class ExtraVarsTooLargeForJsonTest extends DbTestCase
      * The JSON rule of every model takes them. A step's variable mapping
      * maps names to names, so its shape rule refuses a number there
      * (WorkflowStepMapping::INVALID, not the message of a number too large).
-     *
-     * @dataProvider storableProvider
      */
+    #[DataProvider('storableProvider')]
     public function testEveryModelStoresNumbersJsonCanHold(string $json): void
     {
         $template = $this->template();

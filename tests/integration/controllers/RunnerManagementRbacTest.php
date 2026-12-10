@@ -14,6 +14,7 @@ use app\tests\integration\TeamScopeFixtures;
 use yii\helpers\Html;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Only admins manage runners in the web UI (security rule 16). Since
@@ -73,9 +74,8 @@ class RunnerManagementRbacTest extends WebControllerTestCase
      * runner group and got its raw token, regenerated any runner's token and
      * so took the runner over, moved runners between groups, deleted them,
      * and created and changed runner groups.
-     *
-     * @dataProvider managementRequestProvider
      */
+    #[DataProvider('managementRequestProvider')]
     public function testRegressionAnOperatorIsRefusedAndNothingIsWritten(string $label): void
     {
         $fleet = $this->fleet();
@@ -84,9 +84,7 @@ class RunnerManagementRbacTest extends WebControllerTestCase
         $this->assertRefusedWithoutAWrite($fleet, $label);
     }
 
-    /**
-     * @dataProvider managementRequestProvider
-     */
+    #[DataProvider('managementRequestProvider')]
     public function testAViewerIsRefusedAsBefore(string $label): void
     {
         $fleet = $this->fleet();

@@ -10,6 +10,7 @@ use app\models\Schedule;
 use app\tests\integration\TeamScopeFixtures;
 use yii\helpers\Html;
 use yii\web\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: a rejected schedule form is shown again with what was posted,
@@ -39,9 +40,7 @@ class ScheduleControllerListValueTest extends WebControllerTestCase
         ];
     }
 
-    /**
-     * @dataProvider fieldProvider
-     */
+    #[DataProvider('fieldProvider')]
     public function testCreateShowsTheFormWithTheErrorOfAList(string $attribute, string $inputId, string $error): void
     {
         $scope = $this->teamScope();
@@ -66,9 +65,7 @@ class ScheduleControllerListValueTest extends WebControllerTestCase
         $this->assertFalse(AuditLog::find()->where(['action' => AuditLog::ACTION_SCHEDULE_CREATED, 'user_id' => $scope['member']->id])->exists());
     }
 
-    /**
-     * @dataProvider fieldProvider
-     */
+    #[DataProvider('fieldProvider')]
     public function testUpdateShowsTheFormWithTheErrorOfAListAndChangesNothing(string $attribute, string $inputId, string $error): void
     {
         $scope = $this->teamScope();

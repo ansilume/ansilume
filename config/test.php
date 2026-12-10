@@ -153,30 +153,8 @@ return [
         'userDeletionService' => [
             'class' => 'app\services\UserDeletionService',
         ],
-        'jobTemplateCredentialService' => [
-            'class' => 'app\services\JobTemplateCredentialService',
-        ],
-        'jobCredentialResolver' => [
-            'class' => 'app\services\JobCredentialResolver',
-        ],
-        'credentialUsageService' => [
-            'class' => 'app\services\CredentialUsageService',
-        ],
-        'credentialWriteService' => [
-            'class' => 'app\services\CredentialWriteService',
-        ],
-        'vaultCredentialAssignmentService' => [
-            'class' => 'app\services\VaultCredentialAssignmentService',
-        ],
-        'vaultScanService' => [
-            'class' => 'app\services\VaultScanService',
-        ],
-        'vaultCheckService' => [
-            'class' => 'app\services\VaultCheckService',
-        ],
-        'vaultOverviewService' => [
-            'class' => 'app\services\VaultOverviewService',
-        ],
+        // As config/services.php: one definition of each for both.
+        ...require __DIR__ . '/credential-services.php',
         'credentialService' => [
             'class' => 'app\services\CredentialService',
         ],
@@ -230,45 +208,8 @@ return [
             'class' => 'app\services\MaintenanceService',
             'artifactCleanupIntervalSeconds' => 86400,
         ],
-        'approverEligibility' => [
-            'class' => 'app\services\ApproverEligibility',
-        ],
-        'approvalSettlement' => [
-            'class' => 'app\services\ApprovalSettlement',
-        ],
-        'approvalRuleAssignmentPolicy' => [
-            'class' => 'app\services\ApprovalRuleAssignmentPolicy',
-        ],
-        'approvalRuleUsageService' => [
-            'class' => 'app\services\ApprovalRuleUsageService',
-        ],
-        'approvalRuleWriteService' => [
-            'class' => 'app\services\ApprovalRuleWriteService',
-        ],
-        'jobCancellationService' => [
-            'class' => 'app\services\JobCancellationService',
-        ],
-        'jobTemplateDeletionService' => [
-            'class' => 'app\services\JobTemplateDeletionService',
-        ],
-        'workflowCancellationService' => [
-            'class' => 'app\services\WorkflowCancellationService',
-        ],
-        'workflowRunVars' => [
-            'class' => 'app\services\WorkflowRunVars',
-        ],
-        'workflowStepChangeGuard' => [
-            'class' => 'app\services\WorkflowStepChangeGuard',
-        ],
-        'workflowStepRouter' => [
-            'class' => 'app\services\WorkflowStepRouter',
-        ],
-        'workflowTemplateDeletionService' => [
-            'class' => 'app\services\WorkflowTemplateDeletionService',
-        ],
-        'strandedJobSweep' => [
-            'class' => 'app\services\StrandedJobSweep',
-        ],
+        // As config/services.php: one definition of each for both.
+        ...require __DIR__ . '/approval-workflow-services.php',
         'ldapService' => [
             'class' => 'app\services\ldap\LdapService',
         ],

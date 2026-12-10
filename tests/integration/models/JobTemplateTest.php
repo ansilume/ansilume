@@ -6,6 +6,7 @@ namespace app\tests\integration\models;
 
 use app\models\JobTemplate;
 use app\tests\integration\DbTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Additional JobTemplate coverage beyond trigger-token and soft-delete tests.
@@ -81,9 +82,7 @@ class JobTemplateTest extends DbTestCase
         ];
     }
 
-    /**
-     * @dataProvider unknownReferenceProvider
-     */
+    #[DataProvider('unknownReferenceProvider')]
     public function testAnUnknownReferenceIsAValidationError(string $attribute, string $message): void
     {
         $tpl = $this->validTemplate();

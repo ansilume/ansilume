@@ -13,6 +13,7 @@ use app\services\ApprovalRuleAssignmentPolicy;
 use app\tests\integration\controllers\SendsJsonNumbers;
 use app\tests\integration\controllers\WebControllerTestCase;
 use app\tests\integration\TeamScopeFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The approval_rule_id of POST and PUT /api/v1/inventories, a JSON number
@@ -36,9 +37,7 @@ class InventoriesControllerRuleNumbersTest extends WebControllerTestCase
 
     private const CONTENT = "all:\n  hosts:\n    web1.example.com:\n";
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAnAdminsUpdateWithARuleBeyondTheIntRangeIs422(string $number): void
     {
         $this->authenticate($this->createUserWithRole('rule-numbers-admin', 'admin'));
@@ -57,9 +56,7 @@ class InventoriesControllerRuleNumbersTest extends WebControllerTestCase
         $this->assertSame([], $problems, 'nothing was logged as a failure');
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAnAdminsCreateWithARuleBeyondTheIntRangeIs422(string $number): void
     {
         $this->authenticate($this->createUserWithRole('rule-numbers-creator', 'admin'));
@@ -76,9 +73,7 @@ class InventoriesControllerRuleNumbersTest extends WebControllerTestCase
         $this->assertSame([], $problems, 'nothing was logged as a failure');
     }
 
-    /**
-     * @dataProvider beyondTheIntRangeProvider
-     */
+    #[DataProvider('beyondTheIntRangeProvider')]
     public function testAnOperatorsRuleBeyondTheIntRangeIsARuleChangeTheyMayNotMake(string $number): void
     {
         $this->authenticate($this->createUserWithRole('rule-numbers-operator', 'operator'));
@@ -103,9 +98,7 @@ class InventoriesControllerRuleNumbersTest extends WebControllerTestCase
         return ['the ID' => ['%d'], 'the ID as digits' => ['"%d"']];
     }
 
-    /**
-     * @dataProvider ruleIdProvider
-     */
+    #[DataProvider('ruleIdProvider')]
     public function testAnAdminAssignsARuleIdAsBefore(string $form): void
     {
         $admin = $this->createUserWithRole('rule-numbers-assigner', 'admin');

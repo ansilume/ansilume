@@ -12,6 +12,7 @@ use yii\log\FileTarget;
 use yii\log\Logger;
 use yii\log\Target;
 use yii\redis\SocketException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Regression: a vendor Yii::error($e) logged a database error's message.
@@ -63,9 +64,8 @@ class VendorLoggedDatabaseErrorTest extends DbTestCase
      * here that rollback fails because the savepoint of the nested
      * transaction is gone, as after a deadlock that rolled back the whole
      * transaction. Connection logs the failure with \Yii::error($e).
-     *
-     * @dataProvider configProvider
      */
+    #[DataProvider('configProvider')]
     public function testRegressionAVendorYiiErrorLoggedADatabaseErrorsMessage(string $file): void
     {
         $this->assertSame(1, \Yii::$app->db->getTransaction()?->level, 'DbTestCase opened the outer transaction');
@@ -128,9 +128,8 @@ class VendorLoggedDatabaseErrorTest extends DbTestCase
     /**
      * Regression: a vendor Yii::error($e) logged a database error's message,
      * with the values that the statement or the Redis command carries.
-     *
-     * @dataProvider configAndErrorProvider
      */
+    #[DataProvider('configAndErrorProvider')]
     public function testRegressionAnExceptionLoggedAsSuchWasWrittenWithItsDatabaseErrorsMessage(
         string $file,
         \Throwable $error,
@@ -151,9 +150,8 @@ class VendorLoggedDatabaseErrorTest extends DbTestCase
      * Every other message is written as Yii's FileTarget with the same
      * settings writes it: text, an exception without a database error (with
      * its message) and an array.
-     *
-     * @dataProvider configProvider
      */
+    #[DataProvider('configProvider')]
     public function testEveryOtherMessageIsWrittenAsBefore(string $file): void
     {
         $error = new \RuntimeException('Disk full: ' . self::MARKER, 0, new \LogicException('cause'));

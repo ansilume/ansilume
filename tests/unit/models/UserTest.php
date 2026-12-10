@@ -176,10 +176,10 @@ class UserTest extends TestCase
 
     private function makeUser(int $status = User::STATUS_ACTIVE): User
     {
-        $user = $this->getMockBuilder(User::class)
+        $user = $this->getStubBuilder(User::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['attributes', 'save'])
-            ->getMock();
+            ->getStub();
         $user->method('attributes')->willReturn(
             ['id', 'username', 'email', 'password_hash', 'auth_key',
              'password_reset_token', 'status', 'is_superadmin', 'auth_source',
