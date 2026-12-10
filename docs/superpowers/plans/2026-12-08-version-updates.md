@@ -220,10 +220,20 @@ not yet reviewed by GitHub.
       `MARIADB_MIN_VERSION`, README badge, update notes with backup first.
       Watch for 10.11.21 (expected ~February 2027): raise `MARIADB_MIN_VERSION`
       with notes.
-- [ ] **Redis 8.12** (8.10 security-only since 2026-11-22, probably until
+- [x] **Redis 8.12** (8.10 security-only since 2026-11-22, probably until
       ~2027-05-22): RDB 15 → 17, way back only with the volume removed; README
       badge, CLAUDE.md, `RedisImageTest::testAMoveOfTheLineWithoutUpdateNotesIsFound`
       must be adapted; go straight to 8.12.2 or later.
+      Done 2026-12-10: `redis:8.12-alpine` (8.12.2, Alpine 3.23.8) in the three
+      places, `RedisImageTest::OLDEST_LINE` 8.12 (its self-check on 8.14),
+      notes "Redis 8.12" with the way back, Rollback paragraph, troubleshooting
+      entry for RDB format 17, `Redis812UpdateDocsContractTest`. Run in a
+      throwaway compose project with the prebuilt redis service: 8.12.2 loaded
+      8.10.5's data (session with its TTL, queue), the compose file of 8.10 then
+      failed with "dependency failed to start" and `Can't handle RDB format
+      version 17` (7.2 too), rm + volume rm started 8.10 empty; the git way back
+      run in a clone. Release notes: no command or config removed; 8.12.2 has
+      four security fixes (Lua debugger, Sentinel, ACL, Vector Sets).
 - [ ] **Yii 2.0.56** when released (DateValidator fix for PHP 8.5.12+), together
       with yii2-redis. **Yii 2.0 ends 2027-11-23** (security only since
       2026-11-23): put it on the roadmap.
@@ -246,4 +256,5 @@ not yet reviewed by GitHub.
       of 7.4's bug fixes); the move to 8.4 LTS (November 2027) is on the
       CLAUDE.md roadmap.
 - [ ] **CLAUDE.md roadmap**: MariaDB item names 12.3; Yii 2.0 EOL; Redis item
-      with the 8.12 GA date.
+      with the 8.12 GA date. (Redis done 2026-12-10: the next Redis line, with the GA
+      date of 8.12.)

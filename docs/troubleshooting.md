@@ -2608,6 +2608,62 @@ older release with `git checkout main -- docker-compose.yml`. See
 **Going back** under
 [After updating from 2.14.0 or older](updating.md#after-updating-from-2140-or-older-redis-810-outbound-http-workflow-notifications-mattermost-lint-in-the-background-recovered-failures).
 
+## Redis does not start after going back: "Can't handle RDB format version 17"
+
+**Symptom:** After going back to 2.17.1 or older, or to an older Redis
+image, the redis container exits at once and restarts again and again,
+`docker compose up -d` ends with
+`dependency failed to start: container ansilume_redis is unhealthy`, and
+`docker compose logs redis` shows:
+
+```
+# Can't handle RDB format version 17
+# Fatal error loading the DB, check server logs. Exiting.
+```
+
+**Cause:** A Redis older than 8.12, such as the `redis:8.10-alpine` of
+2.17.1 and older or the `redis:7.2-alpine` of 2.14.0 and older, starts on
+the data that Redis 8.12 wrote in the volume `redis_data`, and cannot load
+it: 8.12 writes the RDB format 17, 8.10 reads up to 15.
+
+**Fix:** Remove the redis container and the volume, and start Redis again
+(with the deploy role, in the install directory;
+`docker volume ls --filter name=redis_data` names the volume when the
+project is not called `ansilume`):
+
+```bash
+docker compose rm -sf redis
+docker volume rm ansilume_redis_data
+docker compose up -d
+```
+
+In an installation the quickstart made from source, which runs
+`docker-compose.prebuilt.yml` and whose `.env` names no compose file, add
+`-f docker-compose.prebuilt.yml` to each `docker compose` command: there a
+plain `docker compose up -d` builds and starts the development stack of
+`docker-compose.yml` in place of your containers.
+
+```bash
+docker compose -f docker-compose.prebuilt.yml rm -sf redis
+docker volume rm ansilume_redis_data
+docker compose -f docker-compose.prebuilt.yml up -d
+```
+
+Once the volume is removed, Redis starts empty: everyone is signed out (a
+user who signed in with **Remember me** is signed in again by its cookie,
+everyone else signs in again), and a project sync that waited in the queue
+must be started again. A lint run that waited in the queue never comes:
+its job template or project shows **Lint queued** until you save the job
+template again or click **Run Lint** on the project's page (see
+[Lint stays "Lint queued"](#lint-stays-lint-queued)). To keep the data
+instead, run Redis 8.12 again:
+keep the compose file of the release that brought it and pin the Ansilume
+images; a source installation started from `docker-compose.yml`, which
+builds its images, keeps that compose file after the `git checkout` of the
+older release with `git checkout main -- docker-compose.yml`. See
+**Going back** under
+[After updating from 2.17.1 or older](updating.md#after-updating-from-2171-or-older-redis-812).
+
 ## Launch fails: "The database update has not finished; run the migrations."
 
 **Symptom:** Right after an update, a launch with password answers fails

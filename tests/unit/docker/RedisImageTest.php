@@ -17,15 +17,19 @@ use Symfony\Component\Yaml\Yaml;
  *
  * The line decides the base: Redis no longer moves an older line to a newer
  * Alpine, so redis:7.2-alpine stays on Alpine 3.21, whose support ends on
- * 2026-11-01, while redis:8.10-alpine runs on Alpine 3.23, supported until
- * 2027-11-01. Raise OLDEST_LINE with the next move, together with every place
- * this test reads. A Redis cannot load what a newer line wrote (7.2 exits
- * with "Can't handle RDB format version 15" on the data of 8.10), so the line
- * has update notes with a way back in docs/updating.md: a section "## After
- * updating from …" that names its image and, under **Going back.**, removes
- * the volume (`docker volume rm`), and a Rollback that names the line. A move
- * of the line fails here until its notes exist; Redis810UpdateDocsContractTest
- * checks what the notes of the move to 8.10 say.
+ * 2026-11-01, while redis:8.12-alpine runs on Alpine 3.23, supported until
+ * 2027-11-01. A standard line of Redis gets fixes for six months after the
+ * next one: 8.10 until about 2027-05-22, as 8.12 came out on 2026-11-22.
+ * Raise OLDEST_LINE with the next move, together with every place this test
+ * reads. A Redis cannot load what a newer line wrote (7.2 exits with "Can't
+ * handle RDB format version 15" on the data of 8.10, 8.10 with "Can't handle
+ * RDB format version 17" on the data of 8.12), so the line has update notes
+ * with a way back in docs/updating.md: a section "## After updating from …"
+ * that names its image and, under **Going back.**, removes the volume
+ * (`docker volume rm`), and a Rollback that names the line. A move of the
+ * line fails here until its notes exist; Redis810UpdateDocsContractTest and
+ * Redis812UpdateDocsContractTest check what the notes of the moves to 8.10
+ * and 8.12 say.
  *
  * Regression: since 8.6 the redis images declare no VOLUME /data, and the
  * redis services mounted nothing there. Redis kept its data in the anonymous
@@ -41,7 +45,7 @@ class RedisImageTest extends TestCase
     use RendersDeployRole;
 
     /** The oldest Redis line whose image runs on an Alpine that still gets fixes. */
-    private const OLDEST_LINE = '8.10';
+    private const OLDEST_LINE = '8.12';
 
     /** The named volume that keeps the data of Redis. */
     private const VOLUME = 'redis_data';
@@ -100,19 +104,19 @@ class RedisImageTest extends TestCase
      */
     public function testAMoveOfTheLineWithoutUpdateNotesIsFound(): void
     {
-        $image = '`redis:8.12-alpine`';
-        $section = "## After updating from 2.20.0 or older: Redis 8.12\n\nIt runs {$image}; `docker volume rm <name>` removes the old volume.\n\n**Going back.** Pin the images.\n\n";
+        $image = '`redis:8.14-alpine`';
+        $section = "## After updating from 2.30.0 or older: Redis 8.14\n\nIt runs {$image}; `docker volume rm <name>` removes the old volume.\n\n**Going back.** Pin the images.\n\n";
         $wayBack = "```bash\ndocker volume rm ansilume_redis_data\n```\n\n";
-        $rollback = "## Rollback\n\nTo roll back from the update to Redis 8.12, see above.\n";
+        $rollback = "## Rollback\n\nTo roll back from the update to Redis 8.14, see above.\n";
 
         $this->assertSame(
-            [sprintf(self::NO_UPDATE_SECTION, $image), sprintf(self::NO_ROLLBACK, '8.12')],
-            self::missingUpdateNotes($this->read(self::UPDATE_NOTES), '8.12'),
-            'the docs of today after a move to 8.12'
+            [sprintf(self::NO_UPDATE_SECTION, $image), sprintf(self::NO_ROLLBACK, '8.14')],
+            self::missingUpdateNotes($this->read(self::UPDATE_NOTES), '8.14'),
+            'the docs of today after a move to 8.14'
         );
-        $this->assertSame([sprintf(self::NO_WAY_BACK, $image)], self::missingUpdateNotes($section . $rollback, '8.12'), 'a way back that keeps the volume');
-        $this->assertSame([], self::missingUpdateNotes($section . $wayBack . $rollback, '8.12'), 'notes with a way back');
-        $this->assertSame([sprintf(self::NO_UPDATE_SECTION, $image)], self::missingUpdateNotes("```\n" . $section . "```\n\n" . $rollback, '8.12'), 'a heading in a code block');
+        $this->assertSame([sprintf(self::NO_WAY_BACK, $image)], self::missingUpdateNotes($section . $rollback, '8.14'), 'a way back that keeps the volume');
+        $this->assertSame([], self::missingUpdateNotes($section . $wayBack . $rollback, '8.14'), 'notes with a way back');
+        $this->assertSame([sprintf(self::NO_UPDATE_SECTION, $image)], self::missingUpdateNotes("```\n" . $section . "```\n\n" . $rollback, '8.14'), 'a heading in a code block');
     }
 
     /**

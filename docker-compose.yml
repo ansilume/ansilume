@@ -92,7 +92,7 @@ services:
       - ansilume
 
   redis:
-    image: redis:8.10-alpine
+    image: redis:8.12-alpine
     container_name: ansilume_redis
     restart: unless-stopped
     ports:

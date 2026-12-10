@@ -33,9 +33,9 @@ final class DatabaseHealthcheckUpdateDocsContractTest extends TestCase
         . "[Note] [Entrypoint]: Creating healthcheck users\n"
         . "```";
 
-    public function testTheSectionIsTheNewestAndRollsBack(): void
+    public function testTheSectionFollowsTheRedisNotesAndRollsBack(): void
     {
-        $this->assertUpdateSectionBetween(null, self::UPDATE_SECTION, DevelopmentStackUpdateDocsContractTest::UPDATE_SECTION);
+        $this->assertUpdateSectionBetween(Redis812UpdateDocsContractTest::UPDATE_SECTION, self::UPDATE_SECTION, DevelopmentStackUpdateDocsContractTest::UPDATE_SECTION);
         $this->assertSame(self::SECTION_ANCHOR, str_replace(' ', '-', (string)preg_replace('/[^a-z0-9 -]/', '', strtolower(ltrim(self::UPDATE_SECTION, '# ')))));
         $this->assertMentions(
             'To roll back from the update after 2.17.0 (the database\'s health check and backup; no migration), pin 2.17.0: it needs nothing else. See **Going back** at the end of [After updating from 2.17.0 or older](#' . self::SECTION_ANCHOR . ').',

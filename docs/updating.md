@@ -189,6 +189,124 @@ curl -fsSL https://raw.githubusercontent.com/ansilume/ansilume/main/bin/diagnose
 
 ---
 
+## After updating from 2.17.1 or older: Redis 8.12
+
+**Redis 8.12.** The bundled Redis of `docker-compose.prebuilt.yml`, of
+`docker-compose.yml` and of the deploy role (`ansilume_redis_image`) runs
+`redis:8.12-alpine` instead of `redis:8.10-alpine`. 8.10 is a standard
+release of Redis, which gets security and critical fixes for six months
+after the next line comes out: 8.12 came out on 2026-11-22, so the fixes
+of 8.10 are expected to end around 2027-05-22. 8.12.2 carries the
+security fixes of 2026-12-08. Its image runs on the same Alpine 3.23,
+which gets fixes until 2027-11-01, loads the same modules, is under the
+same licenses and takes about as much memory when idle (23 MB); it is
+about 3 MB larger to download. 8.12 removes no command and no setting
+that Ansilume uses: its sessions, cache, queue and health checks work on
+it as on 8.10.
+
+**Nobody is signed out.** Redis 8.10 saves its data into the volume
+`redis_data` when its container stops, and Redis 8.12 loads it at its
+start: the sessions, the cache and the queue of project syncs stay. Its
+log shows the release that wrote them, such as
+`Loading RDB produced by version 8.10.5`. Requests that reach Redis while
+its container is replaced, a few seconds, fail, as at every update.
+
+**Who must act:**
+
+- **Prebuilt images:** the quickstart's update and the manual update
+  download the new compose file, which brings the image. This holds for
+  an installation the quickstart made from source too: it runs
+  `docker-compose.prebuilt.yml`.
+- **Source installations** started from `docker-compose.yml`: steps 2
+  and 3 of [Manual update — source (git)](#manual-update--source-git) pull
+  `redis:8.12-alpine` and start it on `redis_data`.
+- **The deploy role** takes the image from `ansilume_redis_image`,
+  `redis:8.12-alpine` now. An inventory that sets `ansilume_redis_image`,
+  to `redis:8.10-alpine` as the role's default was or to a copy in a
+  registry of your own, keeps that image: set it to `redis:8.12-alpine`,
+  or a copy of it, or remove the setting.
+- **An external Redis** (`REDIS_HOST` names a Redis of your own) is not
+  changed by the update. The redis container of
+  `docker-compose.prebuilt.yml` and `docker-compose.yml` still starts, on
+  Redis 8.12, and holds nothing; the deploy role with
+  `ansilume_redis_local: false` runs none.
+
+After the update, check the release of Redis (the deploy role names the
+container `<ansilume_compose_project>_redis`):
+
+```bash
+docker exec ansilume_redis redis-server --version    # Redis server v=8.12.2 or later
+```
+
+**Going back.** Redis 8.10 cannot load what Redis 8.12 wrote: 8.12 writes
+the RDB format 17, 8.10 reads up to 15. Keep Redis 8.12 when you go back:
+keep the compose file of this release and pin the images of 2.17.1
+(`ANSILUME_IMAGE_TAG=2.17.1`, see [Rollback](#rollback)): 2.17.1 runs on
+Redis 8.12 too, and Redis keeps its data. An installation the quickstart
+made from source keeps its checkout of this release, which holds that
+compose file, sets the pin in `.env` and starts with
+`docker compose -f docker-compose.prebuilt.yml up -d`. With the deploy
+role, run the role of this release with `ansilume_version: "v2.17.1"`:
+the role you run keeps Redis 8.12. A source installation started from
+`docker-compose.yml` builds its images from the checkout and has none to
+pin: it checks out the code of 2.17.1 and keeps the compose file of this
+release, which `git checkout main` takes back before the next update:
+
+```bash
+git checkout v2.17.1
+git checkout main -- docker-compose.yml
+docker compose up -d --build
+```
+
+A compose file of 2.17.1 or older (one downloaded again,
+`git checkout v2.17.1` alone, the deploy role of 2.17.1) runs
+`redis:8.10-alpine`, or `redis:7.2-alpine` up to 2.14.0, on the volume
+`redis_data`. Redis exits at once, and again after each restart:
+`docker compose up -d` ends with
+`dependency failed to start: container ansilume_redis is unhealthy`, and
+`docker compose logs redis` shows:
+
+```
+# Can't handle RDB format version 17
+# Fatal error loading the DB, check server logs. Exiting.
+```
+
+The same happens when only the image goes back, in `docker-compose.yml`
+or with `ansilume_redis_image`. Remove the redis container and the
+volume, and start Redis again. `docker volume ls --filter name=redis_data`
+names the volume when the project is not called `ansilume`; with the
+deploy role, run the commands in the install directory, where `.env`
+names the compose files and the project:
+
+```bash
+docker compose rm -sf redis
+docker volume rm ansilume_redis_data
+docker compose up -d
+```
+
+In an installation the quickstart made from source, which runs
+`docker-compose.prebuilt.yml` and whose `.env` names no compose file, add
+`-f docker-compose.prebuilt.yml` to each `docker compose` command: there a
+plain `docker compose up -d` builds and starts the development stack of
+`docker-compose.yml` in place of your containers.
+
+```bash
+docker compose -f docker-compose.prebuilt.yml rm -sf redis
+docker volume rm ansilume_redis_data
+docker compose -f docker-compose.prebuilt.yml up -d
+```
+
+Once the volume is removed, Redis starts empty: everyone is signed out (a
+user who signed in with **Remember me** is signed in again by its cookie,
+everyone else signs in again), and a project sync that waited in the queue
+must be started again. A lint run that waited in the queue never comes:
+its job template or project shows **Lint queued** until you save the job
+template again or click **Run Lint** on the project's page (see
+[Lint stays "Lint queued"](troubleshooting.md#lint-stays-lint-queued)).
+Removing only the container is not enough: the next start loads
+`redis_data` again. See also
+[Redis does not start after going back](troubleshooting.md#redis-does-not-start-after-going-back-cant-handle-rdb-format-version-17).
+
 ## After updating from 2.17.0 or older: the database's health check and backup
 
 **The bundled database checks its health with its image's own check.**
@@ -9085,6 +9203,17 @@ To roll back from the update after 2.16.2 (MariaDB 10.11.20 of the
 bundled database; no migration), pin 2.16.2: it needs nothing else, and
 the database stays on 10.11.20. See **Going back** at the end of
 [After updating from 2.16.2 or older](#after-updating-from-2162-or-older-mariadb-101120).
+
+To roll back from the update after 2.17.1 (Redis 8.12; no migration),
+pin 2.17.1 and keep the compose file of the newer release: it needs
+nothing else, and Redis stays on 8.12 (a source installation started from
+`docker-compose.yml`, which builds its images: `git checkout v2.17.1`,
+then `git checkout main -- docker-compose.yml`). The compose files of 2.17.1 and
+older run Redis 8.10, which cannot load the data of Redis 8.12 in the
+volume `redis_data`: it exits with `Can't handle RDB format version 17`
+until you remove its container and that volume, which signs everyone out.
+See **Going back** at the end of
+[After updating from 2.17.1 or older](#after-updating-from-2171-or-older-redis-812).
 
 To roll back from the update after 2.17.0 (the tools of the development
 stack; no migration), installations of the prebuilt images change nothing,

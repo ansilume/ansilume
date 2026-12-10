@@ -101,9 +101,9 @@ ansilume_redis_password: ""
 
 # Redis image and version for the local container, which keeps its data in
 # the volume redis_data. A Redis cannot load data that a newer line wrote:
-# before you set an older one, see the update to Redis 8.10 in
+# before you set an older one, see the update to Redis 8.12 in
 # docs/updating.md.
-ansilume_redis_image: "redis:8.10-alpine"
+ansilume_redis_image: "redis:8.12-alpine"
 
 # -- Nginx -------------------------------------------------------------------
 
