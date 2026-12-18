@@ -168,9 +168,20 @@ services:
     # and this container never starts. The default .env sets
     # COMPOSE_PROFILES=internal-db, matching the out-of-the-box path.
     profiles: ["internal-db"]
-    image: mariadb:10.11
+    image: mariadb:12.3
     container_name: ansilume_db
     restart: unless-stopped
+    # The server options of docker/mysql/my.cnf, which docker-compose.yml and
+    # the deploy role mount: utf8mb4_unicode_ci for the server, every new
+    # table and every connection (SET NAMES utf8mb4 takes the collation of
+    # character-set-collations), and innodb_snapshot_isolation off, as on
+    # MariaDB 10.11 (DatabaseServerOptionsTest). loose-: a MariaDB that does
+    # not know the option starts with a warning.
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --loose-character-set-collations=utf8mb4=utf8mb4_unicode_ci
+      - --loose-innodb-snapshot-isolation=OFF
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       MYSQL_DATABASE: ${DB_NAME:-ansilume}

@@ -1,72 +1,60 @@
-import { test, expect } from '@playwright/test';
-import { expectFlash } from '../../lib/helpers';
-import { GROUP_WITH_TEMPLATE, NO_RUNNERS_ADD_ONE, groupId } from '../../lib/runner-groups';
+import { test, expect, Page } from '@playwright/test';
+import { expectFlash, fillForm } from '../../lib/helpers';
+import { GROUP_WITH_TEMPLATE, NO_RUNNERS_ADD_ONE, groupId, removeGroupsNamed } from '../../lib/runner-groups';
 import { forgePost } from '../../lib/scoping';
-import { RUNNER_TOKEN_CARD, runnerRow } from '../../lib/tokens';
+import { RUNNER_TOKEN_CARD, addRunner, deleteRunner, regenerateRunnerToken, runnerRow } from '../../lib/tokens';
 
 /** The runner a forged create names; e2e/seed removes e2e-ui-* runners. */
 const FRACTION_GROUP_RUNNER = 'e2e-ui-fraction-group-runner';
 
 test.describe('Runner Create + Token Regenerate', () => {
-  async function gotoFirstRunnerGroup(page: import('@playwright/test').Page): Promise<boolean> {
-    await page.goto('/runner-group/index');
-    const link = page.locator('table.table tbody tr a').first();
-    if (!(await link.isVisible({ timeout: 2_000 }).catch(() => false))) {
-      test.skip(true, 'No runner group seeded');
-      return false;
-    }
-    const href = await link.getAttribute('href');
-    if (!href) {
-      test.skip(true, 'Group row has no link');
-      return false;
-    }
-    await page.goto(href);
-    return true;
+  // A runner group of its own: the first group of the list is "default",
+  // whose runners are the dev stack's runner-1 and runner-2, and a
+  // regenerated token there would lock a live runner out.
+  const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const group = `e2e-create-token-group-${suffix}`;
+  // e2e-ui-*: the next e2e/seed deletes such a runner if a run leaves one behind.
+  const runner = `e2e-ui-created-runner-${suffix}`;
+
+  async function createGroup(page: Page): Promise<void> {
+    await page.goto('/runner-group/create');
+    await fillForm(page, 'runnergroup', { name: group, description: 'E2E: create a runner and regenerate its token' });
+    await Promise.all([
+      page.waitForURL(/\/runner-group\/view\?id=\d+$/),
+      page.locator('#page-content button[type="submit"]').click(),
+    ]);
+    await expectFlash(page, 'success', `Runner group "${group}" created.`);
+    await expect(page.getByTestId('runner-group-empty')).toHaveText(NO_RUNNERS_ADD_ONE);
   }
 
+  test.afterEach(async ({ page }) => {
+    await removeGroupsNamed(page, group);
+  });
+
   test('admin creates a runner via UI and sees its token', async ({ page }) => {
-    if (!(await gotoFirstRunnerGroup(page))) return;
+    await createGroup(page);
 
     // The runner-group view hosts an embedded "Add Runner" form posting to
-    // /runner/create. Fill name + submit.
-    const nameField = page.locator('form[action*="/runner/create"] input[name="name"]');
-    await expect(nameField).toBeVisible({ timeout: 5_000 });
-    await nameField.fill('e2e-ui-created-runner');
+    // /runner/create; the group page opens again with the token card.
+    const token = await addRunner(page, runner);
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    await expect(page).toHaveURL(/\/runner-group\/view/);
+    await expect(runnerRow(page, runner)).toHaveCount(1);
 
-    const submit = page.locator(
-      'form[action*="/runner/create"] button[type="submit"], form[action*="/runner/create"] input[type="submit"]'
-    ).first();
-    await submit.click();
-
-    // Response redirects back to /runner-group/view with a flashed token.
-    await expect(page).toHaveURL(/\/runner-group\/view/, { timeout: 5_000 });
-    const tokenInput = page.locator('#token-display');
-    await expect(tokenInput).toBeVisible({ timeout: 5_000 });
-    const tokenValue = await tokenInput.inputValue();
-    expect(tokenValue.length).toBeGreaterThan(10);
+    await deleteRunner(page, runner);
   });
 
   test('admin regenerates a runner token', async ({ page }) => {
-    if (!(await gotoFirstRunnerGroup(page))) return;
+    await createGroup(page);
+    const created = await addRunner(page, runner);
 
-    // Find any existing runner in this group with a regenerate-token form.
-    const regenForm = page.locator('form[action*="regenerate-token"]').first();
-    if (!(await regenForm.isVisible({ timeout: 2_000 }).catch(() => false))) {
-      test.skip(true, 'No runner with regenerate-token form on this group');
-      return;
-    }
+    // Regen Token asks first (confirm dialog), then shows the new token once.
+    const regenerated = await regenerateRunnerToken(page, runner);
+    expect(regenerated).toMatch(/^[0-9a-f]{64}$/);
+    expect(regenerated === created, 'the regenerated token is a new one').toBe(false);
+    await expect(runnerRow(page, runner)).toHaveCount(1);
 
-    // The form uses onsubmit="return confirm(...)" — accept the dialog.
-    page.once('dialog', (d) => d.accept());
-
-    const submit = regenForm.locator('button[type="submit"], input[type="submit"]').first();
-    await submit.click();
-
-    await expect(page).toHaveURL(/\/runner-group\/view/, { timeout: 5_000 });
-    const tokenInput = page.locator('#token-display');
-    await expect(tokenInput).toBeVisible({ timeout: 5_000 });
-    const newToken = await tokenInput.inputValue();
-    expect(newToken.length).toBeGreaterThan(10);
+    await deleteRunner(page, runner);
   });
 
   // Regression: create read group_id with an (int) cast, so a forged "<id>.5"

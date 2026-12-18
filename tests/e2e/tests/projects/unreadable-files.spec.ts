@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { seededAddress } from '../../lib/seeded';
 import { E2E_WATCHER, asUser } from '../../lib/session';
 
 // Regression: the project page answered 500 for a path the web server's user
@@ -24,16 +25,12 @@ const UNREACHABLE = 'e2e-unreachable-project';
 /** views/project/view.php: the hint for a project with nothing to show yet. */
 const SYNC_HINT = 'Sync the project to detect playbooks and browse the repository structure.';
 
-/** The address of the project's page, paging through the list (newest first); null when it is not seeded. */
-async function projectAddress(page: Page, name: string): Promise<string | null> {
-  for (let listPage = 1; listPage <= 10; listPage++) {
-    await page.goto(`/project/index?page=${listPage}`);
-    const link = page.locator('#project-table tbody tr a', { hasText: new RegExp(`^${name}$`) }).first();
-    if (await link.count() > 0) {
-      return link.getAttribute('href');
-    }
-  }
-  return null;
+/**
+ * The address of the project's page, paging through the list (newest first).
+ * The seeder makes these projects only as root, as bin/tests-e2e.sh seeds.
+ */
+async function projectAddress(page: Page, name: string): Promise<string> {
+  return seededAddress(page, '/project/index', name, 'E2eUnreadableProjectSeeder.php');
 }
 
 /** Opens the page and checks what it shows. */
@@ -59,16 +56,14 @@ async function expectThePageNamesWhatItCannotRead(page: Page, address: string): 
 test.describe('Project files the web server cannot read', () => {
   test('the project page names what it cannot read and shows the rest', async ({ page }) => {
     const address = await projectAddress(page, PROJECT);
-    test.skip(address === null, `${PROJECT} is not seeded (the seeder must run as root)`);
 
-    await expectThePageNamesWhatItCannotRead(page, address ?? '');
+    await expectThePageNamesWhatItCannotRead(page, address);
   });
 
   test('a project directory the web server may not list says so, without the sync hint', async ({ page }) => {
     const address = await projectAddress(page, UNLISTABLE);
-    test.skip(address === null, `${UNLISTABLE} is not seeded (the seeder must run as root)`);
 
-    const response = await page.goto(address ?? '');
+    const response = await page.goto(address);
     expect(response?.status(), 'the project page renders').toBe(200);
     await expect(page.getByTestId('project-unreadable')).toHaveText(UNLISTABLE_NOTE);
     await expect(page.getByTestId('project-tree')).toHaveCount(0);
@@ -77,9 +72,8 @@ test.describe('Project files the web server cannot read', () => {
 
   test('a manual project below a directory the web server may not enter says so', async ({ page }) => {
     const address = await projectAddress(page, UNREACHABLE);
-    test.skip(address === null, `${UNREACHABLE} is not seeded (the seeder must run as root)`);
 
-    const response = await page.goto(address ?? '');
+    const response = await page.goto(address);
     expect(response?.status(), 'the project page renders').toBe(200);
     const note = page.getByTestId('project-unreadable');
     await expect(note).toContainText('The web server cannot find the project directory /');
@@ -89,10 +83,9 @@ test.describe('Project files the web server cannot read', () => {
 
   test('a viewer sees the same page', async ({ page, browser }, testInfo) => {
     const address = await projectAddress(page, PROJECT);
-    test.skip(address === null, `${PROJECT} is not seeded (the seeder must run as root)`);
 
     await asUser(browser, testInfo, E2E_WATCHER, async (viewer) => {
-      await expectThePageNamesWhatItCannotRead(viewer, address ?? '');
+      await expectThePageNamesWhatItCannotRead(viewer, address);
       // A viewer may not create job templates from the playbooks.
       await expect(viewer.locator('a:has-text("Create Template")')).toHaveCount(0);
     });

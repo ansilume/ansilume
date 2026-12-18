@@ -90,10 +90,12 @@ class Redis810UpdateDocsContractTest extends TestCase
 
     /**
      * How a source installation started from docker-compose.yml keeps Redis
-     * 8.10 on the code of 2.14.0, as run in a clone: the file checked out
-     * from main is staged, so `git checkout main` works again later.
+     * 8.10 on the code of 2.14.0, as run in a clone: the files checked out
+     * from main are staged, so `git checkout main` works again later. The
+     * my.cnf too, since main's compose file runs MariaDB 12.3, whose snapshot
+     * isolation the code of 2.14.0 needs off (Mariadb123UpdateDocsContractTest).
      */
-    private const KEEP_REDIS_810_FROM_SOURCE = "```bash\ngit checkout v2.14.0\ngit checkout main -- docker-compose.yml\ndocker compose up -d --build --force-recreate\n```";
+    private const KEEP_REDIS_810_FROM_SOURCE = "```bash\ngit checkout v2.14.0\ngit checkout main -- docker-compose.yml docker/mysql/my.cnf\ndocker compose up -d --build --force-recreate\n```";
 
     /** What git answers when docker-compose.yml was edited by hand on the tag, as run in a clone. */
     private const CHECKOUT_REFUSED = '`Your local changes to the following files would be overwritten by checkout`';
@@ -358,8 +360,8 @@ class Redis810UpdateDocsContractTest extends TestCase
         ) {
             $this->assertMentions($needle, $section, 'the update notes');
         }
-        $this->assertMentions('(a source installation started from `docker-compose.yml`, which builds its images: `git checkout v2.14.0`, then `git checkout main -- docker-compose.yml`)', $this->flat(self::UPDATING, '## Rollback'), 'the rollback');
-        $this->assertMentions('a source installation started from `docker-compose.yml`, which builds its images, keeps that compose file after the `git checkout` of the older release with `git checkout main -- docker-compose.yml`', $this->flat(self::TROUBLESHOOTING, self::RDB_ENTRY), self::RDB_ENTRY);
+        $this->assertMentions('(a source installation started from `docker-compose.yml`, which builds its images: `git checkout v2.14.0`, then `git checkout main -- docker-compose.yml docker/mysql/my.cnf`, as the compose file of `main` runs MariaDB 12.3 since the update after 2.17.2)', $this->flat(self::UPDATING, '## Rollback'), 'the rollback');
+        $this->assertMentions('a source installation started from `docker-compose.yml`, which builds its images, keeps that compose file and its `my.cnf` after the `git checkout` of the older release with `git checkout main -- docker-compose.yml docker/mysql/my.cnf`', $this->flat(self::TROUBLESHOOTING, self::RDB_ENTRY), self::RDB_ENTRY);
         foreach (['app', 'queue-worker', 'schedule-runner', 'runner-1', 'runner-2'] as $service) {
             $this->assertArrayHasKey('build', $this->compose('docker-compose.yml')['services'][$service] ?? [], "docker-compose.yml builds {$service}: no image to pin");
         }

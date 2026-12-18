@@ -2603,8 +2603,13 @@ everyone else signs in again), and a project sync that waited in the queue
 must be started again. To keep the data instead, run Redis 8.10 again: keep
 the compose file of the release that brought it and pin the Ansilume
 images; a source installation started from `docker-compose.yml`, which
-builds its images, keeps that compose file after the `git checkout` of the
-older release with `git checkout main -- docker-compose.yml`. See
+builds its images, keeps that compose file and its `my.cnf` after the
+`git checkout` of the older release with
+`git checkout main -- docker-compose.yml docker/mysql/my.cnf`: the
+compose file of `main` runs MariaDB 12.3 since the update after 2.17.2,
+which the code of 2.17.2 and older needs with that `my.cnf`, and a
+database still on MariaDB 10.11 is backed up first (see
+[After updating from 2.17.2 or older](updating.md#after-updating-from-2172-or-older-mariadb-123)). See
 **Going back** under
 [After updating from 2.14.0 or older](updating.md#after-updating-from-2140-or-older-redis-810-outbound-http-workflow-notifications-mattermost-lint-in-the-background-recovered-failures).
 
@@ -2659,10 +2664,194 @@ template again or click **Run Lint** on the project's page (see
 instead, run Redis 8.12 again:
 keep the compose file of the release that brought it and pin the Ansilume
 images; a source installation started from `docker-compose.yml`, which
-builds its images, keeps that compose file after the `git checkout` of the
-older release with `git checkout main -- docker-compose.yml`. See
+builds its images, keeps that compose file and its `my.cnf` after the
+`git checkout` of the older release with
+`git checkout main -- docker-compose.yml docker/mysql/my.cnf`: the
+compose file of `main` runs MariaDB 12.3 since the update after 2.17.2,
+which the code of 2.17.2 and older needs with that `my.cnf`, and a
+database still on MariaDB 10.11 is backed up first (see
+[After updating from 2.17.2 or older](updating.md#after-updating-from-2172-or-older-mariadb-123)). See
 **Going back** under
 [After updating from 2.17.1 or older](updating.md#after-updating-from-2171-or-older-redis-812).
+
+## The database does not start after going back: "FATAL ERROR: Upgrade failed"
+
+**Symptom:** After going back to 2.17.2 or older, or to the image
+`mariadb:10.11`, the db container exits and restarts again and again, the
+app waits for it or cannot reach it, and `docker compose logs db` shows:
+
+```
+[ERROR] InnoDB: The change buffer is corrupted or has been removed on upgrade to MariaDB 11.0 or later
+ERROR 1805 (HY000) at line 853: Column count of mysql.proc is wrong. Expected 21, found 22. The table is probably corrupted
+FATAL ERROR: Upgrade failed
+```
+
+`docker compose up -d` fails with exit code 1. With `docker-compose.yml`
+it fails after ten seconds to a minute or more with
+`dependency failed to start: container ansilume_db is unhealthy`: Adminer
+(profile `internal-db`, which `.env` turns on) needs the database, and
+none of the services that wait for the database or for the app is started
+(`not started: condition "service_healthy" of service "db" not met`).
+With `docker-compose.prebuilt.yml`, whose services start without the
+database (`required: false`), it warns
+`optional dependency "db" failed to start: container ansilume_db is unhealthy`,
+starts the app and the workers, and fails once the app gives up waiting
+for the database (`[entrypoint] ERROR: database not reachable after 60s`
+in `docker compose logs app`), after one to four minutes in the tests,
+with `dependency failed to start: container ansilume_app is unhealthy`:
+nginx needs a healthy app, and the error names the app, not the database.
+With the deploy role, whose services need the database
+(`condition: service_healthy`), starting the stack fails as with
+`docker-compose.yml`, with
+`dependency failed to start: container ansilume_db is unhealthy`, and the
+app does not start.
+
+**Cause:** MariaDB 10.11 starts on the data directory in the volume
+`db_data` that the first start of MariaDB 12.3 upgraded, and fails its own
+`mariadb-upgrade` on it: 10.11 cannot use the data of a newer line.
+
+**Fix:** Start MariaDB 12.3 again: keep the compose file of the release
+that brought it (or set `ansilume_db_image` to `mariadb:12.3`) and pin the
+Ansilume images. Its log then says `MariaDB upgrade not required`, and the
+data is intact. To run MariaDB 10.11, restore a backup into a new volume:
+only a backup goes back. See **Going back** under
+[After updating from 2.17.2 or older](updating.md#after-updating-from-2172-or-older-mariadb-123).
+
+## The app does not start: a table cannot be converted to the collation of the others
+
+**Symptom:** After the update from 2.17.2 or older, the app container
+exits and restarts again and again, and `docker compose logs app` shows
+`[entrypoint] ERROR: database migrations failed` after
+a line that starts with
+`Table … cannot be converted to utf8mb4_unicode_ci:` and names the table,
+the unique key and a query that finds its rows with their primary keys
+(`Find them, with the primary keys of their rows, with: SELECT …`).
+`docker compose up -d` then stops with
+`dependency failed to start: container ansilume_app is unhealthy`, and
+nginx and the runners stay in the state `Created`.
+
+**Cause:** The migration `m000098_000000_unify_collation` converts the
+tables that have another collation than `utf8mb4_unicode_ci`, as an
+installation of `docker-compose.prebuilt.yml` on MariaDB 10.11 has them
+(`utf8mb4_general_ci`). The collations count other strings as equal: `ß`
+and `ss` are one value under `utf8mb4_unicode_ci`, two under
+`utf8mb4_general_ci`. Where two rows of a unique key would become one
+value, the conversion would fail halfway with a duplicate entry, so the
+migration converts nothing and stops.
+
+The case the tests of this move found, the host summaries of one job for
+the hosts `straße` and `strasse` (`job_host_summary`), no longer stops it:
+Ansible host names are case-sensitive, and the migration gives the host
+of a host summary the collation `utf8mb4_bin`, which compares host names
+exactly, so `Web01` and `web01`, `café` and `cafe`, and `straße` and
+`strasse` are each two host summaries. Up to 2.17.2 a job's host summaries
+of such hosts were one row with the counts of both.
+
+**Fix:** Run the query the line gives in the database, for example with
+`docker compose exec db sh -c 'mariadb -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"'`.
+Each row it lists is one value with the number of rows that share it
+(`rows_with_this_value`) and their primary keys (`primary_keys`, such as
+`17, 42`). Change or remove all but one of those rows, for example
+`DELETE FROM <table> WHERE id = 42;`. Then start the stack again with
+`docker compose up -d` (for an installation the quickstart made from
+source, whose `.env` names no compose file:
+`docker compose -f docker-compose.prebuilt.yml up -d`): the migration runs
+at the start of the app. `docker compose restart app` is not enough: it
+starts only the app, and nginx, which waits for a healthy app, stays in
+the state `Created`, so the web UI does not answer. See
+[After updating from 2.17.2 or older](updating.md#after-updating-from-2172-or-older-mariadb-123).
+
+## A query fails with "Illegal mix of collations"
+
+**Symptom:** A page or an API call fails with a server error whose log
+line names `driver error 1267` (see
+[A page or an API call fails with a server error](#a-page-or-an-api-call-fails-with-a-server-error)),
+or a query of your own in the database ends with
+`ERROR 1267 (HY000): Illegal mix of collations (utf8mb4_general_ci,IMPLICIT) and (utf8mb4_unicode_ci,IMPLICIT) for operation '='`,
+or with `utf8mb4_uca1400_ai_ci` in place of `utf8mb4_general_ci`.
+
+**Cause:** The query compares strings of two tables with different
+collations. Up to 2.17.2, twelve tables of Ansilume and the `migration`
+table took the default of their database, which the server chose:
+`utf8mb4_general_ci` on MariaDB 10.11 and `utf8mb4_uca1400_ai_ci` on 12.3
+where `docker-compose.prebuilt.yml` started it without options, while the
+other tables are `utf8mb4_unicode_ci`.
+
+**Fix:** Let the migrations of the update after 2.17.2 run: the migration
+`m000098_000000_unify_collation` converts every table and the database's
+default to `utf8mb4_unicode_ci`, at the next start of the app container.
+Check that none is left:
+
+```bash
+docker compose exec db sh -c 'mariadb -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "SELECT TABLE_NAME, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_COLLATION <> '\''utf8mb4_unicode_ci'\''"'
+```
+
+It lists nothing once every table is converted. A table you created
+yourself in Ansilume's database is converted too. An external database
+keeps creating new tables with its server's default: set
+`character-set-server=utf8mb4`, `collation-server=utf8mb4_unicode_ci` and,
+on MariaDB 11.2 or later,
+`character-set-collations=utf8mb4=utf8mb4_unicode_ci` on it, as the
+bundled database does (see **The server options** under
+[After updating from 2.17.2 or older](updating.md#after-updating-from-2172-or-older-mariadb-123)).
+
+## A server error with driver error 1020: "Record has changed since last read"
+
+**Symptom:** A runner's claim, the delete of a job template or another
+action fails with a server error, and the log names
+`yii\db\Exception (SQLSTATE HY000, driver error 1020)` (see
+[A page or an API call fails with a server error](#a-page-or-an-api-call-fails-with-a-server-error)).
+In the database's own words:
+`Record has changed since last read in table 'job'; try restarting transaction`.
+
+**Cause:** The database runs with `innodb_snapshot_isolation` on, the
+default of MariaDB since 11.6.2, and a transaction wrote a row that
+another one changed after the first's first read: the database rolls the
+whole transaction back. Ansilume's transactions are written for MariaDB
+10.11, which writes the newest row. Since the update after 2.17.2 the
+bundled database runs with it off, and the app turns it off for each of
+its connections on every server
+(`SET SESSION innodb_snapshot_isolation=OFF`, which needs no privilege), so
+the app's own connections no longer meet it. The error comes from an
+Ansilume of 2.17.2 or older on a server with it on: MariaDB 11.6.2 or
+later by default, an older one (10.11.8 and later) where an administrator
+turned it on, the bundled database on 12.3 with a compose file or a
+`my.cnf` of 2.17.2 or older, as after a way back that took the compose
+file of `main` without its `my.cnf`.
+
+**Fix:** Update Ansilume, or keep the compose file and the `my.cnf` of the
+release that brought MariaDB 12.3 when you pin an older one (see
+**Going back** under
+[After updating from 2.17.2 or older](updating.md#after-updating-from-2172-or-older-mariadb-123)):
+a source installation takes both with
+`git checkout main -- docker-compose.yml docker/mysql/my.cnf`.
+On an external server you can turn it off for every client with
+`innodb_snapshot_isolation = OFF` in its configuration. The action itself
+can be repeated: the database rolled it back whole.
+
+## A backup is empty: "mysqldump: not found"
+
+**Symptom:** A backup script or cron entry writes an empty file, and its
+output says `sh: 1: mysqldump: not found` (exit code 127), or the same
+for the old names of the client and of the admin tool.
+
+**Cause:** The images of MariaDB 11 and later, the `mariadb:12.3` of the
+bundled database too, have only the names `mariadb-dump`, `mariadb` and
+`mariadb-admin`. `> backup.sql` creates the file before the command runs,
+so it stays empty.
+
+**Fix:** Use the new names, as the backup of
+[Before you update](updating.md#before-you-update) does, in a subshell
+with `umask 077`, so that the file, which holds the whole database, is
+readable by its owner only:
+
+```bash
+(umask 077 && docker compose exec -T db sh -c 'mariadb-dump --single-transaction -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' > backup.sql)
+```
+
+Check the backups such a script made since the update: an empty file is
+no backup. See
+[After updating from 2.17.2 or older](updating.md#after-updating-from-2172-or-older-mariadb-123).
 
 ## Launch fails: "The database update has not finished; run the migrations."
 

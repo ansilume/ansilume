@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openSeeded } from '../../lib/seeded';
 
 /**
  * Covers the "Parse Inventory" button on /inventory/view — the user-
@@ -8,26 +9,16 @@ import { test, expect } from '@playwright/test';
  * as JSON. The JS handler then renders the result inline.
  */
 test.describe('Inventory parse-hosts', () => {
-  async function gotoFirstInventory(page: import('@playwright/test').Page): Promise<boolean> {
-    await page.goto('/inventory/index');
-    // The plain seeded inventory: the index lists newest first, and the vault
-    // fixtures (seeded later) deliberately fail or skip parts of the parse.
-    const link = page.locator('table.table tbody tr a', { hasText: /^e2e-inventory$/ }).first();
-    if (!(await link.isVisible({ timeout: 2_000 }).catch(() => false))) {
-      test.skip(true, 'No inventory seeded');
-      return false;
-    }
-    const href = await link.getAttribute('href');
-    if (!href) {
-      test.skip(true, 'Inventory row has no link');
-      return false;
-    }
-    await page.goto(href);
-    return true;
+  async function gotoFirstInventory(page: import('@playwright/test').Page): Promise<void> {
+    // The plain seeded inventory (commands/E2eController.php), paging
+    // through the list: the vault fixtures (seeded later) deliberately fail
+    // or skip parts of the parse.
+    await openSeeded(page, '/inventory/index', 'e2e-inventory', 'E2eController.php');
+    await expect(page.locator('h2').first()).toHaveText('e2e-inventory');
   }
 
   test('parse button POSTs and renders the resolved hosts/groups', async ({ page }) => {
-    if (!(await gotoFirstInventory(page))) return;
+    await gotoFirstInventory(page);
 
     const btn = page.locator('#btn-parse-inventory');
     await expect(btn).toBeVisible({ timeout: 5_000 });
@@ -67,7 +58,7 @@ test.describe('Inventory parse-hosts', () => {
   // for a POST that never came. The button stays disabled until its handler
   // is bound, so the click waits for it, as a user's click does.
   test('regression: a click before the page script has run is not lost', async ({ page }) => {
-    if (!(await gotoFirstInventory(page))) return;
+    await gotoFirstInventory(page);
     const url = page.url();
 
     // Hold back every script of the page, so that the button is there long
@@ -93,7 +84,7 @@ test.describe('Inventory parse-hosts', () => {
   });
 
   test('parse button disables itself while the request is in flight', async ({ page }) => {
-    if (!(await gotoFirstInventory(page))) return;
+    await gotoFirstInventory(page);
 
     const btn = page.locator('#btn-parse-inventory');
     await expect(btn).toBeVisible({ timeout: 5_000 });

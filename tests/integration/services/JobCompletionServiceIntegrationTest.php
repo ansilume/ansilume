@@ -614,6 +614,50 @@ class JobCompletionServiceIntegrationTest extends DbTestCase
         $this->assertSame(2, (int)$summary->changed);
     }
 
+    /**
+     * Regression (E2E rehearsal of the MariaDB 12.3 move): Ansible host
+     * names are case-sensitive identifiers, but job_host_summary.host
+     * compared them under utf8mb4_unicode_ci (utf8mb4_general_ci before),
+     * so persistHostSummaries() found the row of 'Web01' for 'web01', of
+     * 'café' for 'cafe' and of 'straße' for 'strasse', added the counts
+     * together and kept the last host's name: a failure on one host was
+     * shown on the other. The column is utf8mb4_bin now
+     * (m000098_000000_unify_collation, TableOptions::BINARY_COLUMNS), in
+     * one batch of tasks and across batches.
+     */
+    public function testSaveTasksKeepsHostsThatDifferOnlyByCaseOrAccentApart(): void
+    {
+        $job = $this->makeRunningJob();
+        $hosts = ['Web01' => 'ok', 'web01' => 'failed', 'café' => 'ok', 'cafe' => 'unreachable', 'straße' => 'skipped', 'strasse' => 'ok'];
+        $tasks = [];
+        $seq = 0;
+        foreach ($hosts as $host => $status) {
+            $tasks[] = ['seq' => ++$seq, 'name' => 't', 'action' => 'debug', 'host' => $host, 'status' => $status, 'changed' => false, 'duration_ms' => 0];
+        }
+
+        $this->service->saveTasks($job, array_slice($tasks, 0, 3));
+        $this->service->saveTasks($job, array_slice($tasks, 3));
+        $this->service->saveTasks($job, [
+            ['seq' => ++$seq, 'name' => 'u', 'action' => 'debug', 'host' => 'web01', 'status' => 'failed', 'changed' => false, 'duration_ms' => 0],
+        ]);
+
+        $rows = [];
+        foreach (JobHostSummary::find()->where(['job_id' => $job->id])->all() as $summary) {
+            $rows[$summary->host] = ['ok' => (int)$summary->ok, 'failed' => (int)$summary->failed, 'unreachable' => (int)$summary->unreachable, 'skipped' => (int)$summary->skipped];
+        }
+        ksort($rows, SORT_STRING);
+        $this->assertSame([
+            'Web01' => ['ok' => 1, 'failed' => 0, 'unreachable' => 0, 'skipped' => 0],
+            'cafe' => ['ok' => 0, 'failed' => 0, 'unreachable' => 1, 'skipped' => 0],
+            'café' => ['ok' => 1, 'failed' => 0, 'unreachable' => 0, 'skipped' => 0],
+            'strasse' => ['ok' => 1, 'failed' => 0, 'unreachable' => 0, 'skipped' => 0],
+            'straße' => ['ok' => 0, 'failed' => 0, 'unreachable' => 0, 'skipped' => 1],
+            'web01' => ['ok' => 0, 'failed' => 2, 'unreachable' => 0, 'skipped' => 0],
+        ], $rows, 'one row per host, each with its own counts');
+        $this->assertSame('web01', JobHostSummary::findOne(['job_id' => $job->id, 'host' => 'web01'])?->host, 'a lookup finds the host as it is written');
+        $this->assertNull(JobHostSummary::findOne(['job_id' => $job->id, 'host' => 'WEB01']), 'and no other');
+    }
+
     public function testSaveTasksSetsHasChangesOnJob(): void
     {
         $job = $this->makeRunningJob();

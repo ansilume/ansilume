@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { openSeeded } from '../../lib/seeded';
 import { expectFlash } from '../../lib/helpers';
 import { expectLintResult, lintQueuedFlash } from '../../lib/lint';
 
@@ -8,21 +9,16 @@ import { expectLintResult, lintQueuedFlash } from '../../lib/lint';
 const PLAINTEXT = 'E2E-VAULT-PLAINTEXT-MARKER';
 const VERDICT = 'not lint-checked: vault-encrypted vars_files';
 
-async function openByName(page: Page, index: string, name: string): Promise<boolean> {
-  await page.goto(index);
-  const link = page.locator('table.table tbody tr a', { hasText: new RegExp(`^${name}$`) }).first();
-  if (!(await link.isVisible({ timeout: 2_000 }).catch(() => false))) {
-    test.skip(true, `${name} is not seeded (ansible-vault missing?)`);
-    return false;
-  }
-  await link.click();
-  return true;
+/** Opens the page of the vault fixture `name` (commands/E2eVaultFixtureSeeder.php), paging through the list `index`. */
+async function openByName(page: Page, index: string, name: string): Promise<void> {
+  await openSeeded(page, index, name, 'E2eVaultFixtureSeeder.php');
+  await expect(page.locator('h2').first()).toHaveText(name);
 }
 
 test.describe('Lint of vault-encrypted playbooks', () => {
   test('Run Lint on a vault project shows the neutral verdict', async ({ page }) => {
     test.setTimeout(120_000);
-    if (!(await openByName(page, '/project/index', 'e2e-vault-project'))) return;
+    await openByName(page, '/project/index', 'e2e-vault-project');
 
     await page.locator('button:has-text("Run Lint")').click();
 
@@ -37,7 +33,7 @@ test.describe('Lint of vault-encrypted playbooks', () => {
   test('a job template with vault vars_files shows the neutral verdict', async ({ page }) => {
     // Newest first: by name, templates created earlier in the run (clones)
     // push it off the first page.
-    if (!(await openByName(page, '/job-template/index?sort=-id', 'e2e-vault-template'))) return;
+    await openByName(page, '/job-template/index?sort=-id', 'e2e-vault-template');
 
     await expect(page.getByTestId('lint-badge')).toHaveText(VERDICT);
     await expect(page.getByTestId('lint-vault-note')).toBeVisible();

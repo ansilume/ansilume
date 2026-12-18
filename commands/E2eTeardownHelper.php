@@ -116,6 +116,9 @@ class E2eTeardownHelper
         $this->attempt('removing the lint-locked project directory', function (): void {
             (new E2eLintLockedProjectSeeder($this->logger))->teardown();
         });
+        $this->attempt('removing the run project directory', function (): void {
+            (new E2eRunPlaybooksSeeder($this->logger))->teardown();
+        });
         $this->attempt('removing the vault fixture project', function (): void {
             (new E2eVaultFixtureSeeder($this->logger))->teardown();
         });

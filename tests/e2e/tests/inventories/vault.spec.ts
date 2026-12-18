@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { openSeeded } from '../../lib/seeded';
 
 // Regression: the server-side "Parse Inventory" honoured the repository's
 // ansible.cfg vault settings. It decrypted vaulted group_vars with the
@@ -6,15 +7,10 @@ import { test, expect, Page } from '@playwright/test';
 // plaintext and showed it to everyone who can open the inventory.
 const PLAINTEXT = 'E2E-VAULT-PLAINTEXT-MARKER';
 
-async function openInventory(page: Page, name: string): Promise<boolean> {
-  await page.goto('/inventory/index');
-  const link = page.locator('table.table tbody tr a', { hasText: new RegExp(`^${name}$`) }).first();
-  if (!(await link.isVisible({ timeout: 2_000 }).catch(() => false))) {
-    test.skip(true, `${name} is not seeded (ansible-vault missing?)`);
-    return false;
-  }
-  await link.click();
-  return true;
+/** Opens the page of the vault fixture inventory `name` (commands/E2eVaultFixtureSeeder.php), paging through the list. */
+async function openInventory(page: Page, name: string): Promise<void> {
+  await openSeeded(page, '/inventory/index', name, 'E2eVaultFixtureSeeder.php');
+  await expect(page.locator('h2').first()).toHaveText(name);
 }
 
 async function parse(page: Page): Promise<void> {
@@ -26,7 +22,7 @@ async function parse(page: Page): Promise<void> {
 
 test.describe('Inventory vault isolation', () => {
   test('parsing a repository with a committed vault password never shows decrypted values', async ({ page }) => {
-    if (!(await openInventory(page, 'e2e-vault-inventory'))) return;
+    await openInventory(page, 'e2e-vault-inventory');
     await parse(page);
 
     const result = page.locator('#inventory-result');
@@ -42,7 +38,7 @@ test.describe('Inventory vault isolation', () => {
   });
 
   test('a vault-encrypted inventory source shows an explanatory error', async ({ page }) => {
-    if (!(await openInventory(page, 'e2e-vault-source-inventory'))) return;
+    await openInventory(page, 'e2e-vault-source-inventory');
     await parse(page);
 
     await expect(page.locator('#inventory-result')).toContainText('The inventory source is vault-encrypted');

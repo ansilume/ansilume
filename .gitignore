@@ -23,3 +23,10 @@ __pycache__/
 # The local knowledge graph of graphify (graphify-out/GRAPH_REPORT.md, graph.json),
 # rebuilt by its git hooks (`graphify hook install`); see CLAUDE.md, "graphify"
 /graphify-out/
+# Database dumps in the install directory, which a source installation is a
+# checkout of: the backups of the quickstart's update before MariaDB moves to
+# another line (bin/quickstart), their temporary names while mariadb-dump
+# writes them, and the backup.sql of docs/updating.md, "Before you update"
+/backup-mariadb-*.sql
+/backup-mariadb-*.sql.partial
+/backup.sql

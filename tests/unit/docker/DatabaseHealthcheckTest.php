@@ -187,7 +187,7 @@ class DatabaseHealthcheckTest extends TestCase
         $rollback = strpos($text, "\n## Rollback\n", (int)$notes);
         $this->assertNotFalse($notes, 'docs/updating.md has update notes');
         $this->assertNotFalse($rollback, 'docs/updating.md has its Rollback after the update notes');
-        $this->assertStringContainsString("mariadb-dump -u", substr($text, 0, $notes), 'the backup of Before you update is scanned');
+        $this->assertStringContainsString("mariadb-dump --single-transaction -u", substr($text, 0, $notes), 'the backup of Before you update is scanned');
 
         return substr($text, 0, $notes) . substr($text, $rollback);
     }

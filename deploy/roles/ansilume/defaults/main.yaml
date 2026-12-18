@@ -76,8 +76,11 @@ ansilume_db_password: "CHANGE-ME-INSECURE-DEFAULT"
 # ansilume_db_local is false.
 ansilume_db_root_password: "CHANGE-ME-INSECURE-DEFAULT"
 
-# MariaDB image and version for the local database container.
-ansilume_db_image: "mariadb:10.11"
+# MariaDB image and version for the local database container: a line tag,
+# whose every pull brings the newest patch release of the line. A MariaDB
+# cannot use a data directory that a newer line upgraded: before you set an
+# older one, see the update to MariaDB 12.3 in docs/updating.md.
+ansilume_db_image: "mariadb:12.3"
 
 # MariaDB configuration overrides.
 ansilume_db_charset: utf8mb4

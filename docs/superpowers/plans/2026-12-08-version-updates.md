@@ -207,7 +207,7 @@ not yet reviewed by GitHub.
 
 ## Package 5: planned moves
 
-- [ ] **MariaDB line** (10.11 supported until 2028-02-16): in 2027, target
+- [x] **MariaDB line** (10.11 supported until 2028-02-16): in 2027, target
       **12.3** (until 2029-06-12), not 11.8 (until 2028-06-04, only four months
       longer); re-check whether 13.3 is GA. Before or with it: the db health
       check `mysqladmin ping` (docker-compose.yml, docker-compose.prebuilt.yml,
@@ -220,6 +220,30 @@ not yet reviewed by GitHub.
       `MARIADB_MIN_VERSION`, README badge, update notes with backup first.
       Watch for 10.11.21 (expected ~February 2027): raise `MARIADB_MIN_VERSION`
       with notes.
+      Done 2026-12-10, moved ahead of 2027: `mariadb:12.3` (12.3.4, LTS, GA
+      2026-05-28, until 2029-06-12) in the three places,
+      `MariadbImageTest::OLDEST_LINE` 12.3, `MARIADB_MIN_VERSION` 12.3.4 with
+      a warning and the backup command for a database of an older line
+      (`MARIADB_LINE_NOTES`), the quickstart's update dumps the database
+      before it pulls when the line moves (`QuickstartMariadbBackupTest`);
+      every table in `utf8mb4_unicode_ci` (`m000098_000000_unify_collation`
+      with a collision check, `TableOptions`, `MigrationTableOptionsTest`,
+      `SchemaCollationTest`), the same server options in both `my.cnf` and
+      the prebuilt `command:` (`character-set-collations`,
+      `loose-innodb_snapshot_isolation = OFF`, no `innodb_file_per_table`;
+      `DatabaseServerOptionsTest`), snapshot isolation off per session
+      (`DbSessionSettings`), the claim of a job and the delete of a job
+      template correct with it on (`SnapshotIsolationRaceTest`); notes
+      "MariaDB 12.3" with the backup first, the log of the upgrade, the way
+      back that keeps 12.3 and the one from a backup, Rollback paragraph,
+      five troubleshooting entries, `Mariadb123UpdateDocsContractTest`
+      (`Mariadb101120UpdateDocsContractTest` frozen to 10.11.20), README
+      badge, CLAUDE.md. Run on throwaway containers: 12.3.4 upgraded 10.11.20
+      and 10.11.2 volumes in 33 to 47 s with the data kept; 10.11.20 on the
+      upgraded volume ended with `FATAL ERROR: Upgrade failed`, `up -d` exit 0
+      with `required: false` and exit 1 after 230 s with a required
+      dependency (the deploy role's shape); 12.3 again repaired it; dumps of
+      10.11 and of 12.3 restored into a new 10.11 volume.
 - [x] **Redis 8.12** (8.10 security-only since 2026-11-22, probably until
       ~2027-05-22): RDB 15 → 17, way back only with the volume removed; README
       badge, CLAUDE.md, `RedisImageTest::testAMoveOfTheLineWithoutUpdateNotesIsFound`
@@ -283,4 +307,5 @@ not yet reviewed by GitHub.
       CLAUDE.md roadmap.
 - [ ] **CLAUDE.md roadmap**: MariaDB item names 12.3; Yii 2.0 EOL; Redis item
       with the 8.12 GA date. (Redis done 2026-12-10: the next Redis line, with the GA
-      date of 8.12.)
+      date of 8.12.) (MariaDB done 2026-12-10: Completed item 16 "MariaDB 12.3",
+      Next item "The next MariaDB LTS line before 2029-06-12".)

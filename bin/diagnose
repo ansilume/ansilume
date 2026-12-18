@@ -18,14 +18,22 @@
 set -euo pipefail
 
 # The oldest MariaDB release the bundled database (the compose service db)
-# may run without a warning. 10.11.20 (2026-11-16) fixes 13 CVEs of 10.11.19,
-# CVSS 4.4 to 7.5, such as CVE-2026-101796 and CVE-2026-101679
-# (https://mariadb.com/docs/release-notes/community-server/10.11/10.11.20).
-# The compose files and the deploy role name the line, mariadb:10.11, so
+# may run without a warning. 12.3.4 (2026-11-16; endoflife.date names
+# 2026-11-13) fixes 13 CVEs, CVSS 4.4 to 7.5, such as CVE-2026-101796 and
+# CVE-2026-101679
+# (https://mariadb.com/docs/release-notes/community-server/12.3/12.3.4).
+# The compose files and the deploy role name the line, mariadb:12.3, so
 # every pull brings its newest release; a database started without a pull
 # keeps the release it had (tests/unit/docker/MariadbImageTest.php). Raise
 # it with the next security release of the line.
-MARIADB_MIN_VERSION=10.11.20
+MARIADB_MIN_VERSION=12.3.4
+
+# The section of docs/updating.md on the move to the line of
+# MARIADB_MIN_VERSION: a database of an older line, such as 10.11, gets its
+# data directory upgraded by the first start of the new line, which the
+# older line cannot use again, so only a backup made before goes back.
+# Change it together with the line.
+MARIADB_LINE_NOTES="After updating from 2.17.2 or older: MariaDB 12.3"
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -345,7 +353,11 @@ compose_command_of() {
 # configuration has that service; $3 the output of `mariadbd --version` in
 # the container; $4 the compose command that started it. A release older
 # than MARIADB_MIN_VERSION lacks security fixes of its line: every pull of
-# the line's tag brings the newest, and the data stays in its volume.
+# the line's tag brings the newest, and the data stays in its volume. A
+# release of an older line, such as 10.11 under 12.3, needs the move to the
+# line, which upgrades the data directory: a backup first, written with
+# umask 077 as it holds the whole database, and the update notes of
+# MARIADB_LINE_NOTES.
 # Sets mariadb_problem, which the summary repeats.
 report_mariadb() {
     local version line fix
@@ -363,6 +375,9 @@ report_mariadb() {
     version=$(mariadb_version_of "$3")
     if [ -z "$version" ]; then
         warn "Could not read the MariaDB release of the bundled database (service db), see it with: ${4} exec db mariadb --version. Older than ${MARIADB_MIN_VERSION} lacks security fixes; the newest ${line} comes with: ${fix}"
+    elif ! version_at_least "$version" "$MARIADB_MIN_VERSION" && [ "${version%.*}" != "$line" ]; then
+        mariadb_problem="MariaDB ${version} of the bundled database is of the line ${version%.*}, older than ${line}"
+        warn "${mariadb_problem}: the update moves it to ${line} and upgrades its data directory, which ${version%.*} cannot use again. Back up the database first, with: (umask 077 && ${4} exec -T db sh -c 'mariadb-dump --single-transaction -u\"\$MYSQL_USER\" -p\"\$MYSQL_PASSWORD\" \"\$MYSQL_DATABASE\"' > backup.sql), then update as docs/updating.md says in \"${MARIADB_LINE_NOTES}\""
     elif ! version_at_least "$version" "$MARIADB_MIN_VERSION"; then
         mariadb_problem="MariaDB ${version} of the bundled database is older than ${MARIADB_MIN_VERSION} and lacks its security fixes"
         warn "${mariadb_problem}: pull the newest ${line} with: ${fix}"

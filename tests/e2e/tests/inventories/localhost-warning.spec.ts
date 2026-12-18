@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { fillForm, submitForm, expectFlash } from '../../lib/helpers';
 import { openJobTemplate } from '../../lib/triggers';
+import { openSeeded } from '../../lib/seeded';
 
 // Regression tests for the localhost-targeting warning banner.
 //
@@ -22,8 +23,9 @@ const WARNING_TEXT = /targets the runner container itself/i;
 
 test.describe('Localhost warning', () => {
   test('shown on the seeded e2e-inventory detail page (contains localhost)', async ({ page }) => {
-    await page.goto('/inventory/index');
-    await page.getByRole('link', { name: 'e2e-inventory', exact: true }).click();
+    // Pages through the inventory list (newest first): the inventories the
+    // specs create push e2e-inventory, seeded first, off its first page.
+    await openSeeded(page, '/inventory/index', 'e2e-inventory', 'E2eController.php');
     await expect(page.locator(WARNING_LOCATOR)).toBeVisible();
     await expect(page.locator(WARNING_LOCATOR)).toContainText(WARNING_TEXT);
   });

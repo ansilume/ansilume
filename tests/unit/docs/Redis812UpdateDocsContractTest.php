@@ -16,9 +16,10 @@ use Symfony\Component\Yaml\Yaml;
  * while Redis 8.10 and 7.2 exited on what 8.12 wrote (RDB format 17) and
  * `docker compose up -d` ended with "dependency failed to start"; removing
  * the container and the volume let 8.10 start again, empty. The git way
- * back (`git checkout main -- docker-compose.yml` on the tag) was run in a
- * clone: the next `git checkout main` takes the file back without a
- * conflict. RedisImageTest checks the image of the three places and that
+ * back (`git checkout main -- docker-compose.yml docker/mysql/my.cnf` on
+ * the tag, the my.cnf too since main's compose file runs MariaDB 12.3) was
+ * run in a clone: the next `git checkout main` takes the files back without
+ * a conflict. RedisImageTest checks the image of the three places and that
  * every line has notes with a way back.
  */
 final class Redis812UpdateDocsContractTest extends TestCase
@@ -55,11 +56,11 @@ final class Redis812UpdateDocsContractTest extends TestCase
     private const WAY_BACK_QUICKSTART_SOURCE = "```bash\ndocker compose -f docker-compose.prebuilt.yml rm -sf redis\ndocker volume rm ansilume_redis_data\ndocker compose -f docker-compose.prebuilt.yml up -d\n```";
 
     /** How a source installation started from docker-compose.yml keeps Redis 8.12 on the code of 2.17.1, as run in a clone. */
-    private const KEEP_REDIS_812_FROM_SOURCE = "```bash\ngit checkout v2.17.1\ngit checkout main -- docker-compose.yml\ndocker compose up -d --build\n```";
+    private const KEEP_REDIS_812_FROM_SOURCE = "```bash\ngit checkout v2.17.1\ngit checkout main -- docker-compose.yml docker/mysql/my.cnf\ndocker compose up -d --build\n```";
 
-    public function testTheSectionIsTheNewestAndRollsBack(): void
+    public function testTheSectionFollowsTheMoveToMariadb123AndRollsBack(): void
     {
-        $this->assertUpdateSectionBetween(null, self::UPDATE_SECTION, DatabaseHealthcheckUpdateDocsContractTest::UPDATE_SECTION);
+        $this->assertUpdateSectionBetween(Mariadb123UpdateDocsContractTest::UPDATE_SECTION, self::UPDATE_SECTION, DatabaseHealthcheckUpdateDocsContractTest::UPDATE_SECTION);
         $this->assertSame(self::SECTION_ANCHOR, self::anchor(self::UPDATE_SECTION));
         $this->assertSame(self::RDB_ANCHOR, self::anchor(self::RDB_ENTRY));
         $this->assertMentions(
@@ -70,7 +71,7 @@ final class Redis812UpdateDocsContractTest extends TestCase
         $this->assertMentions('[After updating from 2.17.1 or older](#' . self::SECTION_ANCHOR . ')', $this->flat(self::UPDATING, '## Rollback'), 'the rollback');
         // Review finding: a source installation has no images to pin, and
         // `git checkout v2.17.1` alone brings back Redis 8.10.
-        $this->assertMentions('(a source installation started from `docker-compose.yml`, which builds its images: `git checkout v2.17.1`, then `git checkout main -- docker-compose.yml`)', $this->flat(self::UPDATING, '## Rollback'), 'the rollback');
+        $this->assertMentions('(a source installation started from `docker-compose.yml`, which builds its images: `git checkout v2.17.1`, then `git checkout main -- docker-compose.yml docker/mysql/my.cnf`, as the compose file of `main` runs MariaDB 12.3 since the update after 2.17.2)', $this->flat(self::UPDATING, '## Rollback'), 'the rollback');
         $this->assertMentions('(troubleshooting.md#' . self::RDB_ANCHOR . ')', $this->flat(self::UPDATING, self::UPDATE_SECTION), self::UPDATE_SECTION);
         $this->assertMentions('(updating.md#' . self::SECTION_ANCHOR . ')', $this->flat(self::TROUBLESHOOTING, self::RDB_ENTRY), self::RDB_ENTRY);
     }

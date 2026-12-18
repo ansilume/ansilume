@@ -23,11 +23,9 @@ test.describe('Form Validation Edge Cases', () => {
 
     test(`credential create survives ${label}`, async ({ page }) => {
       await page.goto('/credential/create');
-      const nameField = page.locator('input[name*="name"]').first();
-      if (!(await nameField.isVisible({ timeout: 2_000 }).catch(() => false))) {
-        test.skip(true, 'No credential create form available');
-        return;
-      }
+      // The admin may create credentials: the form must be there.
+      const nameField = page.locator('#credential-form input[name*="name"]').first();
+      await expect(nameField, 'the name field of the credential form').toBeVisible();
       await nameField.fill(payload);
       await page.locator('#credential-form button[type="submit"]').first().click();
       await assertNoServerError(page);

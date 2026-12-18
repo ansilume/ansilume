@@ -195,6 +195,8 @@ class E2eController extends Controller
         // project list, newest first; the checkouts come at the end.
         $projectFiles = new E2eProjectFilesSeeder($logger);
         $projectFiles->seedProjects($userId);
+        $runPlaybooks = new E2eRunPlaybooksSeeder($logger);
+        $runPlaybooks->seedRecords($userId);
         $projectId = $this->seedProject($userId);
         $inventoryId = $this->seedInventory($userId);
         $credentialId = $this->seedCredential($userId);
@@ -250,6 +252,7 @@ class E2eController extends Controller
         (new E2eUnreadableProjectSeeder($logger))->seed($userId);
         // After E2eTeamScopingSeeder: e2e-files-team-project is e2e-team-alpha's.
         $projectFiles->seed($userId, $inventoryId, $runnerGroupId);
+        $runPlaybooks->writeFiles();
     }
 
     private function seedRunnerGroup(int $userId): int

@@ -16,12 +16,16 @@ install it, and do not pin it.
 
 ```bash
 cp .env .env.backup
-docker compose exec -T db sh -c 'mariadb-dump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' > backup.sql
+(umask 077 && docker compose exec -T db sh -c 'mariadb-dump --single-transaction -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' > backup.sql)
 ```
 
 The single quotes leave the user, the password and the database to the
 shell of the database container, which has them from `.env`: your own
-shell does not read `.env`.
+shell does not read `.env`. The subshell with `umask 077` makes the dump
+readable by you only, whatever your umask: it holds the whole database,
+with the password hashes, the TOTP secrets and the encrypted credentials.
+`--single-transaction` dumps the tables as one consistent snapshot while
+the stack runs.
 
 In a source installation, or one deployed with the role, keep these copies
 outside the install directory, for example in `/root`: the images are built
@@ -189,6 +193,382 @@ curl -fsSL https://raw.githubusercontent.com/ansilume/ansilume/main/bin/diagnose
 
 ---
 
+## After updating from 2.17.2 or older: MariaDB 12.3
+
+**The bundled database runs MariaDB 12.3.** The db service of
+`docker-compose.prebuilt.yml`, of `docker-compose.yml` and of the deploy
+role (`ansilume_db_image`) runs `mariadb:12.3` instead of `mariadb:10.11`.
+MariaDB 10.11 gets community support until 2028-02-16; 12.3 is a long-term
+support line, released on 2026-05-28, with community support until
+2029-06-12 (see the
+[maintenance policy](https://mariadb.org/about/#maintenance-policy)). The
+tag names the line, so every pull brings its newest release, 12.3.4 now.
+The move upgrades the data directory, which MariaDB 10.11 cannot use
+again: only a backup made before the update goes back to 10.11.
+
+**Back up first.** Run the backup of [Before you update](#before-you-update)
+in the install directory (in an installation the quickstart made from
+source, add `-f docker-compose.prebuilt.yml` after `docker compose`), and
+keep the file outside that directory:
+
+```bash
+(umask 077 && docker compose exec -T db sh -c 'mariadb-dump --single-transaction -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' > backup.sql)
+```
+
+Up to 2.17.2 these notes gave the command without `umask 077` and
+`--single-transaction`: under the usual umask 022 it wrote a file that
+every user of the host can read. Make the files it wrote, by hand or
+from a script that copied it, readable by their owner only
+(`chmod 600 backup.sql`), and change such scripts to the command above.
+
+The quickstart's update (`--update`, or **[2] Update**) now backs up the
+database by itself when the line of the running database differs from
+the line of the image the new compose file names, before it pulls any
+image: into the install directory, as
+`backup-mariadb-10.11-before-12.3-<date>-<time>.sql`, readable by its
+owner only, and it checks that the dump ends with `-- Dump completed`.
+The dump is written as `backup-mariadb-….sql.partial`, readable by its
+owner only from its first byte, and gets its name only once it ends so;
+an update interrupted meanwhile (Ctrl-C) removes the partial file. Before
+it dumps, the quickstart checks that the install directory has room for
+the database, a tenth more and 1024 MB for the running stack.
+When the backup fails, comes out empty or ends early, or the room is
+short, the update stops with
+`Backing up the database failed (<reason>), so the update stops before any container is replaced`
+and exit code 1, the reason
+`too little free space: <directory> has <n> MB free, and the dump needs about <n> MB, …`
+among them: the old containers keep running, and the quickstart
+prints the command that backs up by hand, readable by its owner only
+(`(umask 077 && docker compose … exec -T db sh -c 'mariadb-dump --single-transaction …' > backup-mariadb-….sql)`),
+and the one that finishes the update.
+
+A database whose container is stopped (exited, or restarting after each
+crash) is started only when the line moves or cannot be told without it:
+the quickstart reads the line of the data in the volume `db_data`, as for
+a database without a container below, else the line of the container's
+image. Of the new line already, the update goes on without starting it;
+of a newer line, it stops as for an older line below. Otherwise the
+container is started on the image it has and backed up once it is
+healthy, within 120 seconds; one that does not start stops the update with
+`The stopped bundled database (service db) did not start on the image it has (<reason>), so it cannot be backed up and the update stops before any image is pulled`.
+A database that runs an older line on data of the new line already, such
+as 10.11 between its restarts on data that 12.3 upgraded, is not backed
+up: that dump would be no way back. Only the container of the service
+counts: the containers that `docker compose run db` leaves behind are no
+database, and the quickstart never starts them.
+A database without a container, as after `docker compose down`, cannot
+be dumped. The quickstart then reads the line of the data in the volume
+`db_data` (through an image that is already on the host, without a pull)
+and goes on only when there is no such volume or its data is of the new
+line already; otherwise it stops with
+`The bundled database (service db) has no container, so it cannot be backed up before MariaDB 12.3 upgrades its data directory of MariaDB 10.11, and the update stops before any image is pulled`
+and prints the command that starts the database with the compose file it
+ran with (`docker compose up -d db`, with the installation's `-f`): run
+it, then the update again. When the image of the new compose file names
+no line in its tag (`mariadb:lts`, a digest alone), the quickstart cannot
+tell a move: it warns `Could not tell whether the update moves the bundled MariaDB to another line`
+and goes on without a backup, for a database without a container and for
+a stopped one, which it does not start then. A compose file that names an older line than
+the one of the data, such as `mariadb:10.11` on the data of 12.3, stops
+the update before any dump or pull with
+`The data of the bundled database is of MariaDB 12.3, and the new compose file names the older line 10.11, which cannot start on data that a newer line upgraded, so the update stops before any image is pulled`.
+On these three stops the quickstart puts back the compose file the stack
+ran with: a prebuilt installation gets back its copy from before the
+download, a checkout the commit from before the update (`git reset --keep`).
+A backup that fails or does not fit, and one interrupted with Ctrl-C, keep
+the new compose file, and a checkout its new commit: back up by hand, then
+finish the update with `docker compose pull` and `docker compose up -d`
+(with the installation's `-f`), as the quickstart prints after a failed
+backup. A plain `docker compose up -d` before the backup starts MariaDB
+12.3 on the data without one.
+
+The quickstart that the commands of
+[Quickstart update](#quickstart-update-recommended) download is the new
+one; a `./bin/quickstart --update` of a checkout of 2.17.2 or older runs
+the old script, which backs up nothing: take the backup by hand first. An
+external database is not backed up.
+
+**The first start upgrades the data directory.** `MARIADB_AUTO_UPGRADE=1`
+(see
+[After updating from 2.17.0 or older](#after-updating-from-2170-or-older-the-databases-health-check-and-backup))
+makes the first start of 12.3 back up the system tables into the data
+directory and run `mariadb-upgrade` on them; `docker compose logs db`
+shows:
+
+```
+[Note] [Entrypoint]: MariaDB upgrade information missing, assuming required
+[Note] [Entrypoint]: Backing up system database to system_mysql_backup_unknown_version.sql.zst
+[Note] [Entrypoint]: Starting mariadb-upgrade
+The --upgrade-system-tables option was used, user tables won't be touched.
+[Note] [Entrypoint]: Finished mariadb-upgrade
+```
+
+The tables, their rows and the users stay as they were, and the app logs
+in as before. On the hosts of the tests the database reported healthy 33
+to 47 seconds after its first start (the app waits for it); a data
+directory that 10.11.2 created also logs
+`[Note] [Entrypoint]: Creating healthcheck users`.
+
+**Every table in utf8mb4_unicode_ci.** Twelve tables of Ansilume and the
+`migration` table were created without a collation of their own and took
+their database's default: `utf8mb4_unicode_ci` with the `my.cnf` that
+`docker-compose.yml` and the deploy role mount, like the other 26 tables,
+but `utf8mb4_general_ci` where `docker-compose.prebuilt.yml` started
+MariaDB 10.11 without one, as in the quickstart's installations, and
+where MariaDB could not read the deploy role's `my.cnf` (see **Who must
+act**),
+`utf8mb4_uca1400_ai_ci` on a MariaDB 12.3 without it and
+`utf8mb4_0900_ai_ci` on MySQL 8. A comparison of their strings with those
+of the other tables fails there with `Illegal mix of collations`, and an
+update of MariaDB keeps the collations of the tables. The migration
+`m000098_000000_unify_collation` converts the database's default and every
+table with another collation, of its own or of a column, to
+`utf8mb4_unicode_ci`; a table in `utf8mb4_unicode_ci` throughout stays as
+it is. The app container's log (`docker compose logs app`) names each
+table before and after, for example:
+
+```
+    > Database ansilume: default utf8mb4_general_ci changed to utf8mb4_unicode_ci.
+    > Converting table job_task (utf8mb4_general_ci) to utf8mb4_unicode_ci ...
+    > Converted table job_task in 0.1 s.
+```
+
+An installation of `docker-compose.yml`, or of the deploy role whose
+database read its `my.cnf`, has every table in `utf8mb4_unicode_ci`
+already and logs only the host of the host summaries (see below):
+
+```
+    > Converting table job_host_summary (utf8mb4_unicode_ci): column host to utf8mb4_bin (compared exactly), the rest to utf8mb4_unicode_ci ...
+    > Converted table job_host_summary in 0.1 s.
+```
+
+A database that has nothing left to convert logs
+`Every table is utf8mb4_unicode_ci already.` instead. In the tests of this
+move, with 300,000 rows in `job_task` and 10,000 in `job_host_summary`, the
+migration took under 2 seconds; a table that MariaDB has to copy took about
+2 seconds per 300,000 rows there, so a large database can take minutes,
+during which the app waits.
+
+**Host names compare exactly.** Ansible host names are case-sensitive,
+but the host of a job's host summary (`job_host_summary.host`) compared
+them case- and accent-insensitively: a job's host summaries of `Web01` and
+`web01`, or of `café` and `cafe`, were one row with the counts of both and
+the name of one of them, so a failure on one host was shown on the other.
+The migration gives that column the collation `utf8mb4_bin`, which
+compares host names byte by byte, on every installation; each host gets
+its own host summary from now on. Host summaries that were merged before
+the update stay as they are, and the analytics count `Web01` and `web01`
+as two hosts from now on.
+
+The collations count other strings as equal: `ß` and `ss` are one value
+under `utf8mb4_unicode_ci`, two under `utf8mb4_general_ci`. Before it
+converts anything, the migration checks every unique key with a string
+column of the tables it converts. The host summaries of `straße` and
+`strasse`, the case the tests of this move found, no longer stop it, as
+their hosts now compare exactly; the other unique keys of these tables
+hold IDs and names that Ansilume writes, so the stop is unlikely. Where
+rows would become equal, it converts nothing and the app container stops
+with `[entrypoint] ERROR: database migrations failed`, after a line that
+names the table, the key and the query that finds the rows with their
+primary keys:
+`Table … cannot be converted to utf8mb4_unicode_ci: … value(s) of its unique key … belong to more than one row under that collation, …`.
+See
+[The app does not start: a table cannot be converted to the collation of the others](troubleshooting.md#the-app-does-not-start-a-table-cannot-be-converted-to-the-collation-of-the-others).
+
+**The server options.** The bundled database now runs with the same
+options in every form: `docker/mysql/my.cnf`, which `docker-compose.yml`
+mounts, the `my.cnf` the deploy role writes, and the flags of the db
+service of `docker-compose.prebuilt.yml` (`command:`), which mounts no
+file:
+
+- `character-set-server=utf8mb4` and
+  `collation-server=utf8mb4_unicode_ci`, so that the database and every new
+  table get `utf8mb4_unicode_ci`;
+- `character-set-collations=utf8mb4=utf8mb4_unicode_ci`, as the app's
+  connections (`SET NAMES utf8mb4`) take their collation from it, not from
+  `collation-server`: `utf8mb4_uca1400_ai_ci` on 12.3 otherwise;
+- `innodb_snapshot_isolation=OFF`. MariaDB turns it on by default since
+  11.6.2: a transaction that read a row which another one changed before it
+  writes the row then fails with
+  `Record has changed since last read in table '…'` (error 1020) and is
+  rolled back, where 10.11 writes the newest row. Ansilume's transactions
+  are written for the newest row: with it on, two runners that ask for a
+  job at the same moment, or a job template deleted while its schedule
+  runs, could fail with a server error. The app also turns it off for each
+  of its database connections, on every server
+  (`SET SESSION innodb_snapshot_isolation=OFF`, which needs no privilege; a
+  server that does not know the variable, MySQL or MariaDB 10.11.7 and
+  older, answers it with error 1193, and the connection goes on as it
+  is), and the claim of a job and the delete of a job template work with
+  it on too.
+
+`character-set-collations` is new in MariaDB 11.2, and
+`innodb_snapshot_isolation` came with 10.11.8, off by default up to
+11.6.1. Both carry the prefix `loose-` (`--loose-` for the flags), so
+that a MariaDB without them starts with a warning: 10.11.20 logs
+`mariadbd: unknown variable 'loose-character-set-collations=utf8mb4=utf8mb4_unicode_ci'`,
+10.11.4 (like every release up to 10.11.7) that and the same for the
+snapshot option: `loose-innodb_snapshot_isolation=OFF` with the `my.cnf`
+of `docker-compose.yml` and the deploy role,
+`loose-innodb-snapshot-isolation=OFF` with the flags of
+`docker-compose.prebuilt.yml`.
+`innodb_file_per_table` is gone from `my.cnf`: 12.3 warns that it is
+deprecated, and it is the default.
+
+**Scripts that call `mysqldump`, `mysql` or `mysqladmin` break.** The
+images of MariaDB 12.3 have only `mariadb-dump`, `mariadb` and
+`mariadb-admin`: the old names end with `sh: 1: mysqldump: not found`
+(exit code 127), and a backup written with `> backup.sql` is empty. Change
+such scripts and cron entries before the update to the backup of
+[Before you update](#before-you-update), which writes the file readable by
+its owner only; on 10.11 both names work.
+
+**Who must act:**
+
+- **Prebuilt images:** the quickstart's update and the manual update
+  download the new compose file, which brings the image. This holds for
+  an installation the quickstart made from source too: it runs
+  `docker-compose.prebuilt.yml`. Back up first (the quickstart's update
+  does it).
+- **Source installations** started from `docker-compose.yml`: back up,
+  then steps 2 and 3 of
+  [Manual update — source (git)](#manual-update--source-git) pull
+  `mariadb:12.3` and start it on `db_data`.
+- **The deploy role** takes the image from `ansilume_db_image`,
+  `mariadb:12.3` now, and writes the new `my.cnf`. An inventory that sets
+  `ansilume_db_image`, to `mariadb:10.11` as the role's default was or to
+  a copy in a registry of your own, keeps that image: back up, then set it
+  to `mariadb:12.3`, or a copy of it, or remove the setting. Up to 2.17.2
+  the role wrote `my.cnf` with mode 0640, for its system user and group,
+  while MariaDB reads it as the user `mysql` (ID 999) of its container:
+  unless that user or that group had the ID 999, MariaDB skipped the file
+  without a word and ran with its own defaults, `utf8mb4_general_ci` for
+  the database and 151 connections instead of 200 on 10.11.20. The role
+  now writes it with mode 0644 (it holds no secret) and restarts the
+  stack, and the migration converts the tables that took
+  `utf8mb4_general_ci`. To see whether your database read it, run
+  `docker exec <ansilume_compose_project>_db sh -c 'mariadb -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" -N -e "SELECT @@max_connections"'`
+  before the update: 151 means it did not.
+- **An external database** (`DB_HOST` names no bundled `db`, and
+  `COMPOSE_PROFILES` leaves out `internal-db`, or the deploy role with
+  `ansilume_db_local: false`) is not changed by the update; only the
+  migration runs on it. The app turns snapshot isolation off for its own
+  connections on every server that knows the variable, so nothing needs
+  to change on the server.
+
+After the update, check the release and the health of the database (the
+deploy role names the container `<ansilume_compose_project>_db`):
+
+```bash
+docker compose exec db mariadb --version    # mariadb from 12.3.4-MariaDB, or newer
+docker inspect -f '{{.State.Health.Status}}' ansilume_db    # healthy
+```
+
+The diagnostics script says it too, under **Image Versions**:
+`MariaDB 12.3.4 (service db): 12.3.4 or newer, with the security fixes of its line`.
+A database still on 10.11 makes it warn
+`MariaDB 10.11.20 of the bundled database is of the line 10.11, older than 12.3`,
+with the command that backs it up first, which the **Diagnosis Summary**
+repeats.
+
+**Going back.** Keep MariaDB 12.3 when you go back: keep the compose file
+of this release and pin the images of 2.17.2
+(`ANSILUME_IMAGE_TAG=2.17.2`, see [Rollback](#rollback)). The database
+stays on 12.3 with the options of this release, and the migration needs
+no revert: 2.17.2 runs on tables in `utf8mb4_unicode_ci`, as the
+development stack always had them. An installation the
+quickstart made from source keeps its checkout of this release, which holds
+that compose file, sets the pin in `.env` and starts with
+`docker compose -f docker-compose.prebuilt.yml up -d`. With the deploy
+role, run the role of this release with `ansilume_version: "v2.17.2"`: the
+role you run keeps MariaDB 12.3 and its `my.cnf`. A source installation
+started from `docker-compose.yml` builds its images from the checkout and
+has none to pin: it checks out the code of 2.17.2 and keeps the compose
+file and the `my.cnf` of this release, which `git checkout main` takes
+back before the next update:
+
+```bash
+git checkout v2.17.2
+git checkout main -- docker-compose.yml docker/mysql/my.cnf
+docker compose up -d --build
+```
+
+A compose file of 2.17.2 or older (one downloaded again,
+`git checkout v2.17.2` alone, the deploy role of 2.17.2), or the image
+alone set back to `mariadb:10.11`, starts MariaDB 10.11 on the upgraded
+volume `db_data`. It fails its own `mariadb-upgrade` and exits, and again
+after each restart; `docker compose logs db` shows:
+
+```
+[ERROR] InnoDB: The change buffer is corrupted or has been removed on upgrade to MariaDB 11.0 or later
+ERROR 1805 (HY000) at line 853: Column count of mysql.proc is wrong. Expected 21, found 22. The table is probably corrupted
+FATAL ERROR: Upgrade failed
+```
+
+`docker compose up -d` fails with exit code 1. With `docker-compose.yml`
+it fails after ten seconds to a minute or more with
+`dependency failed to start: container ansilume_db is unhealthy`: Adminer
+(profile `internal-db`, which `.env` turns on) needs the database, and
+none of the services that wait for the database or for the app is started
+(`not started: condition "service_healthy" of service "db" not met`).
+With `docker-compose.prebuilt.yml`, whose services start without the
+database (`required: false`), it warns
+`optional dependency "db" failed to start: container ansilume_db is unhealthy`,
+starts the app and the workers, and fails once the app gives up waiting
+for the database (`[entrypoint] ERROR: database not reachable after 60s`
+in `docker compose logs app`), after one to four minutes in the tests,
+with `dependency failed to start: container ansilume_app is unhealthy`:
+nginx needs a healthy app. With the deploy role, whose services need the
+database (`condition: service_healthy`), starting the stack fails as with
+`docker-compose.yml`, with
+`dependency failed to start: container ansilume_db is unhealthy`, and the
+app does not start. Check `docker compose ps` and
+`docker compose logs db`.
+
+Starting MariaDB 12.3 again on the volume repairs it: its log says
+`MariaDB upgrade not required`, and the data is intact. A compose file of
+2.17.0 or older, without `MARIADB_AUTO_UPGRADE`, starts 10.11 on the
+upgraded data without the upgrade and reports it healthy, after
+`[ERROR] InnoDB: The change buffer is corrupted or has been removed on upgrade to MariaDB 11.0 or later`:
+MariaDB does not support such a downgrade; do not run it.
+
+**Back to MariaDB 10.11 only from a backup.** The backup made before the
+update goes back, and so does one made on 12.3 right before you go back,
+which loses nothing: MariaDB 10.11 reads both. Set the image back to
+`mariadb:10.11` (the compose file of the release you go back to, or
+`ansilume_db_image`), then, in the install directory, stop the stack,
+remove the database's container and volume, start the empty database,
+restore the backup and start the rest
+(`docker volume ls --filter name=db_data` names the volume when the
+project is not called `ansilume`):
+
+```bash
+docker compose stop
+docker compose rm -sf db
+docker volume rm ansilume_db_data
+docker compose up -d --wait db
+docker compose exec -T db sh -c 'mariadb -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < backup.sql
+docker compose up -d
+```
+
+In an installation the quickstart made from source, which runs
+`docker-compose.prebuilt.yml` and whose `.env` names no compose file, add
+`-f docker-compose.prebuilt.yml` to each `docker compose` command: there a
+plain `docker compose up -d` builds and starts the development stack of
+`docker-compose.yml` in place of your containers.
+
+```bash
+docker compose -f docker-compose.prebuilt.yml stop
+docker compose -f docker-compose.prebuilt.yml rm -sf db
+docker volume rm ansilume_db_data
+docker compose -f docker-compose.prebuilt.yml up -d --wait db
+docker compose -f docker-compose.prebuilt.yml exec -T db sh -c 'mariadb -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < backup.sql
+docker compose -f docker-compose.prebuilt.yml up -d
+```
+
+See also
+[The database does not start after going back: "FATAL ERROR: Upgrade failed"](troubleshooting.md#the-database-does-not-start-after-going-back-fatal-error-upgrade-failed).
+
 ## After updating from 2.17.1 or older: Redis 8.12
 
 **Redis 8.12.** The bundled Redis of `docker-compose.prebuilt.yml`, of
@@ -249,14 +629,24 @@ compose file, sets the pin in `.env` and starts with
 role, run the role of this release with `ansilume_version: "v2.17.1"`:
 the role you run keeps Redis 8.12. A source installation started from
 `docker-compose.yml` builds its images from the checkout and has none to
-pin: it checks out the code of 2.17.1 and keeps the compose file of this
-release, which `git checkout main` takes back before the next update:
+pin: it checks out the code of 2.17.1 and keeps the compose file and the
+`my.cnf` of this release, which `git checkout main` takes back before the
+next update:
 
 ```bash
 git checkout v2.17.1
-git checkout main -- docker-compose.yml
+git checkout main -- docker-compose.yml docker/mysql/my.cnf
 docker compose up -d --build
 ```
+
+Since the update after 2.17.2, the compose file of `main` runs MariaDB
+12.3, and its `my.cnf` turns off the snapshot isolation of 12.3, which
+the code of 2.17.2 and older needs off: take both files, never the
+compose file alone. While the database still runs MariaDB 10.11
+(`docker compose exec db mariadb --version`), back it up first, as
+[After updating from 2.17.2 or older](#after-updating-from-2172-or-older-mariadb-123)
+says: the first start of 12.3 upgrades its data directory, which 10.11
+cannot use again.
 
 A compose file of 2.17.1 or older (one downloaded again,
 `git checkout v2.17.1` alone, the deploy role of 2.17.1) runs
@@ -2278,13 +2668,22 @@ revert the migrations as above, put the override beside
 `docker-compose.yml`, where `docker compose` reads it, remove the
 container of the notification-worker
 (`docker compose rm -sf notification-worker`), then check out the code of
-2.14.0 and keep the compose file of this release:
+2.14.0 and keep the compose file and the `my.cnf` of this release:
 
 ```bash
 git checkout v2.14.0
-git checkout main -- docker-compose.yml
+git checkout main -- docker-compose.yml docker/mysql/my.cnf
 docker compose up -d --build --force-recreate
 ```
+
+Since the update after 2.17.2, the compose file of `main` runs MariaDB
+12.3, and its `my.cnf` turns off the snapshot isolation of 12.3, which
+the code of 2.17.2 and older needs off: take both files, never the
+compose file alone. While the database still runs MariaDB 10.11
+(`docker compose exec db mariadb --version`), back it up first, as
+[After updating from 2.17.2 or older](#after-updating-from-2172-or-older-mariadb-123)
+says: the first start of 12.3 upgrades its data directory, which 10.11
+cannot use again.
 
 `git checkout main` before the next update then works without a conflict.
 Do not edit `docker-compose.yml` by hand on the tag instead:
@@ -9159,7 +9558,9 @@ delete the Mattermost templates and those of channels of your own, keep the
 compose file of the newer release with its notification-worker off, and pin
 the images (a source installation started from `docker-compose.yml`, which
 builds its images: `git checkout v2.14.0`, then
-`git checkout main -- docker-compose.yml`). 2.14.0 brings back the flaw of
+`git checkout main -- docker-compose.yml docker/mysql/my.cnf`, as the
+compose file of `main` runs MariaDB 12.3 since the update after 2.17.2).
+2.14.0 brings back the flaw of
 its notification channels that the newer release fixes: pin it only for as
 long as you must. See **Going back** at the end of
 [After updating from 2.14.0 or older](#after-updating-from-2140-or-older-redis-810-outbound-http-workflow-notifications-mattermost-lint-in-the-background-recovered-failures).
@@ -9204,11 +9605,25 @@ bundled database; no migration), pin 2.16.2: it needs nothing else, and
 the database stays on 10.11.20. See **Going back** at the end of
 [After updating from 2.16.2 or older](#after-updating-from-2162-or-older-mariadb-101120).
 
+To roll back from the update after 2.17.2 (MariaDB 12.3, and the
+migration `m000098`, which converts the tables to `utf8mb4_unicode_ci`),
+pin 2.17.2 and keep the compose file of the newer release: it needs
+nothing else, the migration needs no revert, and the database stays on
+MariaDB 12.3 (a source installation started from `docker-compose.yml`,
+which builds its images: `git checkout v2.17.2`, then
+`git checkout main -- docker-compose.yml docker/mysql/my.cnf`). MariaDB
+10.11, which the compose files of 2.17.2 and older run, cannot start on
+the data of 12.3 (`FATAL ERROR: Upgrade failed`) and comes back only from
+a backup. See **Going back** at the end of
+[After updating from 2.17.2 or older](#after-updating-from-2172-or-older-mariadb-123).
+
 To roll back from the update after 2.17.1 (Redis 8.12; no migration),
 pin 2.17.1 and keep the compose file of the newer release: it needs
 nothing else, and Redis stays on 8.12 (a source installation started from
 `docker-compose.yml`, which builds its images: `git checkout v2.17.1`,
-then `git checkout main -- docker-compose.yml`). The compose files of 2.17.1 and
+then `git checkout main -- docker-compose.yml docker/mysql/my.cnf`, as
+the compose file of `main` runs MariaDB 12.3 since the update after
+2.17.2). The compose files of 2.17.1 and
 older run Redis 8.10, which cannot load the data of Redis 8.12 in the
 volume `redis_data`: it exits with `Can't handle RDB format version 17`
 until you remove its container and that volume, which signs everyone out.

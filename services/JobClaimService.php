@@ -20,7 +20,9 @@ use yii\base\Component;
  * Atomically claims the next queued job for a runner group.
  *
  * Uses an optimistic UPDATE … WHERE runner_id IS NULL to ensure only
- * one runner in a group can claim a given job, even under concurrent load.
+ * one runner in a group can claim a given job, even under concurrent load;
+ * the read before it runs outside any transaction (claim()), so the update
+ * never meets a snapshot, whatever the server's innodb_snapshot_isolation.
  *
  * A claimed job runs only when it may: a job whose job template or
  * inventory has an approval rule needs an approval (JobClaimGate), the
@@ -118,76 +120,77 @@ class JobClaimService extends Component
      * $runner, or null when there is none. A job of a workflow step whose
      * run is no longer active is never claimed: a run cancel that failed
      * part-way left it queued, and StrandedJobSweep cancels it.
+     *
+     * The read of the oldest job and the conditional update that claims it
+     * are statements of their own, without a transaction: the update
+     * decides, and claims nothing (null) when another runner of the group
+     * or a cancel came first. In a REPEATABLE READ transaction the read
+     * would take a snapshot, and on a MariaDB with innodb_snapshot_isolation
+     * ON (the default from 11.6.2 on) the update of a row another connection
+     * changed after it fails with error 1020 ("Record has changed since last
+     * read"): the runner got a server error instead of nothing, or instead of
+     * the job when only another column of its row changed.
      */
     public function claim(RunnerGroup $group, Runner $runner): ?Job
     {
         $db = \Yii::$app->db;
-        $tx = $db->beginTransaction();
 
-        try {
-            /** @var Job|null $job */
-            $job = Job::find()
-                ->innerJoin('{{%job_template}}', '{{%job_template}}.id = {{%job}}.job_template_id')
-                ->where([
-                    '{{%job}}.status' => Job::STATUS_QUEUED,
-                    '{{%job_template}}.runner_group_id' => $group->id,
-                    '{{%job_template}}.deleted_at' => null,
-                    '{{%job}}.runner_id' => null,
-                ])
-                ->andWhere(['not exists', StrandedJobSweep::endedRunOfJob()])
-                ->orderBy(['{{%job}}.id' => SORT_ASC])
-                ->limit(1)
-                ->one($db);
+        /** @var Job|null $job */
+        $job = Job::find()
+            ->innerJoin('{{%job_template}}', '{{%job_template}}.id = {{%job}}.job_template_id')
+            ->where([
+                '{{%job}}.status' => Job::STATUS_QUEUED,
+                '{{%job_template}}.runner_group_id' => $group->id,
+                '{{%job_template}}.deleted_at' => null,
+                '{{%job}}.runner_id' => null,
+            ])
+            ->andWhere(['not exists', StrandedJobSweep::endedRunOfJob()])
+            ->orderBy(['{{%job}}.id' => SORT_ASC])
+            ->limit(1)
+            ->one($db);
 
-            if ($job === null) {
-                $tx->rollBack();
-                return null;
-            }
-
-            // Atomic claim: only succeeds if nobody else grabbed it first.
-            $affected = $db->createCommand()->update(
-                '{{%job}}',
-                [
-                    'runner_id' => $runner->id,
-                    'worker_id' => $runner->name,
-                    'status' => Job::STATUS_RUNNING,
-                    'started_at' => time(),
-                    'last_progress_at' => time(),
-                    'updated_at' => time(),
-                ],
-                ['id' => $job->id, 'runner_id' => null, 'status' => Job::STATUS_QUEUED]
-            )->execute();
-
-            if ($affected !== 1) {
-                $tx->rollBack();
-                return null;
-            }
-
-            $tx->commit();
-            $job->refresh();
-            $raw = $job->decodedRunnerPayload();
-
-            \Yii::$app->get('auditService')->log(
-                AuditService::ACTION_JOB_STARTED,
-                'job',
-                $job->id,
-                null,
-                [
-                    'runner_id' => $runner->id,
-                    'runner_name' => $runner->name,
-                    'credentials' => $this->credentialResolver()->describeForAudit($raw),
-                    // Runners without the capability apply the repository's
-                    // vault settings whatever the project says.
-                    'vault_password_source' => $this->resolveVaultPasswordSource($raw),
-                    'runner_supports_vault_password_source' => $runner->supports(Runner::CAPABILITY_VAULT_PASSWORD_SOURCE),
-                ] + JobClaimSecrets::auditContext($job, $raw, $runner)
-            );
-
-            return $job;
-        } catch (\Throwable $e) {
-            $tx->rollBack();
-            throw $e;
+        if ($job === null) {
+            return null;
         }
+
+        // Atomic claim: only succeeds if nobody else grabbed it first.
+        $affected = $db->createCommand()->update(
+            '{{%job}}',
+            [
+                'runner_id' => $runner->id,
+                'worker_id' => $runner->name,
+                'status' => Job::STATUS_RUNNING,
+                'started_at' => time(),
+                'last_progress_at' => time(),
+                'updated_at' => time(),
+            ],
+            ['id' => $job->id, 'runner_id' => null, 'status' => Job::STATUS_QUEUED]
+        )->execute();
+
+        if ($affected !== 1) {
+            return null;
+        }
+
+        $job->refresh();
+        $raw = $job->decodedRunnerPayload();
+
+        \Yii::$app->get('auditService')->log(
+            AuditService::ACTION_JOB_STARTED,
+            'job',
+            $job->id,
+            null,
+            [
+                'runner_id' => $runner->id,
+                'runner_name' => $runner->name,
+                'credentials' => $this->credentialResolver()->describeForAudit($raw),
+                // Runners without the capability apply the repository's
+                // vault settings whatever the project says.
+                'vault_password_source' => $this->resolveVaultPasswordSource($raw),
+                'runner_supports_vault_password_source' => $runner->supports(Runner::CAPABILITY_VAULT_PASSWORD_SOURCE),
+            ] + JobClaimSecrets::auditContext($job, $raw, $runner)
+        );
+
+        return $job;
     }
 
     /**

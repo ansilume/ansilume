@@ -63,7 +63,7 @@ services:
     # and this container never starts. The default .env sets
     # COMPOSE_PROFILES=internal-db, matching the out-of-the-box path.
     profiles: ["internal-db"]
-    image: mariadb:10.11
+    image: mariadb:12.3
     container_name: ansilume_db
     restart: unless-stopped
     environment:

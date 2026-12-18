@@ -284,6 +284,58 @@ class ScheduleEnablementTest extends DbTestCase
         $this->assertGreaterThanOrEqual(0, $this->indexOf($statements, $update));
     }
 
+    // -- disableOfTemplateBeingDeleted() ----------------------------------------
+
+    /**
+     * Inside a template's delete: only that template's enabled schedules
+     * are disabled and reported, not the schedules of another deleted
+     * template, which the maintenance sweep takes.
+     */
+    public function testTheDeleteDisablesOnlyTheEnabledSchedulesOfItsTemplate(): void
+    {
+        $template = $this->template();
+        $otherDeleted = $this->template();
+        $enabled = $this->schedule($template, true);
+        $alreadyDisabled = $this->schedule($template, false);
+        $ofOtherTemplate = $this->schedule($otherDeleted, true);
+        $template->softDelete();
+        $otherDeleted->softDelete();
+
+        $disabled = (new ScheduleEnablement())->disableOfTemplateBeingDeleted((int)$template->id);
+
+        $this->assertSame([['id' => (int)$enabled->id, 'name' => $enabled->name, 'job_template_id' => (int)$template->id]], $disabled);
+        $enabled->refresh();
+        $this->assertFalse((bool)$enabled->enabled);
+        $this->assertNull($enabled->next_run_at);
+        $alreadyDisabled->refresh();
+        $this->assertFalse((bool)$alreadyDisabled->enabled);
+        $ofOtherTemplate->refresh();
+        $this->assertTrue((bool)$ofOtherTemplate->enabled, 'another template\'s schedule is left to the sweep');
+        $this->assertSame([], (new ScheduleEnablement())->disableOfTemplateBeingDeleted((int)$template->id), 'a second call finds nothing');
+    }
+
+    /**
+     * The schedules are read with a lock and without any plain read, which
+     * would take the transaction's snapshot (SnapshotIsolationRaceTest has
+     * the race this prevents); each is disabled with the conditional update.
+     */
+    public function testTheDeleteReadsTheSchedulesWithALockOnly(): void
+    {
+        $template = $this->template();
+        $schedule = $this->schedule($template, true);
+        $template->softDelete();
+
+        $statements = $this->statementsOf(fn () => (new ScheduleEnablement())->disableOfTemplateBeingDeleted((int)$template->id));
+
+        $reads = array_values(array_filter($statements, static fn (string $sql): bool => str_starts_with($sql, 'SELECT')));
+        $this->assertSame(
+            ['SELECT `id`, `name`, `job_template_id`, `enabled` FROM `schedule` WHERE `job_template_id` = ' . $template->id . ' ORDER BY `id` FOR UPDATE'],
+            $reads
+        );
+        $update = '~^UPDATE `schedule` SET `enabled`=0, `next_run_at`=NULL, `updated_at`=\d+ WHERE \(`id`=' . $schedule->id . '\) AND \(`enabled` <> 0\)$~';
+        $this->assertGreaterThan(0, $this->indexOf($statements, $update));
+    }
+
     // -- disableForDeletedTemplate() --------------------------------------------
 
     public function testTheScheduleRunDisablesTheScheduleOfADeletedTemplateAsTheSystem(): void

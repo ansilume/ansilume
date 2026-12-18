@@ -1,4 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { openSeeded } from '../../lib/seeded';
+import { runnerRow } from '../../lib/tokens';
+
+/** commands/E2eRunnerRegistrationSeeder.php: GROUP and REREGISTERED_RUNNER, a runner that never reported a version. */
+const E2eRunnerRegistrationSeeder = { GROUP: 'e2e-runner-group-2', RUNNER: 'e2e-reregistered-runner' };
 
 // Regression coverage for the runner-version telemetry feature.
 // - Dashboard tile for runners surfaces an "outdated" warning.
@@ -20,34 +25,17 @@ test.describe('Runner version visibility', () => {
   });
 
   test('runner-group detail page shows a Version column', async ({ page }) => {
-    await page.goto('/runner-group/index');
-    const firstRow = page.locator('table.table tbody tr a').first();
-    if (!(await firstRow.isVisible({ timeout: 3_000 }).catch(() => false))) {
-      test.skip(true, 'No runner groups seeded');
-      return;
-    }
-    await firstRow.click();
-    await page.waitForLoadState('domcontentloaded');
+    // A seeded group with seeded runners, never the dev stack's own group:
+    // its runners report no version, so the column says "unknown".
+    await openSeeded(page, '/runner-group/index', E2eRunnerRegistrationSeeder.GROUP, 'E2eRunnerRegistrationSeeder.php');
+    await expect(page.locator('#page-content h2').first()).toContainText(E2eRunnerRegistrationSeeder.GROUP);
 
-    // Wait for the runners table (if any runners are registered).
-    const hasRunners = await page
-      .locator('table.table tbody tr')
-      .first()
-      .isVisible({ timeout: 2_000 })
-      .catch(() => false);
-
-    if (!hasRunners) {
-      test.skip(true, 'No runners registered in this group');
-      return;
-    }
-
-    // The Version header must be present.
-    const versionHeader = page.locator('table.table thead th', { hasText: /^Version$/ });
-    await expect(versionHeader).toBeVisible();
-
-    // The first data row must include either a version badge or "unknown".
-    const firstDataRow = page.locator('table.table tbody tr').first();
-    const rowText = await firstDataRow.innerText();
-    expect(rowText).toMatch(/unknown|\d+\.\d+\.\d+/);
+    const runners = page.locator('#page-content table.table').filter({ has: page.locator('thead th', { hasText: /^Version$/ }) });
+    await expect(runners, 'the runner table with its Version column').toHaveCount(1);
+    const row = runnerRow(page, E2eRunnerRegistrationSeeder.RUNNER);
+    await expect(row, `the seeded runner ${E2eRunnerRegistrationSeeder.RUNNER}`).toHaveCount(1);
+    const column = await runners.locator('thead th').allInnerTexts();
+    const versionCell = row.locator('td').nth(column.findIndex((text) => text.trim() === 'Version'));
+    await expect(versionCell.locator('.badge')).toHaveText('unknown');
   });
 });

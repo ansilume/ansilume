@@ -1,5 +1,6 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Locator, Page } from '@playwright/test';
 import { expectFlash, expectForbidden, fieldError, postJsonWithPageCsrf, showAnswer, templateId } from '../../lib/helpers';
+import { SEED_HINT } from '../../lib/seeded';
 import { LINT_QUEUED, LINT_RAN, expectLintResult, lintQueuedFlash, lintStatus, openProject } from '../../lib/lint';
 import {
   FILES_PROJECT,
@@ -90,6 +91,18 @@ async function expectVaultCard(page: Page) {
   await expect(fits.filter({ hasText: 'e2e-vault-scan-dev-ok' }).locator('td').nth(1)).toHaveText('e2e-vault-scan-devpass');
 }
 
+/**
+ * The link of the first project the signed-in user sees on the project list.
+ * Every role sees seeded projects (commands/E2eController.php,
+ * E2eTeamScopingSeeder.php), so an empty list is a failure, not a skip.
+ */
+async function firstProjectLink(page: Page): Promise<Locator> {
+  await page.goto('/project/index');
+  const link = page.locator('table.table tbody tr a').first();
+  await expect(link, `the project list shows a seeded project: ${SEED_HINT}`).toBeVisible();
+  return link;
+}
+
 test.describe('Projects RBAC', () => {
 
   test.beforeEach(async ({}, testInfo) => {
@@ -119,31 +132,17 @@ test.describe('Projects RBAC', () => {
   });
 
   test('viewer cannot see edit/delete buttons on project view', async ({ page }) => {
-    await page.goto('/project/index');
-    const link = page.locator('table.table tbody tr a').first();
-    if (!(await link.isVisible({ timeout: 2_000 }).catch(() => false))) {
-      test.skip(true, 'No project seeded');
-      return;
-    }
+    const link = await firstProjectLink(page);
     await link.click();
     await expect(page.locator('a:has-text("Edit")')).not.toBeVisible();
     await expect(page.locator('button:has-text("Delete"), form[action*="/project/delete"] button')).not.toBeVisible();
   });
 
   test('viewer gets 403 on project update URL', async ({ page }) => {
-    await page.goto('/project/index');
-    const link = page.locator('table.table tbody tr a').first();
-    if (!(await link.isVisible({ timeout: 2_000 }).catch(() => false))) {
-      test.skip(true, 'No project seeded');
-      return;
-    }
-    const href = await link.getAttribute('href');
-    const match = href?.match(/id=(\d+)/);
-    if (!match) {
-      test.skip(true, 'Project link has no numeric id');
-      return;
-    }
-    await page.goto(`/project/update?id=${match[1]}`);
+    const link = await firstProjectLink(page);
+    const id = (await link.getAttribute('href'))?.match(/[?&]id=(\d+)/)?.[1] ?? '';
+    expect(id, 'the ID of the first project').toMatch(/^\d+$/);
+    await page.goto(`/project/update?id=${id}`);
     await expectForbidden(page);
   });
 
@@ -167,23 +166,13 @@ test.describe('Projects RBAC', () => {
   });
 
   test('operator can see edit button on project view', async ({ page }) => {
-    await page.goto('/project/index');
-    const link = page.locator('table.table tbody tr a').first();
-    if (!(await link.isVisible({ timeout: 2_000 }).catch(() => false))) {
-      test.skip(true, 'No project seeded');
-      return;
-    }
+    const link = await firstProjectLink(page);
     await link.click();
     await expect(page.locator('a:has-text("Edit")').first()).toBeVisible({ timeout: 5_000 });
   });
 
   test('operator cannot delete projects (delete button hidden)', async ({ page }) => {
-    await page.goto('/project/index');
-    const link = page.locator('table.table tbody tr a').first();
-    if (!(await link.isVisible({ timeout: 2_000 }).catch(() => false))) {
-      test.skip(true, 'No project seeded');
-      return;
-    }
+    const link = await firstProjectLink(page);
     await link.click();
     await expect(page.locator('form[action*="/project/delete"] button')).not.toBeVisible();
   });

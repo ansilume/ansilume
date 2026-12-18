@@ -9,14 +9,16 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * bin/diagnose reports the release of the bundled MariaDB (the compose
- * service db): the compose files name the line, mariadb:10.11, so every pull
+ * service db): the compose files name the line, mariadb:12.3, so every pull
  * brings its newest release, but a database started without a pull keeps the
  * release it had, which `docker compose ps` and Image Versions do not show.
  * A release older than MARIADB_MIN_VERSION, which lacks the security fixes of
- * 10.11.20 (13 CVEs of 10.11.19, CVSS 4.4 to 7.5), is a warning with the
- * command that pulls the newest of the line, in the form of the compose file
- * that started the database; a release it cannot read is a warning too, and
- * neither ends the run. An external database is the operator's own.
+ * 12.3.4 (13 CVEs, CVSS 4.4 to 7.5), is a warning with the command that
+ * pulls the newest of the line, in the form of the compose file that started
+ * the database; a release of an older line, such as 10.11, is a warning that
+ * the move upgrades the data directory, with the backup first and the
+ * update notes; a release it cannot read is a warning too, and none of them
+ * ends the run. An external database is the operator's own.
  *
  * Regression (2.16.3): nothing told an operator whose prebuilt installation
  * still ran MariaDB 10.11.19 after the release of 10.11.20 that it lacked
@@ -25,22 +27,39 @@ use PHPUnit\Framework\TestCase;
 class DiagnoseMariadbVersionTest extends TestCase
 {
     /** The release with the security fixes of 2026-11-16. */
-    private const CURRENT = '10.11.20';
+    private const CURRENT = '12.3.4';
 
-    private const MARIADBD_CURRENT = 'mariadbd  Ver 10.11.20-MariaDB-ubu2204 for debian-linux-gnu on x86_64 (mariadb.org binary distribution)';
+    /** What mariadbd --version prints in mariadb:12.3. */
+    private const MARIADBD_CURRENT = 'mariadbd  Ver 12.3.4-MariaDB-ubu2404 for debian-linux-gnu on x86_64 (mariadb.org binary distribution)';
 
-    private const MARIADBD_OLD = 'mariadbd  Ver 10.11.19-MariaDB-ubu2204 for debian-linux-gnu on x86_64 (mariadb.org binary distribution)';
+    private const MARIADBD_OLD = 'mariadbd  Ver 12.3.3-MariaDB-ubu2404 for debian-linux-gnu on x86_64 (mariadb.org binary distribution)';
 
-    private const MARIADB_CLIENT_OLD = 'mariadb  Ver 15.1 Distrib 10.11.9-MariaDB, for debian-linux-gnu (x86_64) using  EditLine wrapper';
+    /** What the client of mariadb:12.3 prints, in the form of the clients of MariaDB 11 and later. */
+    private const MARIADB_CLIENT_CURRENT = 'mariadb from 12.3.4-MariaDB, client 15.2 for debian-linux-gnu (x86_64) using  EditLine wrapper';
 
-    private const OK = '  ✓ MariaDB 10.11.20 (service db): 10.11.20 or newer, with the security fixes of its line';
+    private const MARIADB_CLIENT_OLD = 'mariadb from 12.3.2-MariaDB, client 15.2 for debian-linux-gnu (x86_64) using  EditLine wrapper';
 
-    private const OLD = 'MariaDB %s of the bundled database is older than 10.11.20 and lacks its security fixes';
+    /** What mariadbd --version and the client print in mariadb:10.11, the line before. */
+    private const MARIADBD_OLDER_LINE = 'mariadbd  Ver 10.11.20-MariaDB-ubu2204 for debian-linux-gnu on x86_64 (mariadb.org binary distribution)';
 
-    private const FIX = ': pull the newest 10.11 with: %1$s pull db && %1$s up -d db (the data stays in its volume)';
+    private const MARIADB_CLIENT_OLDER_LINE = 'mariadb  Ver 15.1 Distrib 10.11.9-MariaDB, for debian-linux-gnu (x86_64) using  EditLine wrapper';
+
+    private const OK = '  ✓ MariaDB 12.3.4 (service db): 12.3.4 or newer, with the security fixes of its line';
+
+    private const OLD = 'MariaDB %s of the bundled database is older than 12.3.4 and lacks its security fixes';
+
+    private const FIX = ': pull the newest 12.3 with: %1$s pull db && %1$s up -d db (the data stays in its volume)';
+
+    /** The problem of a release of an older line, which the summary repeats. */
+    private const OLDER_LINE = 'MariaDB %1$s of the bundled database is of the line %2$s, older than 12.3';
+
+    /** The rest of its warning: the move upgrades the data directory, so the backup comes first, readable by its owner only. */
+    private const MOVE = ': the update moves it to 12.3 and upgrades its data directory, which %2$s cannot use again.'
+        . ' Back up the database first, with: (umask 077 && %1$s exec -T db sh -c \'mariadb-dump --single-transaction -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"\' > backup.sql),'
+        . ' then update as docs/updating.md says in "After updating from 2.17.2 or older: MariaDB 12.3"';
 
     private const UNREADABLE = '  ⚠ Could not read the MariaDB release of the bundled database (service db), see it with: %1$s exec db mariadb --version.'
-        . ' Older than 10.11.20 lacks security fixes; the newest 10.11 comes with: %1$s pull db && %1$s up -d db (the data stays in its volume)';
+        . ' Older than 12.3.4 lacks security fixes; the newest 12.3 comes with: %1$s pull db && %1$s up -d db (the data stays in its volume)';
 
     private const EXTERNAL = '  No bundled database (service db): keep your own database on a supported MariaDB or MySQL release with its security fixes';
 
@@ -101,7 +120,7 @@ class DiagnoseMariadbVersionTest extends TestCase
         $this->directory = sys_get_temp_dir() . '/diagnose-mariadb-' . uniqid('', true);
         mkdir($this->directory . '/stubs', 0o755, true);
         copy(dirname(__DIR__, 3) . '/bin/diagnose', $this->directory . '/diagnose');
-        file_put_contents($this->directory . '/docker-compose.yml', "services:\n  db:\n    image: mariadb:10.11\n");
+        file_put_contents($this->directory . '/docker-compose.yml', "services:\n  db:\n    image: mariadb:12.3\n");
         file_put_contents($this->directory . '/.env', "DB_HOST=db\nREDIS_PASSWORD=x\n");
         foreach (self::STUBS as $name => $script) {
             file_put_contents($this->directory . '/stubs/' . $name, $script . "\n");
@@ -123,9 +142,24 @@ class DiagnoseMariadbVersionTest extends TestCase
         rmdir($this->directory);
     }
 
-    public function testACurrentReleaseIsOk(): void
+    /**
+     * @return array<string, array{0: array<string, string>}>
+     */
+    public static function currentProvider(): array
     {
-        [$status, $output] = $this->runDiagnose(['STUB_DB' => '1', 'STUB_DB_RUNS' => '1', 'STUB_MARIADBD' => self::MARIADBD_CURRENT]);
+        return [
+            'mariadbd names it' => [['STUB_MARIADBD' => self::MARIADBD_CURRENT]],
+            'the client of MariaDB 11 and later names it' => [['STUB_MARIADB' => self::MARIADB_CLIENT_CURRENT]],
+        ];
+    }
+
+    /**
+     * @param array<string, string> $env
+     */
+    #[DataProvider('currentProvider')]
+    public function testACurrentReleaseIsOk(array $env): void
+    {
+        [$status, $output] = $this->runDiagnose(['STUB_DB' => '1', 'STUB_DB_RUNS' => '1'] + $env);
 
         $this->assertStringContainsString(self::OK . "\n", $this->imageVersions($output));
         $this->assertStringNotContainsString('database:', $this->summary($output));
@@ -168,7 +202,7 @@ class DiagnoseMariadbVersionTest extends TestCase
             'STUB_CONFIG_FILES' => $files,
         ]);
 
-        $problem = sprintf(self::OLD, '10.11.19');
+        $problem = sprintf(self::OLD, '12.3.3');
         $this->assertStringContainsString('  ⚠ ' . $problem . sprintf(self::FIX, $compose) . "\n", $this->imageVersions($output));
         $this->assertStringContainsString("  ⚠ database: {$problem} (see Image Versions)\n", $this->summary($output));
         $this->assertReachesItsEnd($status, $output);
@@ -176,14 +210,66 @@ class DiagnoseMariadbVersionTest extends TestCase
 
     /**
      * Without mariadbd, as in an image of another make, the client names
-     * the release; 10.11.9 is older than 10.11.20, whatever its text.
+     * the release, in the form of the clients of MariaDB 11 and later
+     * ("mariadb from 12.3.2-MariaDB, client 15.2"); 12.3.2 is older than
+     * 12.3.4.
      */
     public function testTheClientNamesTheReleaseWhereMariadbdDoesNot(): void
     {
         [$status, $output] = $this->runDiagnose(['STUB_DB' => '1', 'STUB_DB_RUNS' => '1', 'STUB_MARIADB' => self::MARIADB_CLIENT_OLD]);
 
-        $this->assertStringContainsString('  ⚠ ' . sprintf(self::OLD, '10.11.9') . sprintf(self::FIX, self::PLAIN) . "\n", $this->imageVersions($output));
+        $this->assertStringContainsString('  ⚠ ' . sprintf(self::OLD, '12.3.2') . sprintf(self::FIX, self::PLAIN) . "\n", $this->imageVersions($output));
         $this->assertReachesItsEnd($status, $output);
+    }
+
+    /**
+     * @return array<string, array{0: array<string, string>, 1: string, 2: string, 3: string}>
+     */
+    public static function olderLineProvider(): array
+    {
+        return [
+            'mariadbd of 10.11, the quickstart from source' => [
+                ['STUB_MARIADBD' => self::MARIADBD_OLDER_LINE, 'STUB_CONFIG_FILES' => '/opt/ansilume/docker-compose.prebuilt.yml'],
+                '10.11.20',
+                '10.11',
+                self::PREBUILT,
+            ],
+            'the client of 10.11, ten and nine as numbers' => [
+                ['STUB_MARIADB' => self::MARIADB_CLIENT_OLDER_LINE],
+                '10.11.9',
+                '10.11',
+                self::PLAIN,
+            ],
+        ];
+    }
+
+    /**
+     * A database of an older line than the minimum's, 10.11 under 12.3,
+     * does not get the minimum with a pull of its line: the move to 12.3
+     * upgrades the data directory, which 10.11 cannot use again, so the
+     * warning names the backup first, in the form of the compose file that
+     * started the database, and the update notes, never the pull alone.
+     *
+     * @param array<string, string> $env
+     */
+    #[DataProvider('olderLineProvider')]
+    public function testAnOlderLineWarnsThatTheMoveNeedsABackupFirst(array $env, string $release, string $line, string $compose): void
+    {
+        [$status, $output] = $this->runDiagnose(['STUB_DB' => '1', 'STUB_DB_RUNS' => '1'] + $env);
+
+        $problem = sprintf(self::OLDER_LINE, $release, $line);
+        $this->assertStringContainsString('  ⚠ ' . $problem . sprintf(self::MOVE, $compose, $line) . "\n", $this->imageVersions($output));
+        $this->assertStringNotContainsString('pull db', $this->imageVersions($output), 'no pull without the backup');
+        $this->assertStringContainsString("  ⚠ database: {$problem} (see Image Versions)\n", $this->summary($output));
+        $this->assertReachesItsEnd($status, $output);
+    }
+
+    /**
+     * The update notes the warning names exist under that heading.
+     */
+    public function testTheWarningNamesTheSectionOfTheUpdateNotes(): void
+    {
+        $this->assertMatchesRegularExpression('/^MARIADB_LINE_NOTES="After updating from 2\.17\.2 or older: MariaDB 12\.3"$/m', $this->diagnose());
     }
 
     /**
@@ -230,8 +316,9 @@ class DiagnoseMariadbVersionTest extends TestCase
     }
 
     /**
-     * The comparison of releases, part by part as numbers: 10.11.9 is older
-     * than 10.11.20, which a comparison of the text gets wrong.
+     * The comparison of releases, part by part as numbers: 12.3.10 is newer
+     * than 12.3.4, and 10.11.20 and 11.8.6 are older, which a comparison of
+     * the text gets wrong.
      *
      * @return array<string, array{0: string, 1: bool}>
      */
@@ -239,12 +326,13 @@ class DiagnoseMariadbVersionTest extends TestCase
     {
         return [
             'the minimum' => [self::CURRENT, true],
-            'a newer patch release' => ['10.11.21', true],
-            'a two-digit patch release' => ['10.11.100', true],
-            'a newer line' => ['11.4.2', true],
-            'an older patch release' => ['10.11.19', false],
-            'a one-digit patch release' => ['10.11.9', false],
-            'an older line' => ['10.6.30', false],
+            'a newer patch release' => ['12.3.5', true],
+            'a two-digit patch release' => ['12.3.10', true],
+            'a newer line' => ['12.4.1', true],
+            'a newer major' => ['13.0.0', true],
+            'an older patch release' => ['12.3.3', false],
+            'a two-digit minor of an older major' => ['11.8.6', false],
+            'an older line' => ['10.11.20', false],
         ];
     }
 

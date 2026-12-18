@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { openSeeded } from '../../lib/seeded';
 import { expectFlash } from '../../lib/helpers';
 import { expectLintResult, lintQueuedFlash } from '../../lib/lint';
 
@@ -10,27 +11,17 @@ import { expectLintResult, lintQueuedFlash } from '../../lib/lint';
 // the queue-worker, where the run that Run Lint queues runs, sees too.
 const PROJECT = 'e2e-lint-locked-project';
 
-/** Opens the project page, paging through the list (newest first); false when it is not seeded. */
-async function openProject(page: Page, name: string): Promise<boolean> {
-  for (let listPage = 1; listPage <= 10; listPage++) {
-    await page.goto(`/project/index?page=${listPage}`);
-    const link = page.locator('#project-table tbody tr a', { hasText: new RegExp(`^${name}$`) }).first();
-    if (await link.count() > 0) {
-      await link.click();
-      await expect(page.locator('h2').first()).toHaveText(name);
-      return true;
-    }
-  }
-  return false;
+/** Opens the project page, paging through the list (newest first). */
+async function openProject(page: Page, name: string): Promise<void> {
+  await openSeeded(page, '/project/index', name, 'E2eLintLockedProjectSeeder.php');
+  await expect(page.locator('h2').first()).toHaveText(name);
 }
 
 test.describe('Lint that cannot start', () => {
   test('Run Lint on a directory the server may not enter says "not run" and why', async ({ page }) => {
     test.setTimeout(120_000);
-    if (!(await openProject(page, PROJECT))) {
-      test.skip(true, `${PROJECT} is not seeded (the seeder must run as root)`);
-      return;
-    }
+    // The seeder makes the directory only as root, as bin/tests-e2e.sh seeds.
+    await openProject(page, PROJECT);
 
     await page.locator('button:has-text("Run Lint")').click();
 

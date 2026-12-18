@@ -1,8 +1,18 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
 import { FILES_PROJECT, FILES_TEAM_PROJECT, NO_ACCESS, SITE_PLAY, expectShown, openReader } from '../../lib/project-files';
 import { projectId } from '../../lib/projects';
-import { asAdmin } from '../../lib/scoping';
+import { asAdmin, indexRows } from '../../lib/scoping';
 import { E2E_FILES_OUTSIDER, asUser } from '../../lib/session';
+
+/**
+ * Whether any page of the list `indexPath` shows a row with a cell that is
+ * exactly `name`. Every page counts: the rows other specs create push a
+ * seeded fixture off the first page (newest first), and a "does not see"
+ * that read only the first page would pass for a row on the second.
+ */
+async function listsName(page: Page, indexPath: string, name: string): Promise<boolean> {
+  return (await indexRows(page, indexPath)).some((row) => row.cells.includes(name));
+}
 
 /**
  * Team scoping E2E — verifies resource isolation between teams.
@@ -29,55 +39,45 @@ test.describe('Team Scoping — Resource Isolation', () => {
   // -- Operator (team-alpha member) ------------------------------------------
 
   test('operator sees own team project on project index', async ({ page }) => {
-    await page.goto('/project/index');
-    await expect(page.locator('table.table tbody')).toContainText('e2e-alpha-proj');
+    expect(await listsName(page, '/project/index', 'e2e-alpha-proj'), 'e2e-alpha-proj is listed on /project/index').toBe(true);
   });
 
   test('operator does not see other team project on project index', async ({ page }) => {
-    await page.goto('/project/index');
-    await expect(page.locator('table.table tbody')).not.toContainText('e2e-beta-proj');
+    expect(await listsName(page, '/project/index', 'e2e-beta-proj'), 'e2e-beta-proj is listed on /project/index').toBe(false);
   });
 
   test('operator sees own team template on template index', async ({ page }) => {
-    await page.goto('/job-template/index');
-    await expect(page.locator('table.table tbody')).toContainText('e2e-alpha-tmpl');
+    expect(await listsName(page, '/job-template/index', 'e2e-alpha-tmpl'), 'e2e-alpha-tmpl is listed on /job-template/index').toBe(true);
   });
 
   test('operator does not see other team template on template index', async ({ page }) => {
-    await page.goto('/job-template/index');
-    await expect(page.locator('table.table tbody')).not.toContainText('e2e-beta-tmpl');
+    expect(await listsName(page, '/job-template/index', 'e2e-beta-tmpl'), 'e2e-beta-tmpl is listed on /job-template/index').toBe(false);
   });
 
   test('operator sees own team inventory on inventory index', async ({ page }) => {
-    await page.goto('/inventory/index');
-    await expect(page.locator('table.table tbody')).toContainText('e2e-alpha-inv');
+    expect(await listsName(page, '/inventory/index', 'e2e-alpha-inv'), 'e2e-alpha-inv is listed on /inventory/index').toBe(true);
   });
 
   test('operator does not see other team inventory on inventory index', async ({ page }) => {
-    await page.goto('/inventory/index');
-    await expect(page.locator('table.table tbody')).not.toContainText('e2e-beta-inv');
+    expect(await listsName(page, '/inventory/index', 'e2e-beta-inv'), 'e2e-beta-inv is listed on /inventory/index').toBe(false);
   });
 
   // -- Viewer (team-beta member) ---------------------------------------------
 
   test('viewer sees own team project on project index', async ({ page }) => {
-    await page.goto('/project/index');
-    await expect(page.locator('table.table tbody')).toContainText('e2e-beta-proj');
+    expect(await listsName(page, '/project/index', 'e2e-beta-proj'), 'e2e-beta-proj is listed on /project/index').toBe(true);
   });
 
   test('viewer does not see other team project on project index', async ({ page }) => {
-    await page.goto('/project/index');
-    await expect(page.locator('table.table tbody')).not.toContainText('e2e-alpha-proj');
+    expect(await listsName(page, '/project/index', 'e2e-alpha-proj'), 'e2e-alpha-proj is listed on /project/index').toBe(false);
   });
 
   test('viewer sees own team template on template index', async ({ page }) => {
-    await page.goto('/job-template/index');
-    await expect(page.locator('table.table tbody')).toContainText('e2e-beta-tmpl');
+    expect(await listsName(page, '/job-template/index', 'e2e-beta-tmpl'), 'e2e-beta-tmpl is listed on /job-template/index').toBe(true);
   });
 
   test('viewer does not see other team template on template index', async ({ page }) => {
-    await page.goto('/job-template/index');
-    await expect(page.locator('table.table tbody')).not.toContainText('e2e-alpha-tmpl');
+    expect(await listsName(page, '/job-template/index', 'e2e-alpha-tmpl'), 'e2e-alpha-tmpl is listed on /job-template/index').toBe(false);
   });
 
   // -- Project files: the reader needs view access to the project too ---------
@@ -123,17 +123,15 @@ test.describe('Team Scoping — Resource Isolation', () => {
   // -- Admin (sees everything) -----------------------------------------------
 
   test('admin sees all team projects on project index', async ({ page }) => {
-    await page.goto('/project/index');
-    const body = page.locator('table.table tbody');
-    await expect(body).toContainText('e2e-alpha-proj');
-    await expect(body).toContainText('e2e-beta-proj');
+    const rows = await indexRows(page, '/project/index');
+    expect(rows.some((row) => row.cells.includes('e2e-alpha-proj')), 'e2e-alpha-proj is listed').toBe(true);
+    expect(rows.some((row) => row.cells.includes('e2e-beta-proj')), 'e2e-beta-proj is listed').toBe(true);
   });
 
   test('admin sees all team templates on template index', async ({ page }) => {
-    await page.goto('/job-template/index');
-    const body = page.locator('table.table tbody');
-    await expect(body).toContainText('e2e-alpha-tmpl');
-    await expect(body).toContainText('e2e-beta-tmpl');
+    const rows = await indexRows(page, '/job-template/index');
+    expect(rows.some((row) => row.cells.includes('e2e-alpha-tmpl')), 'e2e-alpha-tmpl is listed').toBe(true);
+    expect(rows.some((row) => row.cells.includes('e2e-beta-tmpl')), 'e2e-beta-tmpl is listed').toBe(true);
   });
 
   test('admin reads the files of a project of any team', async ({ page }) => {
@@ -146,9 +144,8 @@ test.describe('Team Scoping — Resource Isolation', () => {
   });
 
   test('admin sees all team inventories on inventory index', async ({ page }) => {
-    await page.goto('/inventory/index');
-    const body = page.locator('table.table tbody');
-    await expect(body).toContainText('e2e-alpha-inv');
-    await expect(body).toContainText('e2e-beta-inv');
+    const rows = await indexRows(page, '/inventory/index');
+    expect(rows.some((row) => row.cells.includes('e2e-alpha-inv')), 'e2e-alpha-inv is listed').toBe(true);
+    expect(rows.some((row) => row.cells.includes('e2e-beta-inv')), 'e2e-beta-inv is listed').toBe(true);
   });
 });

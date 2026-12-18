@@ -13,6 +13,7 @@ use app\commands\E2eFailingNotificationSeeder;
 use app\commands\E2eInventoryGateSeeder;
 use app\commands\E2eLockedTemplateSeeder;
 use app\commands\E2eProjectFilesSeeder;
+use app\commands\E2eRunPlaybooksSeeder;
 use app\commands\E2eRunnerGroupGuardSeeder;
 use app\commands\E2eScheduleRunAsSeeder;
 use app\commands\E2eSurveyEditorSeeder;
@@ -632,6 +633,13 @@ class E2eControllerTest extends DbTestCase
             // The project list shows the newest first; specs find e2e-project on its first page.
             $this->assertLessThan((int)$e2eProject->id, (int)$files->id, "{$name} is older than e2e-project");
         }
+        // The run fixtures (E2eRunPlaybooksSeeder::seedRecords()) push neither off the first page of its list.
+        $runProject = Project::findOne(['name' => E2eRunPlaybooksSeeder::PROJECT]);
+        $runInventory = Inventory::findOne(['name' => E2eRunPlaybooksSeeder::INVENTORY]);
+        $this->assertNotNull($runProject);
+        $this->assertNotNull($runInventory);
+        $this->assertLessThan((int)$e2eProject->id, (int)$runProject->id, 'e2e-run-project is older than e2e-project');
+        $this->assertLessThan((int)$shared->id, (int)$runInventory->id, 'e2e-run-inventory is older than e2e-inventory');
         $this->assertNull($shared->getAttribute('approval_rule_id'), 'e2e-inventory stays ungated');
         $sharedRule = ApprovalRule::findOne(['name' => E2eApprovalSeeder::RULE]);
         $this->assertNotNull($sharedRule);

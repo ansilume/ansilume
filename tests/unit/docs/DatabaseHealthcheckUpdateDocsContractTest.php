@@ -13,8 +13,8 @@ use PHPUnit\Framework\TestCase;
  * MARIADB_AUTO_UPGRADE is set with the lines the mariadb image logs when it
  * creates the check's user (as a start of mariadb:10.11 on a data directory
  * of mariadb:10.11.2 logged them on 2026-12-09), what happens without it,
- * how to see the database healthy, the backup as Before you update gives
- * it, and how to go back.
+ * how to see the database healthy, the backup as Before you update gave
+ * it then, and how to go back.
  */
 final class DatabaseHealthcheckUpdateDocsContractTest extends TestCase
 {
@@ -70,11 +70,15 @@ final class DatabaseHealthcheckUpdateDocsContractTest extends TestCase
         $this->assertStringContainsString("```bash\ndocker inspect -f '{{.State.Health.Status}}' ansilume_db    # healthy\n```", $section);
     }
 
-    /** The backup the notes give is the one of Before you update and the quickstart. */
+    /**
+     * The backup the notes give is the one Before you update gave then: it
+     * stays as it was, as the notes of MariaDB 12.3, which come first, give
+     * the backup of today (DatabaseCommandsDocsContractTest::PAST_BACKUPS).
+     */
     public function testTheNotesGiveTheBackupOfBeforeYouUpdate(): void
     {
         $this->assertMentions(
-            'the same program under the name the images of MariaDB 11 and later keep: `' . DatabaseCommandsDocsContractTest::BACKUP . '`.',
+            'the same program under the name the images of MariaDB 11 and later keep: `' . DatabaseCommandsDocsContractTest::BACKUP_UNTIL_2_17_2 . '`.',
             $this->flat(self::UPDATING, self::UPDATE_SECTION),
             self::UPDATE_SECTION
         );

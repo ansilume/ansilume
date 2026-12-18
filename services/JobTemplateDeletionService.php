@@ -16,7 +16,8 @@ use yii\base\Component;
  * never serve again:
  *
  * - its enabled schedules are disabled, in the transaction of the soft
- *   delete (ScheduleEnablement);
+ *   delete, which locks their rows after the template's
+ *   (ScheduleEnablement::disableOfTemplateBeingDeleted());
  * - its waiting jobs (Job::waitingStatuses(): pending, queued,
  *   pending_approval) are canceled after the commit, through
  *   JobCancellationService with REASON_TEMPLATE_DELETED, which closes their
@@ -149,7 +150,9 @@ class JobTemplateDeletionService extends Component
 
     /**
      * Runs inside the transaction: lock the template's row, soft-delete it
-     * and disable its enabled schedules.
+     * and disable its enabled schedules. Nothing in it reads without a lock,
+     * so it takes no snapshot, and a row another process changes meanwhile
+     * cannot fail it on a MariaDB with innodb_snapshot_isolation ON.
      *
      * @return list<array{id: int, name: string, job_template_id: int}>|null the
      *     schedules it disabled; null when the template was deleted already
@@ -166,7 +169,7 @@ class JobTemplateDeletionService extends Component
             throw new \RuntimeException(sprintf(self::DELETE_REFUSED, $templateId));
         }
 
-        return (new ScheduleEnablement())->disableOfDeletedTemplates(['job_template_id' => $templateId]);
+        return (new ScheduleEnablement())->disableOfTemplateBeingDeleted($templateId);
     }
 
     /**

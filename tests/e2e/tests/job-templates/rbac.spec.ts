@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { openSeeded } from '../../lib/seeded';
 import { expectForbidden, fieldError, notAnInteger, postJsonWithPageCsrf, showAnswer, templateId } from '../../lib/helpers';
 import { LINT_QUEUED, LINT_RAN, expectLintResult, lintStatus } from '../../lib/lint';
 import { newestJobOf } from '../../lib/jobs';
@@ -145,12 +146,8 @@ test.describe('Job Templates RBAC', () => {
 
   test('viewer sees the neutral vault lint verdict', async ({ page }) => {
     // Pages through the list: other seeded templates push this one off page 1.
-    try {
-      await openTemplate(page, 'e2e-vault-template');
-    } catch {
-      test.skip(true, 'e2e-vault-template is not seeded');
-      return;
-    }
+    await openSeeded(page, '/job-template/index?sort=name', 'e2e-vault-template', 'E2eVaultFixtureSeeder.php');
+    await expect(page.locator('h2').first()).toHaveText('e2e-vault-template');
     await expect(page.getByTestId('lint-badge')).toHaveText('not lint-checked: vault-encrypted vars_files');
   });
 

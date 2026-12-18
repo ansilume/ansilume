@@ -454,6 +454,456 @@ start_containers() {
     fi
 }
 
+# ── Helper: back up the database before MariaDB moves to another line ──────
+# The first start of a newer MariaDB line upgrades the data directory, which
+# the older line cannot use again: mariadb:10.11 on data that 12.3 upgraded
+# ends with "FATAL ERROR: Upgrade failed" and restarts without end. A dump
+# made before the update is then the only way back. The update calls this
+# once the new compose file is in place and before any image is pulled. It
+# looks only at the bundled database (the service db of the active profiles,
+# as compose reads them from .env), and dumps it only when the line of its
+# server differs from the line of the image the new compose file names;
+# where it cannot tell either line it says so and goes on.
+# - The db container is the service's own: compose labels the one-off
+#   containers of `docker compose run db`, which ps -a lists too, and never
+#   picks them (db_service_container).
+# - A stopped db container (exited, created, restarting) is started only
+#   when the line moves or cannot be told without it: the line of its data
+#   directory, else of its image's tag, decides first. Of the new line
+#   already, the update goes on without starting it; of a newer line, it
+#   stops as for any move to an older line. Otherwise it is started with
+#   docker start on the image it has (compose up would start the new
+#   compose file's image and upgrade the data), and left running for the
+#   update to replace.
+# - A running server of another line than the new one on data of the new
+#   line already (10.11 caught between the restarts on data that 12.3
+#   upgraded) is not dumped: the dump would be no way back.
+# - A bundled database without a container (after docker compose down) has
+#   nothing to dump from: the update stops before the pull unless the data
+#   directory in its volume names the new line already, or it has no volume.
+# - A move to an older line stops the update before the pull, as the older
+#   line cannot start on the data a newer one upgraded.
+# - The dump goes next to .env under a temporary name, readable by its owner
+#   only while it is written, as it holds the whole database, and gets its
+#   name once it ends with mariadb-dump's last line; an interrupted dump
+#   (INT, TERM, HUP) removes it. Too little free space, a dump that fails,
+#   comes out empty or lacks that line end the update with exit 1 while the
+#   old containers keep running, with the way to back up by hand.
+# Three stops before the pull put back the compose file the stack ran with
+# (undo_compose_file_update): a bundled database without a container, a
+# move to an older line and a stopped db container that does not start. A
+# backup that fails or does not fit, and an interrupted one, keep the new
+# compose file, so that the update can be finished by hand once the
+# database is backed up (pull, then up -d): a plain up -d in between starts
+# the new line on the data without a backup. The copy of a prebuilt
+# installation's compose file (keep_previous_compose_file) is removed by
+# whatever ends the quickstart, an interruption included (its EXIT trap),
+# unless it could not be copied back, as the warning then names it.
+
+# The text of the failure, with the reason ($1).
+MARIADB_BACKUP_FAILED="Backing up the database failed (%s), so the update stops before any container is replaced"
+
+# The reason when the dump does not fit: the directory ($1), its free MB
+# ($2), the MB the dump needs ($3) and the MB of the database ($4).
+MARIADB_BACKUP_SPACE="too little free space: %s has %s MB free, and the dump needs about %s MB, the database's %s MB, a tenth more and 1024 MB for the running stack"
+
+# A move to an older line: the line of the data ($1), the line the new
+# compose file names ($2).
+MARIADB_OLDER_LINE="The data of the bundled database is of MariaDB %s, and the new compose file names the older line %s, which cannot start on data that a newer line upgraded, so the update stops before any image is pulled"
+
+# A bundled database without a container: the line the new compose file
+# names ($1), what its data directory is of: "MariaDB <line>" or "an
+# unknown line" ($2).
+MARIADB_NO_CONTAINER="The bundled database (service db) has no container, so it cannot be backed up before MariaDB %s upgrades its data directory of %s, and the update stops before any image is pulled"
+
+# A stopped db container that did not start: the reason ($1).
+MARIADB_START_FAILED="The stopped bundled database (service db) did not start on the image it has (%s), so it cannot be backed up and the update stops before any image is pulled"
+
+# How long a stopped db container may take to become healthy, in seconds:
+# whole seconds only, as the wait never ended on another value (abc made
+# its test fail inside the condition, which read as not yet).
+MARIADB_START_SECONDS=${MARIADB_START_SECONDS:-120}
+if ! [[ $MARIADB_START_SECONDS =~ ^[0-9]{1,6}$ ]]; then
+    MARIADB_START_SECONDS=120
+fi
+
+# The dump while mariadb-dump writes it, which an interruption removes.
+MARIADB_PARTIAL_BACKUP=""
+
+# The line (<major>.<minor>) of the MariaDB release that the output of
+# `mariadbd --version` or `mariadb --version` ($1) names, such as 12.3 for
+# "mariadbd  Ver 12.3.4-MariaDB-ubu2404" or "mariadb from 12.3.4-MariaDB";
+# nothing when it names none.
+mariadb_line_of_version() {
+    local pattern='([0-9]+)\.([0-9]+)\.[0-9]+-MariaDB'
+    if [[ $1 =~ $pattern ]]; then
+        printf '%s' "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+    fi
+}
+
+# The line of the MariaDB image $1 by its tag: 12.3 for mariadb:12.3,
+# mariadb:12.3.4 or registry.example/mirror/mariadb:12.3-noble; nothing for
+# another image, a tag that names no line (lts, latest) or a digest alone.
+mariadb_line_of_image() {
+    local reference=${1%%@*} name tag pattern='^([0-9]+)\.([0-9]+)([.-]|$)'
+    name=${reference##*/}
+    case "$name" in
+        mariadb:*) tag=${name#mariadb:} ;;
+        *) return 0 ;;
+    esac
+    if [[ $tag =~ $pattern ]]; then
+        printf '%s' "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+    fi
+}
+
+# Whether the line $1 is older than the line $2, by major, then minor.
+mariadb_line_is_older() {
+    local major=${1%%.*} minor=${1#*.} other_major=${2%%.*} other_minor=${2#*.}
+    [ "$major" -lt "$other_major" ] || { [ "$major" -eq "$other_major" ] && [ "$minor" -lt "$other_minor" ]; }
+}
+
+# The compose command of the installation, as the operator types it.
+compose_command() {
+    printf '%s' "${COMPOSE_CMD}${COMPOSE_ARGS:+ $COMPOSE_ARGS}"
+}
+
+# Puts back the compose file the stack ran with before the update: the copy
+# of a prebuilt installation's file (PREVIOUS_COMPOSE_FILE), or the commit
+# of a source installation's checkout (PREVIOUS_REVISION).
+undo_compose_file_update() {
+    if [ -n "${PREVIOUS_COMPOSE_FILE:-}" ] && [ -f "$PREVIOUS_COMPOSE_FILE" ]; then
+        if cp "$PREVIOUS_COMPOSE_FILE" "$COMPOSE_FILE"; then
+            rm -f "$PREVIOUS_COMPOSE_FILE"
+            info "${COMPOSE_FILE} is the one from before the update again."
+        else
+            warn "Could not put back ${COMPOSE_FILE} from before the update: copy it from ${PREVIOUS_COMPOSE_FILE} before you start the stack."
+            # The copy the warning names stays: the EXIT trap leaves it.
+            PREVIOUS_COMPOSE_FILE=""
+        fi
+    elif [ -n "${PREVIOUS_REVISION:-}" ] && [ "$(git rev-parse HEAD 2>/dev/null || true)" != "$PREVIOUS_REVISION" ]; then
+        if git reset -q --keep "$PREVIOUS_REVISION" < /dev/null; then
+            info "The checkout is back at ${PREVIOUS_REVISION}, the commit before the update."
+        else
+            warn "Could not take the checkout back to ${PREVIOUS_REVISION}, the commit before the update: run git reset --keep ${PREVIOUS_REVISION} before you start the stack."
+        fi
+    fi
+}
+
+# Copies the compose file the stack runs with to a temporary file
+# (PREVIOUS_COMPOSE_FILE) before the update downloads the new one. Whatever
+# ends the quickstart removes the copy (an EXIT trap, which a signal and the
+# INT, TERM and HUP traps of the dump reach too), unless
+# undo_compose_file_update could not copy it back.
+keep_previous_compose_file() {
+    PREVIOUS_COMPOSE_FILE=$(mktemp)
+    trap drop_previous_compose_file EXIT
+    cp "$COMPOSE_FILE" "$PREVIOUS_COMPOSE_FILE"
+}
+
+# Removes the copy of the compose file once the update keeps the new one.
+drop_previous_compose_file() {
+    if [ -n "${PREVIOUS_COMPOSE_FILE:-}" ]; then
+        rm -f "$PREVIOUS_COMPOSE_FILE"
+    fi
+}
+
+# Stops the update on a move to an older line: the line of the data ($1),
+# the line the new compose file names ($2).
+stop_on_older_mariadb_line() {
+    # shellcheck disable=SC2059
+    fail "$(printf "$MARIADB_OLDER_LINE" "$1" "$2")"
+    undo_compose_file_update
+    info "Keep the compose file that names mariadb:${1}: see Going back in the notes on MariaDB ${1} in docs/updating.md."
+    exit 1
+}
+
+# Starts the stopped db container $1 on the image it has and waits until its
+# health check reports healthy (without a health check: until mariadb-admin
+# ping reaches the server), at most MARIADB_START_SECONDS; stops the update
+# when it does not.
+start_stopped_database() {
+    local container=$1 state reason="" waited=0 output=""
+    state=$(docker inspect -f '{{.State.Status}}' "$container" < /dev/null 2>/dev/null || true)
+    if [ "$state" = "running" ]; then
+        return 0
+    fi
+    info "The bundled database (service db) is stopped: starting its container on the image it has, to back it up before the update..."
+    if output=$(docker start "$container" < /dev/null 2>&1); then
+        output=""
+    else
+        reason="docker start failed"
+    fi
+    while [ -z "$reason" ]; do
+        state=$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$container" < /dev/null 2>/dev/null || true)
+        case "$state" in
+            "running healthy")
+                ok "The bundled database runs again on the image it had"
+                return 0 ;;
+            "running none")
+                if docker exec "$container" mariadb-admin ping < /dev/null >/dev/null 2>&1; then
+                    ok "The bundled database runs again on the image it had"
+                    return 0
+                fi ;;
+            running* | restarting*) ;;
+            *)
+                state=${state%% *}
+                reason="it is ${state:-gone}" ;;
+        esac
+        if [ -z "$reason" ] && [ "$waited" -ge "$MARIADB_START_SECONDS" ]; then
+            reason="not healthy after ${MARIADB_START_SECONDS} seconds"
+        elif [ -z "$reason" ]; then
+            sleep 2
+            waited=$((waited + 2))
+        fi
+    done
+    # shellcheck disable=SC2059
+    fail "$(printf "$MARIADB_START_FAILED" "$reason")"
+    if [ -n "$output" ]; then
+        printf '%s\n' "$output" | tail -5 | show_compose_output
+    fi
+    info "See why with: docker logs ${container}"
+    undo_compose_file_update
+    exit 1
+}
+
+# The line of the data directory in the volume db_data of the compose
+# project, for a bundled database without a container: mariadb_upgrade_info,
+# which MariaDB 11 and later write, or mysql_upgrade_info of 10.x, read
+# through an image that is already there (no pull, no network). Prints none
+# when the project has no such volume, nothing when it cannot tell.
+mariadb_line_of_data() {
+    local config project volumes volume images image content
+    config=$($COMPOSE_CMD $COMPOSE_ARGS config < /dev/null 2>/dev/null || true)
+    project=$(sed -n '/^name: /{s/^name: //p;q;}' <<< "$config")
+    if [ -z "$project" ] || ! volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=${project}" --filter "label=com.docker.compose.volume=db_data" < /dev/null 2>/dev/null); then
+        return 0
+    fi
+    volume=$(head -n 1 <<< "$volumes")
+    if [ -z "$volume" ]; then
+        printf 'none'
+        return 0
+    fi
+    images=$($COMPOSE_CMD $COMPOSE_ARGS config --images < /dev/null 2>/dev/null || true)
+    while IFS= read -r image; do
+        if [ -n "$image" ] && content=$(docker run --rm --pull never --network none --user 0 --entrypoint sh -v "${volume}:/data:ro" "$image" -c 'cat /data/mariadb_upgrade_info 2>/dev/null || cat /data/mysql_upgrade_info' < /dev/null 2>/dev/null); then
+            mariadb_line_of_version "$content"
+            return 0
+        fi
+    done <<< "$images"
+}
+
+# A bundled database without a container: the image ($1) and its line ($2)
+# that the new compose file names. Goes on when the volume holds no data or
+# data of the new line, or when the new line is unknown (with a warning);
+# stops the update otherwise, as there is nothing to dump from.
+check_database_without_container() {
+    local image=$1 new_line=$2 data_line
+    data_line=$(mariadb_line_of_data)
+    if [ "$data_line" = "none" ]; then
+        debug "The bundled database (service db) has neither a container nor a volume: no backup before the update"
+        return 0
+    fi
+    if [ -z "$new_line" ]; then
+        warn "Could not tell whether the update moves the bundled MariaDB to another line (it has no container, its data is of ${data_line:-an unknown line}, the new compose file names ${image:-no image}). A move upgrades the data directory, which the older line cannot use again: back up the database first if it does."
+        return 0
+    fi
+    if [ "$data_line" = "$new_line" ]; then
+        debug "The data of the bundled database is of MariaDB ${new_line} already: no backup before the update"
+        return 0
+    fi
+    if [ -n "$data_line" ] && mariadb_line_is_older "$new_line" "$data_line"; then
+        stop_on_older_mariadb_line "$data_line" "$new_line"
+    fi
+    # shellcheck disable=SC2059
+    fail "$(printf "$MARIADB_NO_CONTAINER" "$new_line" "${data_line:+MariaDB }${data_line:-an unknown line}")"
+    undo_compose_file_update
+    info "Start the database with the compose file it ran with, then run the update again, which backs it up first:"
+    info "  $(compose_command) up -d db"
+    info "See the notes on MariaDB ${new_line} in docs/updating.md."
+    exit 1
+}
+
+# Sets MARIADB_SPACE_PROBLEM to the reason when the dump would not fit into
+# the free space of INSTALL_DIR with a tenth more and 1024 MB for the
+# running stack; leaves it empty, with a warning, when either size is unknown.
+check_backup_space() {
+    local size avail size_mb needed_mb avail_mb
+    MARIADB_SPACE_PROBLEM=""
+    # Single-quoted, so that the db container's shell expands the variables.
+    # shellcheck disable=SC2016
+    size=$($COMPOSE_CMD $COMPOSE_ARGS exec -T db sh -c 'mariadb -N -B -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" -e "SELECT COALESCE(SUM(data_length + index_length), 0) FROM information_schema.tables WHERE table_schema = DATABASE()" "$MYSQL_DATABASE"' < /dev/null 2>/dev/null || true)
+    avail=$(df -Pk "$INSTALL_DIR" 2>/dev/null | awk 'NR == 2 { print $4 }' || true)
+    if ! [[ $size =~ ^[0-9]+$ && $avail =~ ^[0-9]+$ ]]; then
+        warn "Could not tell whether the dump fits into the free space of ${INSTALL_DIR}: it goes on, and a dump that runs out of space stops the update."
+        return 0
+    fi
+    size_mb=$((size / 1048576))
+    needed_mb=$((size_mb + size_mb / 10 + 1024))
+    avail_mb=$((avail / 1024))
+    if [ "$avail_mb" -lt "$needed_mb" ]; then
+        # shellcheck disable=SC2059
+        MARIADB_SPACE_PROBLEM=$(printf "$MARIADB_BACKUP_SPACE" "$INSTALL_DIR" "$avail_mb" "$needed_mb" "$size_mb")
+    fi
+}
+
+# What is wrong with the dump $2 that mariadb-dump wrote with exit code $1:
+# nothing when it ends with mariadb-dump's last line.
+dump_problem() {
+    local last
+    if [ "$1" -ne 0 ]; then
+        printf 'mariadb-dump exited with %s' "$1"
+    elif [ ! -s "$2" ]; then
+        printf 'the dump is empty'
+    else
+        last=$(tail -n 1 "$2" 2>/dev/null || true)
+        case "$last" in
+            "-- Dump completed"*) ;;
+            *) printf "the dump ends before mariadb-dump's last line, -- Dump completed" ;;
+        esac
+    fi
+}
+
+# Dumps the database before the move from the line $1 to the line $2, or
+# stops the update with the way to back up by hand.
+dump_before_mariadb_line_move() {
+    local running_line=$1 new_line=$2 backup partial="" output="" reason rc=0
+    backup="${INSTALL_DIR}/backup-mariadb-${running_line}-before-${new_line}-$(date +%Y%m%d-%H%M%S).sql"
+    info "MariaDB moves from ${running_line} to ${new_line}, which upgrades its data directory: backing up the database first..."
+    check_backup_space
+    reason=$MARIADB_SPACE_PROBLEM
+    if [ -z "$reason" ]; then
+        partial="${backup}.partial"
+        MARIADB_PARTIAL_BACKUP=$partial
+        trap 'rm -f -- "$MARIADB_PARTIAL_BACKUP"; exit 130' INT
+        trap 'rm -f -- "$MARIADB_PARTIAL_BACKUP"; exit 143' TERM
+        trap 'rm -f -- "$MARIADB_PARTIAL_BACKUP"; exit 129' HUP
+        rm -f "$partial"
+        # Single-quoted, so that the db container's shell expands the
+        # variables: the credentials never reach the operator's command line.
+        # shellcheck disable=SC2016
+        output=$( (umask 077 && $COMPOSE_CMD $COMPOSE_ARGS exec -T db sh -c 'mariadb-dump --single-transaction -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < /dev/null > "$partial") 2>&1 ) || rc=$?
+        reason=$(dump_problem "$rc" "$partial")
+        if [ -z "$reason" ] && ! mv -f "$partial" "$backup"; then
+            reason="the dump could not be renamed to ${backup##*/}"
+        fi
+        trap - INT TERM HUP
+    fi
+    if [ -n "$reason" ]; then
+        if [ -n "$partial" ]; then
+            rm -f "$partial"
+        fi
+        drop_previous_compose_file
+        # shellcheck disable=SC2059
+        fail "$(printf "$MARIADB_BACKUP_FAILED" "$reason")"
+        if [ -n "$output" ]; then
+            printf '%s\n' "$output" | tail -5 | show_compose_output
+        fi
+        info ""
+        info "The containers keep running as they were. Back up the database by hand, where there is room for it, and check that the file ends with -- Dump completed:"
+        info "  (umask 077 && $(compose_command) exec -T db sh -c 'mariadb-dump --single-transaction -u\"\$MYSQL_USER\" -p\"\$MYSQL_PASSWORD\" \"\$MYSQL_DATABASE\"' > ${backup##*/})"
+        info "Then finish the update with: $(compose_command) pull && $(compose_command) up -d"
+        info "See the notes on MariaDB ${new_line} in docs/updating.md."
+        exit 1
+    fi
+    chmod 600 "$backup"
+    ok "Backed up the database to ${backup}"
+    warn "Keep this file: it is the only way back to MariaDB ${running_line}, as the first start of ${new_line} upgrades the data directory (docs/updating.md, the notes on MariaDB ${new_line}). It holds the whole database and is readable by its owner only."
+}
+
+# The container of the service db: the first that compose labels as no
+# one-off. `ps -aq db` lists the containers of `docker compose run db` too
+# (<project>-db-run-<id>, which sorts before ansilume_db), and starting one
+# of them ran its command, or a second mariadbd on the same volume. Prints
+# nothing when the service has no container of its own.
+db_service_container() {
+    local containers container oneoff
+    containers=$($COMPOSE_CMD $COMPOSE_ARGS ps -aq db < /dev/null 2>/dev/null || true)
+    while IFS= read -r container; do
+        if [ -z "$container" ]; then
+            continue
+        fi
+        oneoff=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.oneoff"}}' "$container" < /dev/null 2>/dev/null || true)
+        if [ "$oneoff" = "False" ]; then
+            printf '%s' "$container"
+            return 0
+        fi
+    done <<< "$containers"
+}
+
+# The line of the stopped db container $1 without starting it: that of the
+# data directory ($2, as mariadb_line_of_data gives it), else that of the
+# tag of the image the container has; nothing when neither tells.
+stopped_database_line() {
+    local container=$1 data_line=$2 container_image
+    if [ -n "$data_line" ] && [ "$data_line" != "none" ]; then
+        printf '%s' "$data_line"
+        return 0
+    fi
+    container_image=$(docker inspect -f '{{.Config.Image}}' "$container" < /dev/null 2>/dev/null || true)
+    mariadb_line_of_image "$container_image"
+}
+
+backup_before_mariadb_line_move() {
+    local services container state version_output running_line image new_line stored_line data_line="" data_read=false
+    services=$($COMPOSE_CMD $COMPOSE_ARGS config --services < /dev/null 2>/dev/null || true)
+    if ! grep -qx 'db' <<< "$services"; then
+        debug "No bundled database (service db): no backup before the update"
+        return 0
+    fi
+    image=$($COMPOSE_CMD $COMPOSE_ARGS config --images db < /dev/null 2>/dev/null || true)
+    image=$(head -n 1 <<< "$image")
+    new_line=$(mariadb_line_of_image "$image")
+    container=$(db_service_container)
+    if [ -z "$container" ]; then
+        check_database_without_container "$image" "$new_line"
+        return 0
+    fi
+    state=$(docker inspect -f '{{.State.Status}}' "$container" < /dev/null 2>/dev/null || true)
+    if [ "$state" != "running" ]; then
+        # The line before any start: a container that stays on its line, or
+        # cannot start on it, must not stop an update that moves nothing.
+        data_line=$(mariadb_line_of_data)
+        data_read=true
+        stored_line=$(stopped_database_line "$container" "$data_line")
+        if [ -n "$new_line" ] && [ "$stored_line" = "$new_line" ]; then
+            debug "The stopped bundled database (service db) is of MariaDB ${new_line} already: no start and no backup before the update"
+            return 0
+        fi
+        if [ -n "$new_line" ] && [ -n "$stored_line" ] && mariadb_line_is_older "$new_line" "$stored_line"; then
+            stop_on_older_mariadb_line "$stored_line" "$new_line"
+        fi
+        # An image without a line in its tag (mariadb:lts, a digest) cannot
+        # tell a move: a start would only lead to the warning, never a dump.
+        if [ -z "$new_line" ]; then
+            warn "Could not tell whether the update moves the bundled MariaDB to another line (its stopped container is of ${stored_line:-an unknown line}, the new compose file names ${image:-no image}). A move upgrades the data directory, which the older line cannot use again: back up the database first if it does."
+            return 0
+        fi
+        start_stopped_database "$container"
+    fi
+    version_output=$(docker exec "$container" mariadbd --version 2>/dev/null \
+        || docker exec "$container" mariadb --version 2>/dev/null || true)
+    running_line=$(mariadb_line_of_version "$version_output")
+    if [ -z "$running_line" ] || [ -z "$new_line" ]; then
+        warn "Could not tell whether the update moves the bundled MariaDB to another line (it runs ${running_line:-an unknown line}, the new compose file names ${image:-no image}). A move upgrades the data directory, which the older line cannot use again: back up the database first if it does."
+        return 0
+    fi
+    if [ "$running_line" = "$new_line" ]; then
+        debug "MariaDB stays on ${running_line}: no backup before the update"
+        return 0
+    fi
+    if mariadb_line_is_older "$new_line" "$running_line"; then
+        stop_on_older_mariadb_line "$running_line" "$new_line"
+    fi
+    if [ "$data_read" = false ]; then
+        data_line=$(mariadb_line_of_data)
+    fi
+    if [ "$data_line" = "$new_line" ]; then
+        debug "MariaDB ${running_line} runs on data of MariaDB ${new_line} already, which it cannot use: no backup before the update"
+        return 0
+    fi
+    dump_before_mariadb_line_move "$running_line" "$new_line"
+}
+
 # ── Helper: wait for app container health ───────────────────────────────────
 
 wait_healthy() {
@@ -731,23 +1181,44 @@ if [ "$INSTALL_MODE" = "update" ]; then
 
     cd "$INSTALL_DIR"
 
+    # The compose file of the installation: a source installation runs the
+    # prebuilt images from its clone, through -f, as its .env names no
+    # compose file; a prebuilt one has the file as docker-compose.yml.
+    if [ "$SOURCE_MODE" = "true" ]; then
+        COMPOSE_FILE="docker-compose.prebuilt.yml"
+        COMPOSE_ARGS="-f ${COMPOSE_FILE}"
+    else
+        COMPOSE_FILE="docker-compose.yml"
+        COMPOSE_ARGS=""
+    fi
+
     # ── Backup hint ──
     info "Tip: back up your .env and database before major updates."
     info "  cp .env .env.backup"
     # Single-quoted, so that the db container's shell expands the variables:
     # the operator's shell does not read .env.
-    info "  $COMPOSE_CMD exec -T db sh -c 'mariadb-dump -u\"\$MYSQL_USER\" -p\"\$MYSQL_PASSWORD\" \"\$MYSQL_DATABASE\"' > backup.sql"
+    # In a subshell with umask 077, so that the dump, which holds the whole
+    # database, is readable by its owner only.
+    info "  (umask 077 && ${COMPOSE_CMD}${COMPOSE_ARGS:+ $COMPOSE_ARGS} exec -T db sh -c 'mariadb-dump --single-transaction -u\"\$MYSQL_USER\" -p\"\$MYSQL_PASSWORD\" \"\$MYSQL_DATABASE\"' > backup.sql)"
     printf "\n"
+
+    # What the stack ran with before the update, which a stop before the
+    # pull puts back (undo_compose_file_update): the commit of a source
+    # installation's checkout, a copy of a prebuilt installation's file.
+    PREVIOUS_REVISION=""
+    PREVIOUS_COMPOSE_FILE=""
 
     # ── Source: git pull ──
     if [ "$SOURCE_MODE" = "true" ]; then
         info "Pulling latest source..."
+        PREVIOUS_REVISION=$(git rev-parse HEAD 2>/dev/null || true)
         git pull --ff-only
         ok "Repository up to date"
-        COMPOSE_FILE="docker-compose.prebuilt.yml"
     else
         # ── Prebuilt: re-download compose file ──
-        COMPOSE_FILE="docker-compose.yml"
+        if [ -f "$COMPOSE_FILE" ]; then
+            keep_previous_compose_file
+        fi
         info "Downloading latest docker-compose.yml..."
         curl -fsSL \
             "https://raw.githubusercontent.com/ansilume/ansilume/${COMPOSE_DOWNLOAD_REF}/docker-compose.prebuilt.yml" \
@@ -764,13 +1235,12 @@ if [ "$INSTALL_MODE" = "update" ]; then
         warn "ANSILUME_IMAGE_TAG=${PINNED_TAG} keeps the images on ${PINNED_TAG}: remove it from .env to update to the latest release."
     fi
 
-    # ── Pull and restart ──
-    if [ "$COMPOSE_FILE" != "docker-compose.yml" ]; then
-        COMPOSE_ARGS="-f ${COMPOSE_FILE}"
-    else
-        COMPOSE_ARGS=""
-    fi
+    # ── Backup before a move of the MariaDB line ──
+    # Before the pull, so that nothing is pulled when the backup fails.
+    backup_before_mariadb_line_move
+    drop_previous_compose_file
 
+    # ── Pull and restart ──
     info "Pulling latest images and restarting..."
     PULL_OK=1
     if [ "$VERBOSE" -ge 2 ]; then

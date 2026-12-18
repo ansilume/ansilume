@@ -1,5 +1,6 @@
 import { test, expect, Locator, Page } from '@playwright/test';
 import { seededJobId } from '../../lib/jobs';
+import { SEED_HINT } from '../../lib/seeded';
 
 /**
  * Regression: "Download All", the download and the preview of artifacts
@@ -10,6 +11,9 @@ import { seededJobId } from '../../lib/jobs';
  * as root).
  */
 const JOB = 'e2e-unreadable-artifacts-job';
+
+/** Why locked.txt must be listed: E2eUnreadableArtifactSeeder.php seeds it only as root, as bin/tests-e2e.sh seeds. */
+const LOCKED_SEEDED = `locked.txt is seeded (commands/E2eUnreadableArtifactSeeder.php, only as root): ${SEED_HINT}`;
 
 /** views/job/view.php: what the preview of a text artifact shows when its fetch failed. */
 const PREVIEW_FAILED = 'Failed to load preview.';
@@ -59,7 +63,7 @@ test.describe('Artifacts whose files are gone or cannot be read', () => {
 
   test('regression: downloading an artifact whose file cannot be read answers 404, not 500', async ({ page }) => {
     const card = await openJob(page);
-    test.skip(await row(card, 'locked.txt').count() === 0, 'locked.txt is seeded only as root');
+    await expect(row(card, 'locked.txt'), LOCKED_SEEDED).toHaveCount(1);
 
     const answer = await follow(page, row(card, 'locked.txt').locator('a:has-text("Download")'));
 
@@ -70,7 +74,7 @@ test.describe('Artifacts whose files are gone or cannot be read', () => {
   test('regression: the preview of an artifact whose file cannot be read fails cleanly', async ({ page }) => {
     const card = await openJob(page);
     const locked = row(card, 'locked.txt');
-    test.skip(await locked.count() === 0, 'locked.txt is seeded only as root');
+    await expect(locked, LOCKED_SEEDED).toHaveCount(1);
     const button = locked.locator('button.artifact-preview-btn');
     const id = (await button.getAttribute('data-artifact-id')) ?? '';
     const fetched = page.waitForResponse((r) => new URL(r.url()).pathname === `/job/${jobId}/artifact/${id}/content`);

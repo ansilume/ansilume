@@ -1,4 +1,4 @@
-import { test as setup } from '@playwright/test';
+import { test as setup, expect } from '@playwright/test';
 import { LOGIN_USERNAME, LOGIN_PASSWORD, LOGIN_SUBMIT } from '../lib/selectors';
 
 const users = [
@@ -13,11 +13,12 @@ for (const { role, username, password } of users) {
     await page.locator(LOGIN_USERNAME).fill(username);
     await page.locator(LOGIN_PASSWORD).fill(password);
     await page.locator(LOGIN_SUBMIT).click();
-    // Wait for redirect to dashboard
-    await page.waitForURL('**/site/index', { timeout: 10_000 }).catch(() => {
-      // Some setups redirect to / instead
-      return page.waitForURL('**/', { timeout: 5_000 });
-    });
+    // A sign-in without a return URL lands on the dashboard at '/'
+    // (SiteController::actionLogin(): goBack() to the home URL). It waited
+    // for **/site/index first, which never comes, and so lost 10 s per user
+    // before it fell back to '/'.
+    await page.waitForURL((url) => url.pathname === '/', { timeout: 10_000 });
+    await expect(page.locator('#sidebar').getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
     await page.context().storageState({ path: `.auth/${role}.json` });
   });
 }

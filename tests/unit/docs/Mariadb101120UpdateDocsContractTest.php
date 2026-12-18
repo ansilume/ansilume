@@ -16,8 +16,14 @@ use Symfony\Component\Yaml\Yaml;
  * newest, in the form of each kind of installation, that the data stays in
  * its volume, that an external database is the operator's own, and that
  * going back needs nothing. What they say about the code is checked against
- * it: the line tag of the compose files and the deploy role, the volume, the
- * deploy role's pull, the quickstart's pull.
+ * it: the volume, the deploy role's pull, the quickstart's pull, and the
+ * messages of bin/diagnose.
+ *
+ * The section is history since the bundled database moved to MariaDB 12.3
+ * (Mariadb123UpdateDocsContractTest): its release (10.11.20) and its line
+ * (`mariadb:10.11`) are pinned here as the section names them, no longer
+ * read from bin/diagnose and the compose files, whose MARIADB_MIN_VERSION
+ * and line tag the newest section binds.
  *
  * Regression (2.16.3): an installation started without a pull kept MariaDB
  * 10.11.19, without the fixes of 10.11.20, and nothing said so.
@@ -35,6 +41,12 @@ final class Mariadb101120UpdateDocsContractTest extends TestCase
     private const DIAGNOSE = 'bin/diagnose';
 
     private const RELEASE_NOTES = 'https://mariadb.com/docs/release-notes/community-server/10.11/10.11.20';
+
+    /** The release of the section: MARIADB_MIN_VERSION of bin/diagnose up to the move to 12.3. */
+    private const MINIMUM = '10.11.20';
+
+    /** The line of the section: the image of the compose files and the deploy role up to the move to 12.3. */
+    private const LINE_TAG = 'mariadb:10.11';
 
     private const CHECK = "```bash\ndocker compose exec db mariadb --version    # Distrib 10.11.20-MariaDB, or newer\n```";
 
@@ -59,24 +71,19 @@ final class Mariadb101120UpdateDocsContractTest extends TestCase
     }
 
     /**
-     * The release the heading and the check name is the minimum of
-     * bin/diagnose, and the image the section names is the line of the
-     * compose files and the deploy role.
+     * The release the heading and the check name, and the line the section
+     * names; the volume is still the one of the compose files.
      */
-    public function testTheSectionNamesTheMinimumOfDiagnoseAndTheLine(): void
+    public function testTheSectionNamesItsReleaseAndItsLine(): void
     {
-        $minimum = $this->minimum();
-        $image = $this->lineTag();
-
-        $this->assertStringEndsWith('MariaDB ' . $minimum, self::UPDATE_SECTION);
-        $this->assertStringContainsString("Distrib {$minimum}-MariaDB, or newer", self::CHECK);
+        $this->assertStringEndsWith('MariaDB ' . self::MINIMUM, self::UPDATE_SECTION);
+        $this->assertStringContainsString('Distrib ' . self::MINIMUM . '-MariaDB, or newer', self::CHECK);
         $section = $this->flat(self::UPDATING, self::UPDATE_SECTION);
-        $this->assertMentions("**The bundled database runs MariaDB {$minimum}.**", $section, self::UPDATE_SECTION);
-        $this->assertMentions("Ansilume's compose files and the deploy role name the line, `{$image}`, not a release of it, so every pull brings the newest release of the line,", $section, self::UPDATE_SECTION);
+        $this->assertMentions('**The bundled database runs MariaDB ' . self::MINIMUM . '.**', $section, self::UPDATE_SECTION);
+        $this->assertMentions("Ansilume's compose files and the deploy role name the line, `" . self::LINE_TAG . '`, not a release of it, so every pull brings the newest release of the line,', $section, self::UPDATE_SECTION);
         foreach (['docker-compose.yml', 'docker-compose.prebuilt.yml'] as $file) {
             $compose = Yaml::parseFile($this->root() . '/' . $file);
             $this->assertIsArray($compose);
-            $this->assertSame($image, $compose['services']['db']['image'] ?? null, $file);
             $this->assertContains('db_data:/var/lib/mysql', $compose['services']['db']['volumes'] ?? [], "{$file}: the volume the section names");
         }
     }
@@ -107,7 +114,7 @@ final class Mariadb101120UpdateDocsContractTest extends TestCase
     {
         $section = $this->section(self::UPDATING, self::UPDATE_SECTION);
         $flat = $this->flat(self::UPDATING, self::UPDATE_SECTION);
-        $minimum = $this->minimum();
+        $minimum = self::MINIMUM;
 
         $this->assertStringContainsString(self::CHECK, $section);
         $ok = $this->diagnoseMessage('ok', 'MariaDB ${version} (service db)');
@@ -153,29 +160,6 @@ final class Mariadb101120UpdateDocsContractTest extends TestCase
         // applying (DiagnoseMariadbVersionTest runs every case)
         $this->assertStringContainsString('*,docker-compose.prebuilt.yml,*', $this->read(self::DIAGNOSE), 'and the -f form');
         $this->assertStringContainsString('command="${command} -f ${file}"', $this->read(self::DIAGNOSE), 'and the -f form');
-    }
-
-    /**
-     * MARIADB_MIN_VERSION of bin/diagnose.
-     */
-    private function minimum(): string
-    {
-        $this->assertSame(1, preg_match('/^MARIADB_MIN_VERSION=(\d+\.\d+\.\d+)$/m', $this->read(self::DIAGNOSE), $match));
-
-        return $match[1];
-    }
-
-    /**
-     * The image of the deploy role's default, a line tag.
-     */
-    private function lineTag(): string
-    {
-        $defaults = Yaml::parseFile($this->root() . '/deploy/roles/ansilume/defaults/main.yaml');
-        $this->assertIsArray($defaults);
-        $image = (string)($defaults['ansilume_db_image'] ?? '');
-        $this->assertMatchesRegularExpression('/^mariadb:\d+\.\d+$/', $image);
-
-        return $image;
     }
 
     /**

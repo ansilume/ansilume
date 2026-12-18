@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openSeeded } from '../../lib/seeded';
 
 // Pins the YAML editor progressive enhancement on the static-inventory
 // edit form. Mirrors the look of the job-template extra-vars editor but
@@ -7,10 +8,9 @@ import { test, expect } from '@playwright/test';
 
 test.describe('Inventory YAML editor', () => {
   test('CodeMirror replaces the static content textarea on edit', async ({ page }) => {
-    await page.goto('/inventory/index');
-    const row = page.locator('table.table tbody tr', { hasText: 'e2e-inventory' }).first();
-    await expect(row).toBeVisible({ timeout: 5_000 });
-    await row.locator('a').filter({ hasText: 'e2e-inventory' }).first().click();
+    // Pages through the inventory list (newest first): the inventories the
+    // specs create push e2e-inventory, seeded first, off its first page.
+    await openSeeded(page, '/inventory/index', 'e2e-inventory', 'E2eController.php');
     await page.locator('a:has-text("Edit"), a:has-text("Update")').first().click();
     await page.waitForLoadState('domcontentloaded');
 

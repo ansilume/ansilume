@@ -22,6 +22,16 @@ use Symfony\Component\Yaml\Yaml;
  * "Access denied ... (using password: NO)"), or waited for a password, and
  * the restore read the dump's first line as the password.
  *
+ * The backup runs in a subshell with umask 077, so that the file, which
+ * holds the whole database (password hashes, TOTP secrets, the encrypted
+ * credentials), is readable by its owner only, and with
+ * --single-transaction, so that the dump of a running stack is one
+ * consistent snapshot. Regression (verification of the MariaDB 12.3 move):
+ * the quickstart and bin/diagnose printed it so, while the commands of
+ * docs/updating.md and docs/troubleshooting.md that an operator copies into
+ * scripts wrote the file readable by every user of the host under the
+ * usual umask 022, in a source installation into the git checkout.
+ *
  * An external database keeps the db service, without its profile: the
  * other services name it in depends_on. Regression (same verification):
  * installation.md said to remove the db: service, and Docker Compose then
@@ -32,14 +42,37 @@ class DatabaseCommandsDocsContractTest extends TestCase
 {
     use ReadsOperatorDocs;
 
-    /** The backup before an update, as docs/updating.md and the quickstart give it. */
-    public const BACKUP = 'docker compose exec -T db sh -c \'mariadb-dump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"\' > backup.sql';
+    /**
+     * The backup before an update, as docs/updating.md and the quickstart
+     * give it: in a subshell with umask 077, so that the dump is readable by
+     * its owner only, whatever the operator's umask, and with
+     * --single-transaction, so that the dump of a running stack is one
+     * consistent snapshot.
+     */
+    public const BACKUP = '(umask 077 && docker compose exec -T db sh -c \'mariadb-dump --single-transaction -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"\' > backup.sql)';
+
+    /** The backup as the notes of 2.17.1 gave it, which wrote the file with the operator's umask. */
+    public const BACKUP_UNTIL_2_17_2 = 'docker compose exec -T db sh -c \'mariadb-dump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"\' > backup.sql';
 
     /** The backup as the notes of the PHP 8.5 move gave it, with mysqldump, which the images of MariaDB 11 no longer ship. */
     public const BACKUP_UNTIL_2_17 = 'docker compose exec -T db sh -c \'mysqldump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"\' > backup.sql';
 
     /** The restore of the rollback in docs/updating.md. */
     public const RESTORE = 'docker compose exec -T db sh -c \'mariadb -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"\' < backup.sql';
+
+    /** A dump of the database into a file: mariadb-dump or mysqldump, then a redirection of the output. */
+    private const DUMP_TO_FILE = '/(?<![\w.-])(?:mysqldump|mariadb-dump)(?![\w-])[^\n]*\s>\s*[^\s&>]/';
+
+    /**
+     * The sections of the notes of past releases whose backup command stays
+     * as it was, by file, with the reason.
+     */
+    private const PAST_BACKUPS = [
+        'docs/updating.md' => [
+            DatabaseHealthcheckUpdateDocsContractTest::UPDATE_SECTION => 'the notes of 2.17.1 say what their backup ran then, mariadb-dump in place of mysqldump; the notes of MariaDB 12.3, which come first, give the backup of today',
+            Php85UpdateDocsContractTest::UPDATE_SECTION => 'the notes of 2.14.0 say what their backup ran then, with mysqldump, which the images of MariaDB 11 no longer ship',
+        ],
+    ];
 
     /** The variables of the db container (the mariadb image) that a command may give as the password. */
     private const CONTAINER_PASSWORDS = ['MYSQL_PASSWORD', 'MYSQL_ROOT_PASSWORD'];
@@ -56,7 +89,7 @@ class DatabaseCommandsDocsContractTest extends TestCase
     {
         $this->assertContains(self::BACKUP, $this->lines($this->section('docs/updating.md', '## Before you update')), 'the backup before an update');
         $this->assertContains(self::RESTORE, $this->lines($this->section('docs/updating.md', '## Rollback')), 'the restore of the rollback');
-        $this->assertSame(['  ' . self::BACKUP], $this->printedBackupHints(), 'bin/quickstart prints the backup as the docs give it');
+        $this->assertSame(['  ' . self::BACKUP], $this->printedBackupHints(), 'bin/quickstart prints the backup as the docs give it, readable by its owner only');
         $section = $this->flat('docs/updating.md', Php85UpdateDocsContractTest::UPDATE_SECTION);
         foreach (
             [
@@ -78,6 +111,36 @@ class DatabaseCommandsDocsContractTest extends TestCase
             $this->assertIsArray($environment, "{$file}: the db service");
             foreach (['MYSQL_USER' => 'DB_USER', 'MYSQL_PASSWORD' => 'DB_PASSWORD', 'MYSQL_DATABASE' => 'DB_NAME'] as $variable => $setting) {
                 $this->assertStringStartsWith('${' . $setting, (string)($environment[$variable] ?? ''), "{$file}: {$variable} comes from {$setting} of .env");
+            }
+        }
+    }
+
+    /**
+     * Regression (verification of the MariaDB 12.3 move): every command of
+     * docs/ and README.md that dumps the database into a file writes it as
+     * BACKUP does, readable by its owner only and as one snapshot, but in
+     * the notes of past releases, which say what their backup ran then.
+     */
+    public function testEveryBackupOfTheDocsIsReadableByItsOwnerOnly(): void
+    {
+        $found = 0;
+        foreach ($this->markdownFiles() as $file) {
+            $headings = $this->headingsOf($file);
+            foreach ($this->codeOf($file) as $line => $fragments) {
+                foreach ($fragments as $code) {
+                    if (preg_match(self::DUMP_TO_FILE, $code) !== 1 || isset(self::PAST_BACKUPS[$file][$headings[$line] ?? ''])) {
+                        continue;
+                    }
+                    $found++;
+                    $this->assertStringStartsWith('(umask 077 && ', trim($code), "{$file}:{$line}: the dump is readable by other users of the host: {$code}");
+                    $this->assertStringContainsString('mariadb-dump --single-transaction ', $code, "{$file}:{$line}: the dump of a running stack is no snapshot: {$code}");
+                }
+            }
+        }
+        $this->assertGreaterThanOrEqual(4, $found, 'Before you update, the notes of MariaDB 12.3 (by hand and as the quickstart prints it) and troubleshooting.md give the backup');
+        foreach (self::PAST_BACKUPS as $file => $sections) {
+            foreach (array_keys($sections) as $heading) {
+                $this->assertMatchesRegularExpression(self::DUMP_TO_FILE, $this->section($file, $heading), "{$file}: {$heading} gives no backup any more: remove it from PAST_BACKUPS");
             }
         }
     }
@@ -308,11 +371,38 @@ class DatabaseCommandsDocsContractTest extends TestCase
         $hints = [];
         foreach (preg_split('/\R/', $this->read('bin/quickstart')) ?: [] as $line) {
             if (preg_match('/^\s*info "(.*backup\.sql.*)"$/', $line, $match) === 1) {
-                $hints[] = str_replace('$COMPOSE_CMD', 'docker compose', self::unescape($match[1]));
+                // The compose command as the update runs it; an installation
+                // the quickstart made from source adds its -f (COMPOSE_ARGS).
+                $hints[] = str_replace(['${COMPOSE_CMD}${COMPOSE_ARGS:+ $COMPOSE_ARGS}', '$COMPOSE_CMD'], 'docker compose', self::unescape($match[1]));
             }
         }
 
         return $hints;
+    }
+
+    /**
+     * The heading of the section (##) each line of a markdown file is in,
+     * by line number; a line before the first heading has none.
+     *
+     * @return array<int, string>
+     */
+    private function headingsOf(string $file): array
+    {
+        $headings = [];
+        $heading = null;
+        $inBlock = false;
+        foreach (preg_split('/\R/', $this->read($file)) ?: [] as $index => $line) {
+            if (str_starts_with(ltrim($line), '```')) {
+                $inBlock = !$inBlock;
+            } elseif (!$inBlock && str_starts_with($line, '## ')) {
+                $heading = rtrim($line);
+            }
+            if ($heading !== null) {
+                $headings[$index + 1] = $heading;
+            }
+        }
+
+        return $headings;
     }
 
     /**

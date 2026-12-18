@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { seededAddress } from '../../lib/seeded';
 import { LOGIN_USERNAME, LOGIN_PASSWORD, LOGIN_SUBMIT } from '../../lib/selectors';
 
 /**
@@ -30,20 +31,10 @@ test.describe('Disabled User Login', () => {
     };
 
     // Step 2: find viewer's id from the user index.
-    await page.goto('/user/index');
-    const row = page.locator('table.table tbody tr').filter({ hasText: 'e2e-viewer' }).first();
-    if (!(await row.isVisible({ timeout: 2_000 }).catch(() => false))) {
-      test.skip(true, 'e2e-viewer not found in user list');
-      return;
-    }
-    const link = row.locator('a').first();
-    const href = await link.getAttribute('href');
-    const match = href?.match(/id=(\d+)/);
-    if (!match) {
-      test.skip(true, 'Viewer link has no id');
-      return;
-    }
-    const viewerId = match[1];
+    // e2e-viewer is seeded by commands/E2eController.php, paging through the list.
+    const href = await seededAddress(page, '/user/index', 'e2e-viewer', 'E2eController.php');
+    const viewerId = href.match(/[?&]id=(\d+)/)?.[1] ?? '';
+    expect(viewerId, 'the ID of e2e-viewer').toMatch(/^\d+$/);
 
     // Step 3: disable the viewer via the UI form (CSRF-safe).
     await toggleViaForm(viewerId);

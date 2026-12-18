@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { openSeeded } from '../../lib/seeded';
 import { expectForbidden, fieldError, notAnInteger, userId } from '../../lib/helpers';
 import { BTN_CREATE } from '../../lib/selectors';
 import { asAdmin, forgePost, idWhere, indexRows, optionValue, rowsWhere } from '../../lib/scoping';
@@ -62,13 +63,8 @@ test.describe('Inventories RBAC', () => {
   });
 
   test('viewer parsing the vault inventory never sees decrypted values', async ({ page }) => {
-    await page.goto('/inventory/index');
-    const link = page.locator('table.table tbody tr a', { hasText: /^e2e-vault-inventory$/ }).first();
-    if (!(await link.isVisible({ timeout: 2_000 }).catch(() => false))) {
-      test.skip(true, 'e2e-vault-inventory is not seeded');
-      return;
-    }
-    await link.click();
+    await openSeeded(page, '/inventory/index', 'e2e-vault-inventory', 'E2eVaultFixtureSeeder.php');
+    await expect(page.locator('h2').first()).toHaveText('e2e-vault-inventory');
     await Promise.all([
       page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/inventory/parse-hosts')),
       page.locator('#btn-parse-inventory').click(),

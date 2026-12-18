@@ -1,67 +1,89 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
+import { postWithPageCsrf, showAnswer } from '../../lib/helpers';
+
+/**
+ * The 2FA card of e2e-admin's security page, and the setup page it leads to.
+ * Enrolling with a code, the recovery codes, the sign-in with a code or a
+ * recovery code and disabling are driven end to end, by a user of their own,
+ * in totp-enroll.spec.ts; the seeded e2e-totp user signs in with a code in
+ * site/totp-login.spec.ts.
+ *
+ * e2e-admin never has TOTP enabled: auth.setup.ts signs in with the password
+ * alone, which an account with TOTP cannot, and no spec enables it for
+ * e2e-admin. So a TOTP that is on here is a failure, not a reason to skip.
+ */
+
+/** The 2FA badge of the open security page: Enabled or Disabled. */
+async function totpBadge(page: Page): Promise<string> {
+  const card = page.locator('#page-content .card').filter({ hasText: 'Two-Factor Authentication' });
+  return (await card.locator('.badge').innerText()).trim();
+}
+
+/** Asserts that e2e-admin's TOTP is off, with the reason a failure must name. */
+async function expectTotpOff(page: Page): Promise<void> {
+  await page.goto('/profile/security');
+  expect(
+    await totpBadge(page),
+    'e2e-admin has TOTP disabled (auth.setup.ts signs in without a code; a spec that enabled it for e2e-admin broke the E2E sessions)',
+  ).toBe('Disabled');
+}
 
 test.describe('TOTP 2FA', () => {
   test('shows 2FA status page', async ({ page }) => {
     await page.goto('/profile/security');
-    await expect(page.locator('body')).toContainText(/two.factor|2fa|authenticator|totp|security/i);
+    await expect(page.locator('#page-content h5', { hasText: 'Two-Factor Authentication' })).toBeVisible();
+    await expectTotpOff(page);
+    await expect(page.locator('#page-content a', { hasText: 'Enable Two-Factor Authentication' })).toBeVisible();
+    await expect(page.locator('#page-content a', { hasText: 'Disable Two-Factor Authentication' })).toHaveCount(0);
   });
 
   test('setup page shows QR code and manual secret before OTP entry', async ({ page }) => {
-    await page.goto('/profile/security');
+    await expectTotpOff(page);
 
-    // Skip if TOTP is already enabled for this test user
-    const alreadyEnabled = await page
-      .locator('body')
-      .getByText(/currently enabled|disable.*two.factor/i)
-      .first()
-      .isVisible({ timeout: 2_000 })
-      .catch(() => false);
-    if (alreadyEnabled) {
-      test.skip(true, 'TOTP already enabled; skipping setup-page assertions');
-      return;
-    }
+    await Promise.all([
+      page.waitForURL(/\/setup-totp$/),
+      page.locator('#page-content a', { hasText: 'Enable Two-Factor Authentication' }).click(),
+    ]);
 
-    const enableBtn = page.locator('a:has-text("Enable"), button:has-text("Enable")').first();
-    const enableVisible = await enableBtn.isVisible({ timeout: 2_000 }).catch(() => false);
-    if (!enableVisible) {
-      test.skip(true, 'Enable button not visible; TOTP may already be active');
-      return;
-    }
+    // Step 1 shows the QR code and the manual key; recovery codes come only
+    // after a valid code (totp-enroll.spec.ts).
+    await expect(page.locator('img[alt="TOTP QR Code"]')).toBeVisible();
+    await expect(page.locator('img[alt="TOTP QR Code"]')).toHaveAttribute('src', /^data:image\//);
+    await expect(page.locator('#totp-secret')).toHaveValue(/^[A-Z2-7]{16,}$/);
+    await expect(page.locator('#page-content code.fs-6')).toHaveCount(0);
 
-    await enableBtn.click();
-
-    // The setup page (step 1) shows a QR code image and a copyable manual secret.
-    // Recovery codes are NOT shown here — they only appear after successful OTP
-    // verification (POST /profile/enable-totp), which requires a live TOTP code
-    // from an authenticator app. That step cannot be driven in E2E without TOTP
-    // secret injection or a test-only bypass, so recovery-code rendering is
-    // validated structurally below via the setup-page assertions instead.
-    await expect(page.locator('img[alt="TOTP QR Code"]')).toBeVisible({ timeout: 5_000 });
-    await expect(page.locator('#totp-secret')).toBeVisible({ timeout: 5_000 });
+    // Cancel leaves TOTP off.
+    await Promise.all([
+      page.waitForURL(/\/security$/),
+      page.locator('#totp-setup-form a', { hasText: 'Cancel' }).click(),
+    ]);
+    expect(await totpBadge(page)).toBe('Disabled');
   });
 
-  // Recovery codes (rendered in views/profile/recovery-codes.php as <code class="fs-6">
-  // elements) are shown only after a valid OTP code is submitted to POST /profile/enable-totp.
-  // A real authenticator code is required; there is no test-mode bypass. This test
-  // documents the selector and asserts structure on a simulated response when the
-  // recovery-codes page can be reached directly (e.g. via a test fixture that pre-enables
-  // TOTP and injects codes into the session). Until such a fixture exists, the test
-  // is skipped gracefully.
-  test('recovery codes are shown after successful TOTP enable', async ({ page }) => {
-    // Regression guard: if the recovery-codes page is ever reachable without OTP
-    // (e.g. via a session replay or misconfigured redirect), this test will catch it.
-    // Currently the page is always OTP-gated, so we skip.
-    test.skip(
-      true,
-      'Recovery codes are rendered post-OTP-verification (views/profile/recovery-codes.php, ' +
-      'selector: .card-body code.fs-6). Driving this requires a live TOTP code; ' +
-      'no test-mode bypass exists. Selector documented for future fixture-based coverage.'
-    );
+  // Replaces a test that was always skipped: the recovery codes are reached
+  // only with a valid code. A code that cannot be valid shows the setup form
+  // with its error and no recovery code, and TOTP stays off.
+  test('recovery codes are never shown without a valid code', async ({ page }) => {
+    await expectTotpOff(page);
+    await page.goto('/profile/setup-totp');
+    await expect(page.locator('#totp-secret')).toBeVisible();
 
-    // When a fixture is available, the assertion would be:
-    //   const codesBlock = page.locator('.card-body code.fs-6');
-    //   await expect(codesBlock.first()).toBeVisible({ timeout: 5_000 });
-    //   const count = await codesBlock.count();
-    //   expect(count).toBeGreaterThanOrEqual(8);
+    // Only POST enables: a GET of the action is refused.
+    const viaGet = await page.request.get('/profile/enable-totp', { maxRedirects: 0 });
+    expect(viaGet.status(), 'GET /profile/enable-totp').toBe(405);
+    expect(await viaGet.text()).not.toContain('Recovery Codes');
+
+    // Letters never match the six digits a code has, so this can never enable TOTP.
+    for (const code of ['', 'abcdef']) {
+      const answer = await postWithPageCsrf(page, '/profile/enable-totp', { 'TotpSetupForm[code]': code });
+      expect(answer.status(), `POST /profile/enable-totp with "${code}"`).toBe(200);
+      await showAnswer(page, answer);
+      await expect(page.locator('h2').first()).toHaveText('Set Up Two-Factor Authentication');
+      await expect(page.locator('.field-totpsetupform-code .invalid-feedback, .field-totpsetupform-code .help-block')).not.toHaveText('');
+      await expect(page.locator('code.fs-6')).toHaveCount(0);
+      await expect(page.locator('body')).not.toContainText('Recovery Codes');
+    }
+
+    await expectTotpOff(page);
   });
 });

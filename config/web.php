@@ -453,6 +453,8 @@ $config = [
 if (YII_ENV_DEV) {
     $config['bootstrap'][] = 'debug';
     $config['modules']['debug'] = require __DIR__ . '/debug.php';
+    // An error page runs two actions; without it the toolbar came twice.
+    $config['bootstrap'][] = \app\components\DebugToolbarOnce::class;
     $config['bootstrap'][] = 'gii';
     $config['modules']['gii'] = [
         'class' => 'yii\gii\Module',

@@ -18,7 +18,8 @@ use app\models\Schedule;
  * checks the template and enables the schedule, as a template delete locks
  * it before it disables the template's schedules (JobTemplateDeletionService):
  * an enable either commits before the delete, whose disable then finds the
- * schedule, or sees the template deleted.
+ * schedule, or sees the template deleted. Both lock the template's row
+ * before its schedules' rows.
  *
  * Enabling arms the schedule: it runs as the user who enables it from then
  * on (ScheduleRunAs). Disabling keeps the user it runs as.
@@ -34,6 +35,16 @@ class ScheduleEnablement
 
     /** Reads a job template's row and locks it until the transaction ends. */
     private const TEMPLATE_LOCK_SQL = 'SELECT [[id]], [[deleted_at]] FROM {{%job_template}} WHERE [[id]] = :id FOR UPDATE';
+
+    /**
+     * Reads the schedules of one job template and locks them until the
+     * transaction ends. Only the indexed job_template_id narrows it, so it
+     * locks that template's schedules and no others; the enabled ones are
+     * picked from what it read. It reads no other table: a subquery would be
+     * a plain read, which takes a snapshot.
+     */
+    private const SCHEDULES_OF_TEMPLATE_LOCK_SQL = 'SELECT [[id]], [[name]], [[job_template_id]], [[enabled]] FROM {{%schedule}} '
+        . 'WHERE [[job_template_id]] = :id ORDER BY [[id]] FOR UPDATE';
 
     /** @var array{run_as?: array{from: int, to: int}} */
     private array $runAsContext = [];
@@ -82,7 +93,9 @@ class ScheduleEnablement
      * those that match $filter when one is given (a condition on schedule
      * columns, such as ['job_template_id' => 5]). Each one is disabled with a
      * conditional update (still enabled), so a schedule another process
-     * disabled first is left out.
+     * disabled first is left out. It finds the deleted templates with a
+     * plain read: call it outside a transaction (the maintenance sweep, the
+     * schedule run); a template's delete uses disableOfTemplateBeingDeleted().
      *
      * @param array<string, mixed> $filter
      * @return list<array{id: int, name: string, job_template_id: int}> the schedules this call disabled
@@ -99,20 +112,33 @@ class ScheduleEnablement
             $query->andWhere($filter);
         }
 
-        $disabled = [];
-        foreach ($query->all() as $row) {
-            /** @var array{id: int|string, name: string, job_template_id: int|string} $row */
-            $id = (int)$row['id'];
-            $changed = Schedule::updateAll(
-                ['enabled' => 0, 'next_run_at' => null, 'updated_at' => time()],
-                ['and', ['id' => $id], ['<>', 'enabled', 0]]
-            );
-            if ($changed === 1) {
-                $disabled[] = ['id' => $id, 'name' => (string)$row['name'], 'job_template_id' => (int)$row['job_template_id']];
-            }
-        }
+        /** @var list<array{id: int|string, name: string, job_template_id: int|string}> $rows */
+        $rows = $query->all();
 
-        return $disabled;
+        return $this->disableEach($rows);
+    }
+
+    /**
+     * Disable the enabled schedules of job template #$templateId, inside the
+     * transaction of its delete, which has locked the template's row and
+     * soft-deleted it (JobTemplateDeletionService). They are read with a
+     * lock (SELECT ... FOR UPDATE), which takes no snapshot: a schedule run
+     * that claims one of them meanwhile waits until the delete has
+     * committed, and finds it disabled. Read with a plain read, which takes
+     * the transaction's snapshot, a schedule claimed between the read and
+     * the update failed the update on a MariaDB with
+     * innodb_snapshot_isolation ON (error 1020, "Record has changed since
+     * last read"), and the delete with it. Each one is disabled with the same
+     * conditional update as disableOfDeletedTemplates().
+     *
+     * @return list<array{id: int, name: string, job_template_id: int}> the schedules this call disabled
+     */
+    public function disableOfTemplateBeingDeleted(int $templateId): array
+    {
+        /** @var list<array{id: int|string, name: string, job_template_id: int|string, enabled: int|string}> $rows */
+        $rows = Schedule::getDb()->createCommand(self::SCHEDULES_OF_TEMPLATE_LOCK_SQL, [':id' => $templateId])->queryAll();
+
+        return $this->disableEach(array_values(array_filter($rows, static fn (array $row): bool => (int)$row['enabled'] !== 0)));
     }
 
     /**
@@ -151,6 +177,30 @@ class ScheduleEnablement
                 'job_template_id' => $schedule['job_template_id'],
             ]);
         }
+    }
+
+    /**
+     * Disable each of $rows with a conditional update (still enabled), so a
+     * schedule another process disabled first is left out.
+     *
+     * @param list<array{id: int|string, name: string, job_template_id: int|string}> $rows
+     * @return list<array{id: int, name: string, job_template_id: int}> the schedules this call disabled
+     */
+    private function disableEach(array $rows): array
+    {
+        $disabled = [];
+        foreach ($rows as $row) {
+            $id = (int)$row['id'];
+            $changed = Schedule::updateAll(
+                ['enabled' => 0, 'next_run_at' => null, 'updated_at' => time()],
+                ['and', ['id' => $id], ['<>', 'enabled', 0]]
+            );
+            if ($changed === 1) {
+                $disabled[] = ['id' => $id, 'name' => (string)$row['name'], 'job_template_id' => (int)$row['job_template_id']];
+            }
+        }
+
+        return $disabled;
     }
 
     /**

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use app\components\DbSessionSettings;
+
 return [
     'class' => 'yii\db\Connection',
     'dsn' => sprintf(
@@ -16,4 +18,6 @@ return [
     'enableSchemaCache' => true,
     'schemaCacheDuration' => 3600,
     'schemaCache' => 'cache',
+    // innodb_snapshot_isolation off for every session, as on MariaDB 10.11.
+    'on afterOpen' => [DbSessionSettings::class, 'apply'],
 ];

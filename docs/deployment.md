@@ -173,6 +173,7 @@ All variables are documented in `deploy/roles/ansilume/defaults/main.yaml`. Key 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `ansilume_db_local` | `true` | Deploy local MariaDB container |
+| `ansilume_db_image` | `mariadb:12.3` | Image of the local MariaDB container: a line tag, whose pull at each run brings the newest release of the line. MariaDB cannot go back to an older line on data a newer one upgraded: see [updating.md](updating.md#after-updating-from-2172-or-older-mariadb-123) before you change it |
 | `ansilume_redis_local` | `true` | Deploy local Redis container |
 | `ansilume_nginx_port` | `8080` | Port nginx listens on |
 | `ansilume_runner_count` | `2` | Number of runner containers |

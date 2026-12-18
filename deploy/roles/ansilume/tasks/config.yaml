@@ -44,23 +44,32 @@
   become: true
   notify: Reload nginx
 
+# 0644: every PHP process but php-fpm's master (the workers, the
+# schedule-runner, the health check, the migrations) reads the mounted file
+# as www-data, and PHP skips a conf.d file it cannot read without a word,
+# so a file only the system user could read lost its settings for them. It
+# holds no secret (DatabaseServerOptionsTest).
 - name: Template PHP configuration
   ansible.builtin.template:
     src: php.ini
     dest: "{{ ansilume_install_dir }}/docker/php/php.ini"
     owner: "{{ ansilume_system_user }}"
     group: "{{ ansilume_system_group }}"
-    mode: "0640"
+    mode: "0644"
   become: true
   notify: Restart ansilume stack
 
+# 0644: mariadbd reads the mounted file as uid 999 of its container,
+# and skips a file it cannot read without a word, so a file only the
+# system user could read lost every server option. It holds no secret
+# (DatabaseServerOptionsTest).
 - name: Template MariaDB configuration
   ansible.builtin.template:
     src: my.cnf
     dest: "{{ ansilume_install_dir }}/docker/mysql/my.cnf"
     owner: "{{ ansilume_system_user }}"
     group: "{{ ansilume_system_group }}"
-    mode: "0640"
+    mode: "0644"
   become: true
   when: ansilume_db_local
   notify: Restart ansilume stack

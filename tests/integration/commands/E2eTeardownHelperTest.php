@@ -6,6 +6,7 @@ namespace app\tests\integration\commands;
 
 use app\commands\E2eLintLockedProjectSeeder;
 use app\commands\E2eProjectDirectory;
+use app\commands\E2eRunPlaybooksSeeder;
 use app\commands\E2eTeardownHelper;
 use app\commands\E2eVaultEdgeSeeder;
 use app\commands\E2eVaultFixtureSeeder;
@@ -580,8 +581,8 @@ class E2eTeardownHelperTest extends DbTestCase
     /**
      * The project directories that lint reads in the queue-worker live in
      * the runtime directory, which the app and the queue-worker both see:
-     * the teardown removes them, e2e-project's, the lint-locked one and the
-     * vault fixture project, and says so.
+     * the teardown removes them, e2e-project's, the lint-locked one, the
+     * run project's and the vault fixture project, and says so.
      */
     public function testTeardownAllRemovesTheProjectDirectoriesOfLint(): void
     {
@@ -589,6 +590,7 @@ class E2eTeardownHelperTest extends DbTestCase
         $directories = [
             (string)\Yii::getAlias(E2eProjectDirectory::DIRECTORY) => 'e2e project directory',
             (string)\Yii::getAlias(E2eLintLockedProjectSeeder::DIRECTORY) => 'lint-locked project directory',
+            (string)\Yii::getAlias(E2eRunPlaybooksSeeder::DIRECTORY) => 'run project directory',
             (string)\Yii::getAlias(E2eVaultFixtureSeeder::DIRECTORY) => 'vault fixture project',
         ];
         foreach (array_keys($directories) as $directory) {
@@ -620,7 +622,7 @@ class E2eTeardownHelperTest extends DbTestCase
 
         $this->assertNull(User::findOne($admin->id), 'the database part does what it can');
         $this->assertNotNull(User::findOne($operator->id));
-        $this->assertCount(8, $problems, implode(' | ', $problems));
+        $this->assertCount(9, $problems, implode(' | ', $problems));
         $this->assertMatchesRegularExpression('/^Failed deleting the inventory rows of e2e users: .*1451/', $problems[0]);
         $this->assertMatchesRegularExpression("/^User '{$operator->username}' was not deleted: /", $problems[1]);
         $this->assertSame("1 user row(s) named like '{$this->prefix}' are left.", $problems[2]);
@@ -628,7 +630,8 @@ class E2eTeardownHelperTest extends DbTestCase
         $this->assertSame('Failed removing the vault edge checkout: Invalid path alias: ' . E2eVaultEdgeSeeder::CHECKOUT, $problems[4]);
         $this->assertSame('Failed removing the e2e project directory: Invalid path alias: ' . E2eProjectDirectory::DIRECTORY, $problems[5]);
         $this->assertSame('Failed removing the lint-locked project directory: Invalid path alias: ' . E2eLintLockedProjectSeeder::DIRECTORY, $problems[6]);
-        $this->assertSame('Failed removing the vault fixture project: Invalid path alias: ' . E2eVaultFixtureSeeder::DIRECTORY, $problems[7]);
+        $this->assertSame('Failed removing the run project directory: Invalid path alias: ' . E2eRunPlaybooksSeeder::DIRECTORY, $problems[7]);
+        $this->assertSame('Failed removing the vault fixture project: Invalid path alias: ' . E2eVaultFixtureSeeder::DIRECTORY, $problems[8]);
     }
 
     /**
