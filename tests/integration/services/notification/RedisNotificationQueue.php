@@ -6,7 +6,9 @@ namespace app\tests\integration\services\notification;
 
 use app\components\AllowlistQueueSerializer;
 use app\jobs\DeliverNotificationJob;
+use yii\di\Instance;
 use yii\queue\redis\Queue as RedisQueue;
+use yii\queue\serializers\SerializerInterface;
 
 /**
  * Test double of the notification queue (notificationQueue) on Redis, as
@@ -77,7 +79,7 @@ final class RedisNotificationQueue extends RedisQueue
      */
     protected function pushMessage($message, $ttr, $delay, $priority): string
     {
-        $job = $this->serializer->unserialize($message);
+        $job = Instance::ensure($this->serializer, SerializerInterface::class)->unserialize($message);
         $this->pushes[] = ['deliveryId' => $job instanceof DeliverNotificationJob ? $job->deliveryId : -1, 'delay' => (int)$delay];
 
         return (string)parent::pushMessage($message, $ttr, $delay, $priority);

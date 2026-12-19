@@ -56,12 +56,13 @@ class InventoryRuleAssignmentTest extends DbTestCase
             'an integer' => ['rule', 'rule'],
             'a string of digits' => ['rule-string', 'rule'],
             'a plus sign' => ['rule-plus', 'rule'],
-            'a final line break' => ['rule-line-break', 'rule'],
             'a whole float' => ['rule-float', 'rule'],
             'an empty form value' => ['', 'null'],
             'null from JSON' => [null, 'null'],
             'no rule ID at all' => ['abc', 'as-is'],
             'a leading space' => [' 5', 'as-is'],
+            // Regression (yiisoft/yii2 2.0.56): the rule's ID up to 2.0.55.
+            'a final line break' => ['rule-line-break', 'as-is'],
             'a fraction' => [5.5, 'as-is'],
             'a float beyond the int range' => [1e30, 'as-is'],
             'true' => [true, 'as-is'],
@@ -70,9 +71,9 @@ class InventoryRuleAssignmentTest extends DbTestCase
 
     /**
      * An admin's value is applied as the rule it stands for, in every
-     * spelling that the integer rule reads as the ID ("+5", "5\n" and 5.0 are
-     * 5); a value that is no rule ID stays as it is, for the model's integer
-     * rule to refuse.
+     * spelling that the integer rule reads as the ID ("+5" and 5.0 are 5); a
+     * value that is no rule ID stays as it is, for the model's integer rule
+     * to refuse, "5\n" too since yiisoft/yii2 2.0.56.
      */
     #[DataProvider('submittedValueProvider')]
     public function testAnAdminsValueIsAppliedAsTheRuleItStandsFor(mixed $submitted, string $expected): void
@@ -96,7 +97,7 @@ class InventoryRuleAssignmentTest extends DbTestCase
             match ($expected) {
                 'rule' => (int)$rule->id,
                 'null' => null,
-                default => $submitted,
+                default => $value,
             },
             $inventory->getAttribute('approval_rule_id')
         );
@@ -167,10 +168,11 @@ class InventoryRuleAssignmentTest extends DbTestCase
     }
 
     /**
-     * Regression: the stored rule sent back as "+5", "5\n" or 5.0, which the
+     * Regression: the stored rule sent back as "+5" or 5.0, which the
      * integer rule reads as rule 5, was refused for a user who may not
      * assign rules (ASSIGN_REFUSED). It is no change, in every spelling, and
-     * is applied as the stored ID.
+     * is applied as the stored ID. "5\n" was such a spelling until
+     * yiisoft/yii2 2.0.56 refused it: it is a change now, as " 5" is.
      */
     public function testSubmittingTheStoredRuleInAnotherSpellingIsNoChange(): void
     {
@@ -178,7 +180,7 @@ class InventoryRuleAssignmentTest extends DbTestCase
         $rule = $this->createApprovalRule((int)$operator->id);
         $inventory = $this->gate($this->staticInventory((int)$operator->id), $rule);
 
-        foreach (['+' . $rule->id, $rule->id . "\n", '00' . $rule->id, (float)$rule->id] as $spelling) {
+        foreach (['+' . $rule->id, '00' . $rule->id, (float)$rule->id] as $spelling) {
             $refusal = $this->assignment->apply(
                 $inventory,
                 [InventoryRuleAssignment::FIELD => $spelling],
@@ -189,6 +191,11 @@ class InventoryRuleAssignmentTest extends DbTestCase
             $this->assertNull($refusal, var_export($spelling, true));
             $this->assertSame((int)$rule->id, $inventory->getAttribute('approval_rule_id'), var_export($spelling, true));
         }
+        $this->assertSame(
+            ApprovalRuleAssignmentPolicy::ASSIGN_REFUSED,
+            $this->assignment->apply($inventory, [InventoryRuleAssignment::FIELD => $rule->id . "\n"], (int)$operator->id, InventoryRuleAssignment::storedRuleId($inventory)),
+            'a final line break is no rule ID'
+        );
     }
 
     public function testOnlyAdminsMayAssignRules(): void

@@ -101,6 +101,7 @@ class ProjectsController extends BaseApiController
         }
 
         $model = new Project();
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $this->applyBody($model, $body);
         $model->created_by = (int)\Yii::$app->user->id;
@@ -152,6 +153,7 @@ class ProjectsController extends BaseApiController
             return $this->error('Forbidden.', 403);
         }
         $previousSource = (string)$model->vault_password_source;
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $this->applyBody($model, $body);
 

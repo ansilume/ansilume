@@ -6,6 +6,7 @@ namespace app\services;
 
 use app\components\ErrorText;
 use app\models\AuditLog;
+use app\services\audit\AuditEntryBounds;
 use app\services\audit\AuditTargetInterface;
 use yii\base\Component;
 
@@ -23,6 +24,8 @@ class AuditService extends Component
     public const ACTION_USER_LOGIN = AuditLog::ACTION_USER_LOGIN;
     public const ACTION_USER_LOGOUT = AuditLog::ACTION_USER_LOGOUT;
     public const ACTION_USER_LOGIN_FAILED = AuditLog::ACTION_USER_LOGIN_FAILED;
+    public const ACTION_USER_LOGIN_THROTTLED = AuditLog::ACTION_USER_LOGIN_THROTTLED;
+    public const ACTION_USER_LOGIN_UNTHROTTLED = AuditLog::ACTION_USER_LOGIN_UNTHROTTLED;
     public const ACTION_USER_CREATED = AuditLog::ACTION_USER_CREATED;
     public const ACTION_USER_UPDATED = AuditLog::ACTION_USER_UPDATED;
     public const ACTION_USER_DELETED = AuditLog::ACTION_USER_DELETED;
@@ -129,6 +132,8 @@ class AuditService extends Component
     public const ACTION_LDAP_LOGIN_FAILED = AuditLog::ACTION_LDAP_LOGIN_FAILED;
     public const ACTION_LDAP_ROLES_CHANGED = AuditLog::ACTION_LDAP_ROLES_CHANGED;
     public const ACTION_LDAP_TEST_PERFORMED = AuditLog::ACTION_LDAP_TEST_PERFORMED;
+    public const ACTION_LDAP_UID_MISMATCH = AuditLog::ACTION_LDAP_UID_MISMATCH;
+    public const ACTION_LDAP_SYNC_REFUSED = AuditLog::ACTION_LDAP_SYNC_REFUSED;
 
     /**
      * Logged when an audit target fails to take an entry; the other targets
@@ -163,9 +168,12 @@ class AuditService extends Component
             'object_type' => $objectType,
             'object_id' => $objectId,
             'user_id' => $userId ?? $this->resolveUserId(),
-            'metadata' => !empty($context) ? (json_encode($context, JSON_UNESCAPED_UNICODE) ?: null) : null,
-            'ip_address' => $isWebRequest ? $request->getUserIP() : null,
-            'user_agent' => $isWebRequest ? $request->getUserAgent() : null,
+            // Within what audit_log stores (AuditEntryBounds): up to 2.18.0 a
+            // User-Agent over 512 characters or a context over 65535 lost
+            // the whole entry.
+            'metadata' => AuditEntryBounds::metadata($context),
+            'ip_address' => $isWebRequest ? AuditEntryBounds::text($request->getUserIP(), AuditEntryBounds::MAX_IP_ADDRESS) : null,
+            'user_agent' => $isWebRequest ? AuditEntryBounds::text($request->getUserAgent(), AuditEntryBounds::MAX_USER_AGENT) : null,
             'created_at' => time(),
         ];
 

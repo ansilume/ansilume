@@ -29,7 +29,9 @@ trait RuleIdSpellings
 {
     /**
      * Each spelling as JSON text, for sprintf() with the rule's ID; the
-     * first four went wrong, the others are their controls.
+     * first three went wrong, the others are their controls. A final line
+     * break ("5\n") went wrong too, until yiisoft/yii2 2.0.56 refused it:
+     * it is no rule ID now (noRuleIdProvider()).
      *
      * @return array<string, array{0: string}>
      */
@@ -39,7 +41,6 @@ trait RuleIdSpellings
             'a whole float (5.0)' => ['%d.0'],
             'an exponent (5e0)' => ['%de0'],
             'a plus sign ("+5")' => ['"+%d"'],
-            'a final line break ("5\n")' => ['"%d\n"'],
             'leading zeros ("005")' => ['"00%d"'],
             'its digits ("5")' => ['"%d"'],
             'the ID (5)' => ['%d'],
@@ -48,7 +49,9 @@ trait RuleIdSpellings
 
     /**
      * Each spelling as a url-encoded form posts it, for sprintf() with the
-     * rule's ID; the first two went wrong, the others are their controls.
+     * rule's ID; the first went wrong, the others are its controls (a
+     * final line break went wrong too, and is no rule ID since yiisoft/yii2
+     * 2.0.56).
      *
      * @return array<string, array{0: string}>
      */
@@ -56,7 +59,6 @@ trait RuleIdSpellings
     {
         return [
             'a plus sign' => ['+%d'],
-            'a final line break' => ["%d\n"],
             'leading zeros' => ['00%d'],
             'its digits' => ['%d'],
         ];
@@ -67,6 +69,10 @@ trait RuleIdSpellings
      * stay a change of the rule for everyone and a validation error for
      * admins. As JSON text, for sprintf() with the rule's ID.
      *
+     * Regression (yiisoft/yii2 2.0.56): the integer rule took a final line
+     * break ("5\n") for the number up to 2.0.55, as its pattern ended with
+     * `$`; 2.0.56 refuses it, so it is no rule ID either.
+     *
      * @return array<string, array{0: string}>
      */
     public static function noRuleIdProvider(): array
@@ -75,6 +81,7 @@ trait RuleIdSpellings
             'an exponent as text ("5e0")' => ['"%de0"'],
             'a whole float as text ("5.0")' => ['"%d.0"'],
             'a leading space (" 5")' => ['" %d"'],
+            'a final line break ("5\n")' => ['"%d\n"'],
             'a fraction (5.5)' => ['%d.5'],
             'a list ([5])' => ['[%d]'],
             'true' => ['true'],

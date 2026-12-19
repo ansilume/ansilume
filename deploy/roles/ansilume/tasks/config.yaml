@@ -12,8 +12,11 @@
     - docker/nginx
     - docker/mysql
     - docker/php
+    - docker/ldap
   become: true
 
+# diff: false: .env holds the secrets (passwords, keys, the LDAP bind
+# password), which --diff would print.
 - name: Template .env file
   ansible.builtin.template:
     src: env
@@ -22,7 +25,29 @@
     group: "{{ ansilume_system_group }}"
     mode: "0600"
   become: true
+  diff: false
   notify: Restart ansilume stack
+
+# 0644: the PHP processes read the mounted file as www-data, and a CA
+# certificate is no secret. A new file is a new inode, which a container
+# that mounts the old one does not see: the stack restarts.
+- name: Copy the CA certificate of the directory (LDAP_CA_CERT)
+  ansible.builtin.copy:
+    src: "{{ ansilume_ldap_ca_cert_file }}"
+    dest: "{{ ansilume_install_dir }}/docker/ldap/ca.pem"
+    owner: "{{ ansilume_system_user }}"
+    group: "{{ ansilume_system_group }}"
+    mode: "0644"
+  become: true
+  when: ansilume_ldap_ca_cert_file | length > 0
+  notify: Restart ansilume stack
+
+- name: Remove the CA certificate of the directory once it is no longer set
+  ansible.builtin.file:
+    path: "{{ ansilume_install_dir }}/docker/ldap/ca.pem"
+    state: absent
+  become: true
+  when: ansilume_ldap_ca_cert_file | length == 0
 
 - name: Template docker-compose.yaml
   ansible.builtin.template:

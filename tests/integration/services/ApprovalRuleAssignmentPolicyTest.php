@@ -92,11 +92,13 @@ class ApprovalRuleAssignmentPolicyTest extends DbTestCase
             'leading zero' => ['05', 5],
             'zero' => ['0', 0],
             'plus sign' => ['+5', 5],
-            'final line break' => ["5\n", 5],
             'negative' => ['-1', -1],
             'whole float' => [5.0, 5],
             'not a number' => ['abc', 'abc'],
             'padded' => [' 5', ' 5'],
+            // Regression (yiisoft/yii2 2.0.56): read as 5 up to 2.0.55, as
+            // the integer rule's pattern ended with $.
+            'final line break' => ["5\n", "5\n"],
             'whole float as text' => ['5.0', '5.0'],
             'exponent as text' => ['5e0', '5e0'],
             'fraction' => [5.5, 5.5],
@@ -158,10 +160,11 @@ class ApprovalRuleAssignmentPolicyTest extends DbTestCase
     {
         $operatorId = (int)$this->createUserWithRole('assign-spelling-operator', 'operator')->id;
 
-        foreach (['+7', '007', "7\n", 7.0] as $same) {
+        foreach (['+7', '007', 7.0] as $same) {
             $this->assertNull($this->policy->templateRuleRefusal($operatorId, $same, 7), var_export($same, true));
         }
-        foreach (['+8', "8\n", 8.0, ' 7', '7.0', '7e0', 7.5, 1e30, INF, true, [7]] as $other) {
+        // "7\n" was the stored rule up to yiisoft/yii2 2.0.55; 2.0.56 refuses it.
+        foreach (['+8', "8\n", "7\n", 8.0, ' 7', '7.0', '7e0', 7.5, 1e30, INF, true, [7]] as $other) {
             $this->assertSame(
                 ApprovalRuleAssignmentPolicy::ASSIGN_REFUSED,
                 $this->policy->templateRuleRefusal($operatorId, $other, 7),
@@ -290,11 +293,12 @@ class ApprovalRuleAssignmentPolicyTest extends DbTestCase
         $this->gate($s['own']);
         $id = (int)$s['own']->id;
 
-        $forms = ['integer' => $id, 'text' => (string)$id, 'leading zero' => '0' . $id, 'plus sign' => '+' . $id, 'final line break' => $id . "\n"];
+        $forms = ['integer' => $id, 'text' => (string)$id, 'leading zero' => '0' . $id, 'plus sign' => '+' . $id];
         foreach ($forms as $case => $value) {
             $this->assertTrue($this->policy->includesGatedJobStep((int)$s['member']->id, [$this->jobStep($value)]), $case);
         }
-        foreach (['padded' => ' ' . $id, 'decimal' => $id . '.0', 'list' => [$id], 'none' => null, 'empty' => ''] as $case => $value) {
+        // A final line break was the ID up to yiisoft/yii2 2.0.55 (regression).
+        foreach (['padded' => ' ' . $id, 'final line break' => $id . "\n", 'decimal' => $id . '.0', 'list' => [$id], 'none' => null, 'empty' => ''] as $case => $value) {
             $this->assertFalse($this->policy->includesGatedJobStep((int)$s['member']->id, [$this->jobStep($value)]), $case);
         }
     }

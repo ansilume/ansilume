@@ -38,9 +38,11 @@ class PipefailCapturedOutputTest extends TestCase
     {
         $files = array_merge(
             glob(self::root() . '/bin/*') ?: [],
-            glob(self::root() . '/.github/workflows/*.yml') ?: []
+            glob(self::root() . '/.github/workflows/*.y*ml') ?: []
         );
         $this->assertContains(self::root() . '/bin/tests-phpunit.sh', $files);
+        // ci.yaml too: up to 2.18.0 the glob *.yml missed it.
+        $this->assertContains(self::root() . '/.github/workflows/ci.yaml', $files);
 
         $found = [];
         foreach ($files as $file) {

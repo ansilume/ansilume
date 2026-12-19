@@ -95,6 +95,7 @@ class SchedulesController extends BaseApiController
 
         $userId = (int)\Yii::$app->user->id;
         $model = new Schedule();
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $this->applyBody($model, $body);
         // Set in code only: the schedule launches its jobs as this user.
@@ -122,6 +123,7 @@ class SchedulesController extends BaseApiController
         if ($userId === null || !$this->schedules()->canOperate($userId, $model)) {
             return $this->error('Forbidden.', 403);
         }
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $this->applyBody($model, $body);
 

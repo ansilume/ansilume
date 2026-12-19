@@ -10,6 +10,7 @@ use app\models\JobTask;
 use app\models\Runner;
 use app\models\RunnerGroup;
 use app\models\Schedule;
+use app\services\ldap\LdapSyncStatus;
 use yii\web\Controller;
 use yii\web\Response;
 
@@ -64,6 +65,7 @@ class MetricsController extends Controller
             'runners' => $this->collectRunners(),
             'schedules' => $this->collectSchedules(),
             'queue' => $this->collectQueue(),
+            'ldap_sync' => $this->collectLdapSync(),
         ];
     }
 
@@ -328,6 +330,33 @@ class MetricsController extends Controller
         }
     }
 
+    /**
+     * The runs of ldap/sync (LdapSyncStatus), while LDAP is enabled: an
+     * alert on the last success keeps offboarding running.
+     *
+     * @return array{enabled: bool, last_success_at: int|null, last_run_at: int|null, last_exit_code: int|null}
+     */
+    private function collectLdapSync(): array
+    {
+        $enabled = (bool)(\Yii::$app->params['ldap']['enabled'] ?? false);
+        $none = ['enabled' => $enabled, 'last_success_at' => null, 'last_run_at' => null, 'last_exit_code' => null];
+        if (!$enabled) {
+            return $none;
+        }
+        try {
+            $status = (new LdapSyncStatus(\Yii::$app->db))->read();
+        } catch (\Throwable) {
+            return $none;
+        }
+
+        return [
+            'enabled' => true,
+            'last_success_at' => $status['last_success_at'] ?? null,
+            'last_run_at' => $status['last_run_at'] ?? null,
+            'last_exit_code' => $status['last_exit_code'] ?? null,
+        ];
+    }
+
     // ── Formatters ──────────────────────────────────────────────────────────
 
     /**
@@ -379,6 +408,8 @@ class MetricsController extends Controller
         $schedules = $metrics['schedules'];
         /** @var array{pending: int, running: int} $queue */
         $queue = $metrics['queue'];
+        /** @var array{enabled: bool, last_success_at: int|null, last_run_at: int|null, last_exit_code: int|null} $ldapSync */
+        $ldapSync = $metrics['ldap_sync'] ?? ['enabled' => false, 'last_success_at' => null, 'last_run_at' => null, 'last_exit_code' => null];
 
         self::renderHealthMetrics($lines, $health);
         self::renderJobMetrics($lines, $jobs);
@@ -387,6 +418,7 @@ class MetricsController extends Controller
         self::renderRunnerMetrics($lines, $runners);
         self::renderScheduleMetrics($lines, $schedules);
         self::renderQueueMetrics($lines, $queue);
+        self::renderLdapSyncMetrics($lines, $ldapSync);
 
         return implode("\n", $lines) . "\n";
     }
@@ -478,6 +510,27 @@ class MetricsController extends Controller
     {
         self::gauge($lines, 'ansilume_queue_pending', 'Jobs waiting to be picked up.', $q['pending']);
         self::gauge($lines, 'ansilume_queue_running', 'Jobs currently executing.', $q['running']);
+    }
+
+    /**
+     * Only while LDAP is enabled. The last success is 0 before the first,
+     * so that `time() - ansilume_ldap_sync_last_success_timestamp > 90000`
+     * alerts on it too; the last run and its exit code only once there is
+     * one.
+     *
+     * @param string[] $lines
+     * @param array{enabled: bool, last_success_at: int|null, last_run_at: int|null, last_exit_code: int|null} $l
+     */
+    private static function renderLdapSyncMetrics(array &$lines, array $l): void
+    {
+        if (!$l['enabled']) {
+            return;
+        }
+        self::gauge($lines, 'ansilume_ldap_sync_last_success_timestamp', 'Unix time the last ldap/sync that exited with 0 ended (0: none yet).', $l['last_success_at'] ?? 0);
+        if ($l['last_run_at'] !== null) {
+            self::gauge($lines, 'ansilume_ldap_sync_last_run_timestamp', 'Unix time the last ldap/sync (no dry run) ended.', $l['last_run_at']);
+            self::gauge($lines, 'ansilume_ldap_sync_last_exit_code', 'Exit code of the last ldap/sync (0 succeeded, 1 errors or stopped, 78 not configured).', (int)$l['last_exit_code']);
+        }
     }
 
     /**

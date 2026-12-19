@@ -9,6 +9,8 @@ use app\models\AuditLog;
 use app\models\User;
 use app\services\ldap\FakeLdapClient;
 use app\services\ldap\LdapConfig;
+use app\services\ldap\LdapMappedGroups;
+use app\services\ldap\LdapRoleMappingCheck;
 use app\services\ldap\LdapService;
 use app\tests\integration\controllers\WebControllerTestCase;
 
@@ -134,6 +136,55 @@ class LdapApiTest extends WebControllerTestCase
         $this->assertArrayHasKey('data', $result);
         $this->assertFalse($result['data']['connection']['service_bind']);
         $this->assertNotNull($result['data']['connection']['error']);
+    }
+
+    /**
+     * regression GR-F06, GR-F10: the diagnostic reports an invalid
+     * LDAP_ROLE_MAPPING as its error, and a mapped role that does not exist
+     * as a warning; up to 2.18.0 it said nothing of the mapping.
+     */
+    public function testRegressionTheDiagnosticReportsWhatTheRoleMappingSays(): void
+    {
+        $this->configureLdap($this->defaultParams(['roleMapping' => '{"Admins":"admin",}']));
+        $this->loginAs($this->makeAdmin());
+        $connection = $this->makeController()->actionTest()['data']['connection'];
+        $reason = LdapConfig::fromArray(['roleMapping' => '{"Admins":"admin",}'])->roleMappingError;
+        $this->assertNotNull($reason);
+        $this->assertSame($reason, $connection['error']);
+        $this->assertSame($reason, $connection['role_mapping']['error']);
+        $this->assertFalse($connection['role_mapping']['managed']);
+
+        $client = $this->configureLdap($this->defaultParams(['roleMapping' => ['CN=Admins,DC=test' => 'superuser']]));
+        $client->addGroupMembership('uid=member,dc=test', 'Admins', 'CN=Admins,DC=test');
+        $connection = $this->makeController()->actionTest()['data']['connection'];
+        $this->assertNull($connection['error']);
+        $this->assertSame([sprintf(LdapRoleMappingCheck::UNKNOWN_ROLE, 'CN=Admins,DC=test', 'superuser')], $connection['role_mapping']['warnings']);
+    }
+
+    /**
+     * regression critic N2: a key of LDAP_ROLE_MAPPING whose group was moved
+     * to another OU fails the diagnostic, which names it in `error` and
+     * `role_mapping.missing_keys`; up to the AD campaign's fixes the answer
+     * had no error, and the next ldap/sync revoked the role.
+     */
+    public function testRegressionTheDiagnosticFailsForAKeyThatNamesNoGroup(): void
+    {
+        $client = $this->configureLdap($this->defaultParams(['roleMapping' => ['CN=Admins,OU=Groups,DC=test' => 'admin']]));
+        $client->addGroupMembership('uid=member,dc=test', 'Admins', 'CN=Admins,OU=Moved,DC=test');
+        $this->loginAs($this->makeAdmin());
+
+        $connection = $this->makeController()->actionTest()['data']['connection'];
+
+        $missing = [['key' => 'CN=Admins,OU=Groups,DC=test', 'role' => 'admin', 'reason' => LdapMappedGroups::NO_SUCH_DN]];
+        $this->assertSame(200, \Yii::$app->response->statusCode);
+        $this->assertTrue($connection['service_bind']);
+        $this->assertSame($missing, $connection['role_mapping']['missing_keys']);
+        $this->assertSame(LdapMappedGroups::errorOf($missing), $connection['error']);
+
+        $client->addGroupMembership('uid=member,dc=test', 'Admins', 'CN=Admins,OU=Groups,DC=test');
+        $connection = $this->makeController()->actionTest()['data']['connection'];
+        $this->assertNull($connection['error']);
+        $this->assertSame([], $connection['role_mapping']['missing_keys']);
     }
 
     // ── user lookup (POST without password) ──────────────────────────────────

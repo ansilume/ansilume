@@ -7,7 +7,7 @@ namespace app\jobs;
 use app\models\JobTemplate;
 use app\services\LintService;
 use yii\base\BaseObject;
-use yii\queue\JobInterface;
+use yii\queue\RetryableJobInterface;
 
 /**
  * Job of the queue-worker's queue (queue) that lints the playbook of one job
@@ -22,8 +22,13 @@ use yii\queue\JobInterface;
  * that is no error. The run always comes, also when the mark is clear
  * already.
  */
-final class LintTemplateJob extends BaseObject implements JobInterface
+final class LintTemplateJob extends BaseObject implements RetryableJobInterface
 {
+    use RedeliveredJobRunsAgain;
+
+    /** The queue component the job is pushed to (RedeliveredJobRunsAgain). */
+    public const QUEUE = 'queue';
+
     /** The ID of the job template (job_template.id). */
     public int $templateId = 0;
 

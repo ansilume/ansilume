@@ -47,7 +47,7 @@ ansible-playbook site.yaml -i inventory/myenv.yaml --ask-vault-pass
 
 ## What the role does
 
-1. **Validates** that production secrets are set (fails fast if defaults remain)
+1. **Validates** that production secrets are set (fails fast if defaults remain), and that every setting it writes to `.env` fits there
 2. **Verifies** Docker and Docker Compose are installed and running
 3. **Creates** a system user and deployment directory (`/opt/ansilume`)
 4. **Clones** the repository (or extracts a release archive)
@@ -185,6 +185,58 @@ All variables are documented in `deploy/roles/ansilume/defaults/main.yaml`. Key 
 |----------|---------|-------------|
 | `ansilume_app_url` | `""` | The address your users open Ansilume at (`APP_URL`), such as `https://ansilume.example.com`: the base of the links of notifications and password-reset mails. Empty: `http://localhost:8080`, which only the server reaches; `bin/diagnose` warns about it |
 | `ansilume_outbound_ca_bundle` | `""` | A PEM file of CAs that the notification channels and the outbound webhooks trust on top of the system's (`OUTBOUND_CA_BUNDLE`), as a path inside the containers; with the prebuilt images, mount the file with an override in the install directory (see [notifications.md](notifications.md#outbound-http)) |
+| `ansilume_trusted_proxies` | `""` | The reverse proxies in front of the bundled nginx whose `X-Forwarded-For` names the client (`TRUSTED_PROXIES`), as comma-separated IP addresses or CIDR ranges; see [ldap.md](ldap.md#client-addresses-behind-a-proxy) |
+
+### LDAP and sign-in settings
+
+The role writes `.env` anew on every run: set these through their
+variables, never in `.env` on the host. Each writes the setting in its
+brackets, with Ansilume's default; see [ldap.md](ldap.md#the-deploy-role).
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ansilume_login_max_failures` | `5` | Failed sign-ins of one name within the window before it is throttled (`LOGIN_MAX_FAILURES`; `0` turns it off). Keep it at most half the lowest lockout threshold of the domain: see [ldap.md](ldap.md#throttling) |
+| `ansilume_login_max_failures_per_ip` | `100` | Failed sign-ins from one client address within the window (`LOGIN_MAX_FAILURES_PER_IP`; `0` turns it off) |
+| `ansilume_login_failure_window` | `900` | Seconds a failed sign-in counts (`LOGIN_FAILURE_WINDOW`) |
+| `ansilume_ldap_enabled` | `false` | Sign users in against Active Directory or another LDAP directory (`LDAP_ENABLED`); see [ldap.md](ldap.md) |
+| `ansilume_ldap_host` | `""` | Domain controllers (`LDAP_HOST`): a string, or a list, which the role joins with blanks |
+| `ansilume_ldap_port` | `389` | `LDAP_PORT`: 389 for `starttls`, 636 for `ldaps`, 3268/3269 for a Global Catalog |
+| `ansilume_ldap_encryption` | `none` | `none`, `starttls` or `ldaps` (`LDAP_ENCRYPTION`); use `ldaps` or `starttls` in production |
+| `ansilume_ldap_verify_peer` | `true` | Check the directory's certificate (`LDAP_VERIFY_PEER`); keep it `true` and give the CA |
+| `ansilume_ldap_ca_cert_file` | `""` | The PEM file of the directory's CA on the controller: the role copies it to `docker/ldap/ca.pem` in the install directory, mounts it into `app`, `queue-worker`, `notification-worker` and `schedule-runner` at `/etc/ssl/ldap/ca.pem` and sets `LDAP_CA_CERT` to it; empty removes the copy |
+| `ansilume_ldap_ca_cert` | `""` | `LDAP_CA_CERT` as a path inside the containers, for a file that is there already; not together with `ansilume_ldap_ca_cert_file` |
+| `ansilume_ldap_timeout` | `5` | `LDAP_TIMEOUT`, seconds per connect, handshake, bind and search (1 to 120) |
+| `ansilume_ldap_base_dn` | `""` | `LDAP_BASE_DN`, where users are searched |
+| `ansilume_ldap_bind_dn` | `""` | `LDAP_BIND_DN`, the service account (see [ldap.md](ldap.md#the-service-account)) |
+| `ansilume_ldap_bind_password` | `""` | `LDAP_BIND_PASSWORD`; keep it in Ansible Vault. Not together with `ansilume_ldap_bind_password_file` |
+| `ansilume_ldap_bind_password_file` | `""` | `LDAP_BIND_PASSWORD_FILE`, a file inside the containers that holds the password |
+| `ansilume_ldap_user_filter` | `(&(objectCategory=person)(objectClass=user)(sAMAccountName=%s))` | `LDAP_USER_FILTER` |
+| `ansilume_ldap_attr_username` | `sAMAccountName` | `LDAP_ATTR_USERNAME` |
+| `ansilume_ldap_attr_email` | `mail` | `LDAP_ATTR_EMAIL` |
+| `ansilume_ldap_attr_display_name` | `displayName` | `LDAP_ATTR_DISPLAY_NAME` |
+| `ansilume_ldap_attr_uid` | `objectGUID` | `LDAP_ATTR_UID`, a stable identifier; do not change it later |
+| `ansilume_ldap_group_filter` | `(&(objectClass=group)(member=%s))` | `LDAP_GROUP_FILTER` |
+| `ansilume_ldap_group_name_attr` | `cn` | `LDAP_GROUP_NAME_ATTR` |
+| `ansilume_ldap_group_base_dn` | `""` | `LDAP_GROUP_BASE_DN`; empty: `LDAP_BASE_DN` |
+| `ansilume_ldap_role_mapping` | `{}` | `LDAP_ROLE_MAPPING` as a mapping from group DNs (or names) to role names; the role writes it as JSON |
+| `ansilume_ldap_default_role` | `""` | `LDAP_DEFAULT_ROLE` |
+| `ansilume_ldap_auto_provision` | `true` | `LDAP_AUTO_PROVISION`: create an account at a directory user's first sign-in |
+| `ansilume_ldap_sync_max_missing_percent` | `20` | `LDAP_SYNC_MAX_MISSING_PERCENT` |
+| `ansilume_ldap_sync_max_role_removal_percent` | `50` | `LDAP_SYNC_MAX_ROLE_REMOVAL_PERCENT` |
+
+The role refuses, before it changes anything, a value that `.env` cannot
+hold in single quotes (a single quote, a line break, a backslash at the
+end: a bind password with one needs `ansilume_ldap_bind_password_file`),
+a `LOGIN_*` value that is no whole number, both variables of a pair and a
+role mapping that is no mapping; its message names the variables, never
+their values. It writes `.env` without showing its difference, so that
+`--diff` prints no password.
+
+### Further settings of .env
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ansilume_extra_env` | `{}` | Further settings of `.env` the role has no variable for, as a mapping (`{SESSION_TIMEOUT: 28800, JOB_QUEUE_TIMEOUT: 3600}`), written at its end in single quotes. A key the role writes itself is refused, with the variable to set instead |
 
 ### Mail
 
@@ -216,6 +268,13 @@ The nginx container listens on HTTP only. For HTTPS, place a reverse proxy in fr
 - **Caddy**: Reverse proxy to `localhost:8080`
 - **nginx on host**: Proxy pass with SSL termination
 - **Cloud LB**: Terminate TLS at the load balancer
+
+Set `TRUSTED_PROXIES` to the address the proxy connects to nginx from, and
+have it append the client to `X-Forwarded-For`
+(`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`):
+otherwise every client has the proxy's address, in the audit log and for
+the sign-in throttle, where 100 wrong passwords from anyone throttle every
+sign-in (see [ldap.md](ldap.md#client-addresses-behind-a-proxy)).
 
 A proxy logs the URLs it forwards. Ansilume's nginx masks trigger tokens and
 password-reset tokens in URLs in its own access log, but not in the logs of

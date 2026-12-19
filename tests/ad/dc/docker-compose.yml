@@ -1,0 +1,41 @@
+# The Samba AD domain controller of the AD test bed (tests/ad/run.sh starts
+# it; never part of the five suites). It answers as dc1.ad.ansilume.test on
+# the network ansilume-ad, which the Ansilume installation of the test bed
+# joins; LDAPS (636) and StartTLS (389) with Samba's own CA, simple binds over
+# plain LDAP refused (Samba's default, as a domain controller that requires
+# LDAP signing).
+name: ansilume-ad-dc
+services:
+  dc:
+    build: .
+    image: ansilume-ad:samba-dc
+    hostname: dc1
+    domainname: ad.ansilume.test
+    cap_add:
+      - SYS_ADMIN   # Samba writes security.* xattrs of the sysvol ACLs
+    environment:
+      AD_REALM: AD.ANSILUME.TEST
+      AD_DOMAIN: ANSILUME
+      AD_ADMIN_PASSWORD: "${AD_ADMIN_PASSWORD:?run tests/ad/run.sh, which sets it}"
+      AD_LDAP_REQUIRE_STRONG_AUTH: "yes"
+    volumes:
+      - dc-data:/var/lib/samba
+      - ../seed:/seed:ro
+    networks:
+      ansilume-ad:
+        aliases:
+          - dc1.ad.ansilume.test
+          # Not on the certificate: a host name mismatch.
+          - ad.ansilume.test
+    healthcheck:
+      test: ["CMD-SHELL", "ldapsearch -LLL -x -H ldap://localhost -s base -b '' dnsHostName >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+networks:
+  ansilume-ad:
+    name: ansilume-ad
+volumes:
+  dc-data:
+    name: ansilume-ad-dc-data

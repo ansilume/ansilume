@@ -27,6 +27,12 @@ $config = [
             \yii\validators\NumberValidator::class => \app\components\WholeNumberValidator::class,
         ],
     ],
+    // An index of the API controllers, not their routing:
+    // Yii looks the map up by the first segment of a route (`api`), so a key
+    // with a slash never matches, and app\controllers\api\v1\<Name>Controller
+    // resolves by its namespace. Each key names the class its namespace resolves
+    // (UrlRulesResolveTest); a controller whose class name differs from its
+    // route needs a URL rule to the route of its class, not a key here.
     'controllerMap' => [
         'api/v1/jobs' => 'app\controllers\api\v1\JobsController',
         'api/v1/job-templates' => 'app\controllers\api\v1\JobTemplatesController',
@@ -53,7 +59,7 @@ $config = [
         'api/v1/users' => 'app\controllers\api\v1\UsersController',
         'api/v1/webhooks' => 'app\controllers\api\v1\WebhooksController',
         'api/v1/audit-logs' => 'app\controllers\api\v1\AuditLogsController',
-        'api/v1/admin/ldap' => 'app\controllers\api\v1\LdapController',
+        'api/v1/ldap' => 'app\controllers\api\v1\LdapController',
         'api/v1/system' => 'app\controllers\api\v1\SystemController',
         'runner-api' => 'app\controllers\api\runner\JobsController',
         'runner-register' => 'app\controllers\api\runner\RegisterController',
@@ -66,6 +72,10 @@ $config = [
         'request' => [
             'cookieValidationKey' => $_ENV['COOKIE_VALIDATION_KEY'] ?? '',
             'baseUrl' => '',
+            // The proxies whose X-Forwarded-For names the client (TRUSTED_PROXIES,
+            // TrustedProxies): none unless set, so that a header a client sent
+            // itself is never believed.
+            'trustedHosts' => \app\components\TrustedProxies::trustedHosts((string)($_ENV['TRUSTED_PROXIES'] ?? '')),
             'parsers' => [
                 'application/json' => 'yii\web\JsonParser',
             ],
@@ -128,7 +138,10 @@ $config = [
             'htmlLayout' => '@app/mail/layouts/html',
             'textLayout' => '@app/mail/layouts/text',
             'useFileTransport' => empty($_ENV['SMTP_HOST']),
-            'transport' => empty($_ENV['SMTP_HOST']) ? [] : array_filter([
+            // Without SMTP_HOST no transport at all: the mailer builds one of every
+            // array it is given, and [] threw, so no mail reached a file
+            // (tests/unit/config/OptionalVariablesConfigTest.php).
+            ...(empty($_ENV['SMTP_HOST']) ? [] : ['transport' => array_filter([
                 'scheme' => ($_ENV['SMTP_ENCRYPTION'] ?? '') === 'ssl' ? 'smtps' : 'smtp',
                 'host' => $_ENV['SMTP_HOST'],
                 'port' => (int)($_ENV['SMTP_PORT'] ?? 587),
@@ -136,7 +149,7 @@ $config = [
                 // (tests/unit/config/OptionalVariablesConfigTest.php).
                 'username' => ($_ENV['SMTP_USER'] ?? '') ?: null,
                 'password' => ($_ENV['SMTP_PASSWORD'] ?? '') ?: null,
-            ]),
+            ])]),
         ],
         'log' => [
             'traceLevel' => YII_DEBUG ? 3 : 0,
@@ -319,9 +332,12 @@ $config = [
                 // Audit logs API
                 ['pattern' => 'api/v1/audit-logs/<id:\d+>', 'route' => 'api/v1/audit-logs/view', 'verb' => 'GET'],
                 ['pattern' => 'api/v1/audit-logs', 'route' => 'api/v1/audit-logs/index', 'verb' => 'GET'],
-                // LDAP admin API
-                ['pattern' => 'api/v1/admin/ldap/test', 'route' => 'api/v1/admin/ldap/test', 'verb' => 'GET'],
-                ['pattern' => 'api/v1/admin/ldap/test', 'route' => 'api/v1/admin/ldap/test', 'verb' => 'POST'],
+                // LDAP admin API. The route names app\controllers\api\v1\LdapController
+                // by its namespace: a controllerMap key with a slash never matches
+                // (Yii looks the map up by the first segment, `api`), so up to 2.18.0
+                // the route api/v1/admin/ldap/test answered 404 (UrlRulesResolveTest).
+                ['pattern' => 'api/v1/admin/ldap/test', 'route' => 'api/v1/ldap/test', 'verb' => 'GET'],
+                ['pattern' => 'api/v1/admin/ldap/test', 'route' => 'api/v1/ldap/test', 'verb' => 'POST'],
                 // System info API
                 ['pattern' => 'api/v1/system/artifact-stats', 'route' => 'api/v1/system/artifact-stats', 'verb' => 'GET'],
                 // System info (web)

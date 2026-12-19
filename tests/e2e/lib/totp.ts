@@ -11,6 +11,9 @@ import { createHmac } from 'node:crypto';
 
 /** Default RFC 6238 parameters: 30 s step, 6 digits, SHA-1. */
 const PERIOD_SECONDS = 30;
+
+/** The time step in milliseconds, as services/TotpService.php counts it. */
+export const PERIOD_MS = PERIOD_SECONDS * 1000;
 const DIGITS = 6;
 const ALGORITHM = 'sha1';
 
@@ -62,4 +65,34 @@ export function generateTotp(secret: string, timestamp: number = Date.now()): st
 
   const code = binary % 10 ** DIGITS;
   return code.toString().padStart(DIGITS, '0');
+}
+
+/** The time step (Unix time / 30 s) of `timestamp`, which defaults to now. */
+export function stepOf(timestamp: number = Date.now()): number {
+  return Math.floor(timestamp / PERIOD_MS);
+}
+
+/**
+ * The code of the first time step later than `step` that has at least
+ * `minLeftMs` of it left, and that step: waits for it, up to a step and
+ * `minLeftMs`. The server accepts each code once, only for a step later than
+ * the last one the account accepted (RFC 6238 section 5.2:
+ * services/TotpService.php acceptCode()), so a sign-in after another one, a
+ * retry of a test or a second run of a spec needs a step no earlier code
+ * used.
+ */
+export async function codeOfStepAfter(
+  secret: string,
+  step: number,
+  minLeftMs: number,
+): Promise<{ code: string; step: number }> {
+  for (;;) {
+    const now = Date.now();
+    const current = stepOf(now);
+    const left = (current + 1) * PERIOD_MS - now;
+    if (current > step && left >= minLeftMs) {
+      return { code: generateTotp(secret, now), step: current };
+    }
+    await new Promise((resolve) => setTimeout(resolve, left + 100));
+  }
 }

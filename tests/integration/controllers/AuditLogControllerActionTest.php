@@ -190,6 +190,42 @@ class AuditLogControllerActionTest extends WebControllerTestCase
         $this->assertSame('user.created', $ctrl->capturedParams['entry']->action);
     }
 
+    /**
+     * regression (review of the AD campaign): a failed sign-in with a name
+     * that is no account is recorded with the object type user and no ID,
+     * and the entry's page showed it as `user #0`.
+     *
+     * @return array<string, array{0: int|null, 1: string}>
+     */
+    public static function objects(): array
+    {
+        return ['no ID' => [null, '/<dd class="col-8">\\s*user\\s*<\\/dd>/'], 'an ID' => [4711, '/<dd class="col-8">\\s*user\\s*#4711\\s*<\\/dd>/']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('objects')]
+    public function testRegressionTheObjectOfAnEntryWithoutAnIdShowsNoNumber(?int $objectId, string $shown): void
+    {
+        $log = new AuditLog();
+        $log->user_id = null;
+        $log->action = 'user.login.failed';
+        $log->object_type = 'user';
+        $log->object_id = $objectId;
+        $log->metadata = json_encode(['username' => 'nobody-here'], JSON_THROW_ON_ERROR);
+        $log->created_at = time();
+        $log->save(false);
+
+        $previous = \Yii::$app->controller;
+        \Yii::$app->controller = $this->makeController();
+        try {
+            $html = \Yii::$app->view->renderFile('@app/views/audit-log/view.php', ['entry' => $log]);
+        } finally {
+            \Yii::$app->controller = $previous;
+        }
+
+        $this->assertMatchesRegularExpression($shown, $html);
+        $this->assertStringNotContainsString('user #0', $html);
+    }
+
     public function testViewThrowsNotFoundForMissingId(): void
     {
         $ctrl = $this->makeController();

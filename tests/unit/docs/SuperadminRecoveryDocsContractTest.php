@@ -119,13 +119,19 @@ class SuperadminRecoveryDocsContractTest extends TestCase
             'Only a search that reports no error and finds no entry answers MISSING.'
         );
         $this->assertSame(
-            1,
-            preg_match('/\$groupError = \$client->getLastError\(\);\s*if \(\$groupError !== null\) \{\s*return \$this->failedLookup\(LdapLookupResult::GROUPS_FAILED, \$groupError\);/', $lookup),
+            2,
+            preg_match('/\$groups = \$this->groupsOf\(\$client, \$entry\);\s*if \(\$groups === null\) \{\s*return \$this->failedLookup\(LdapLookupResult::GROUPS_FAILED, \(string\)\$this->lastError\);/', $lookup)
+                + preg_match('/\$error = \$client->getLastError\(\);\s*if \(\$error !== null\) \{\s*\$this->lastError = \$error;\s*return null;/', $lookup),
             'A failed group search is a failed lookup.'
         );
         $this->assertSame(
             1,
-            preg_match('/ldap_errno\(\$conn\)\) !== 0\) \{[^}]*\$this->captureError\(self::USER_SEARCH_FAILED\);\s*return null;/', $this->source('services/ldap/PhpLdapClient.php')),
+            // Since the AD campaign the search is retried once on a new
+            // connection (PhpLdapClient::search()), and trySearch() answers
+            // null unless ldap_errno() is 0 (and marks the connection as
+            // one that worked when it is).
+            preg_match('/\$result = \$this->search\(\$filter, \$attrs\);\s*if \(\$result === null\) \{[^}]*\$this->lastError \?\?= \$this->errorOf\(self::USER_SEARCH_FAILED\);\s*return null;/', $this->source('services/ldap/PhpLdapClient.php'))
+                * preg_match('/\$ok = \$result instanceof .LDAP.Result && LdapCall::silently\(static fn \(\) => ldap_errno\(\$conn\)\) === 0;\s*return \$this->worked\(\$ok\) && \$result instanceof .LDAP.Result \? \$result : null;/', $this->source('services/ldap/PhpLdapClient.php')),
             'A user search that fails or does not run to the end reports an error.'
         );
         $sync = $this->source('commands/LdapController.php');
@@ -146,13 +152,25 @@ class SuperadminRecoveryDocsContractTest extends TestCase
             'LDAP that is not fully configured stops the run before the first user.'
         );
         $provisioner = $this->source('services/ldap/LdapUserProvisioner.php');
-        $this->assertStringContainsString('AuditLog::ACTION_LDAP_USER_REENABLED,', $provisioner);
-        $disable = $this->between($provisioner, 'public function disableMissingUser(', 'private function audit(');
-        foreach (['\app\models\ApiToken::deleteAll([\'user_id\' => $user->id]);', '$auth?->revokeAll((int)$user->id);', 'AuditLog::ACTION_LDAP_USER_DISABLED,'] as $line) {
+        // Since the AD campaign the audit entries are written by
+        // LdapProvisioningAudit.
+        $audit = $this->source('services/ldap/LdapProvisioningAudit.php');
+        $this->assertStringContainsString('AuditLog::ACTION_LDAP_USER_REENABLED,', $audit);
+        $this->assertStringContainsString('AuditLog::ACTION_LDAP_USER_DISABLED,', $this->between($audit, 'public function disabled(', 'private function'));
+        $disable = $this->between($provisioner, 'public function disableMissingUser(', "\n    }\n");
+        foreach (['\app\models\ApiToken::deleteAll([\'user_id\' => $user->id]);', '$auth?->revokeAll((int)$user->id);', 'LdapProvisioningAudit::fromApp(LdapProvisioningAudit::VIA_SYNC)->disabled($user, $reason);'] as $line) {
             $this->assertStringContainsString($line, $disable);
         }
         $this->assertStringNotContainsString('is_superadmin', $disable, 'ldap/sync keeps the superadmin flag.');
-        $this->assertStringContainsString("\$any = User::find()->where(['username' => \$this->username])->one();", $this->source('models/LoginForm.php'), 'A sign-in finds an inactive LDAP user.');
+        // Since the AD campaign the account is found by its name, whatever
+        // its status (getNamedAccount(), which since its review also finds a
+        // name stored with blanks around it), and only without LDAP is an
+        // inactive one left out.
+        $form = $this->source('models/LoginForm.php');
+        $this->assertStringContainsString('$user = $this->getNamedAccount();', $form, 'A sign-in finds an inactive LDAP user.');
+        $this->assertStringContainsString("\$row = User::find()->where(['username' => \$name])->one();", $this->between($form, 'private static function accountOfName(', "\n    }\n"));
+        $this->assertStringContainsString('if (($ldap === null || !$ldap->isEnabled()) && $user !== null && !$user->isActive()) {', $form);
+        $this->assertStringContainsString("\$row = User::find()->where(['username' => \$username])->one();", $this->source('services/ldap/LdapAccountMatch.php'));
         $this->assertStringContainsString(
             'return (int)$user->status !== User::STATUS_ACTIVE && !$user->ldap_sync_disabled;',
             $provisioner,

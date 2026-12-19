@@ -1,13 +1,24 @@
 import { test, expect } from '@playwright/test';
 import { LOGIN_USERNAME, LOGIN_PASSWORD, LOGIN_SUBMIT } from '../../lib/selectors';
-import { generateTotp } from '../../lib/totp';
+import { codeOfStepAfter, stepOf } from '../../lib/totp';
 
 // Hard-coded fixture: same value as commands/E2eTotpUserSeeder::TOTP_SECRET.
 // If you change one, change both in the same commit.
 const FIXTURE_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 
+/** The time the code has left at least, for the request that submits it within its step. */
+const MIN_LEFT_MS = 10_000;
+
 test.describe('TOTP login', () => {
   test('TOTP-enabled user is prompted for a code and succeeds on a valid one', async ({ page }) => {
+    // The server accepts each code once (services/TotpService.php
+    // acceptCode()). An earlier sign-in of e2e-totp, a first attempt of this
+    // test that failed after the server took its code (CI retries once) or a
+    // run of this spec without a new e2e/seed, used a step up to this one:
+    // the code is of a later step, up to 40 s from now.
+    test.setTimeout(75_000);
+    const stepAtStart = stepOf();
+
     await page.goto('/site/login');
     await page.locator(LOGIN_USERNAME).fill('e2e-totp');
     await page.locator(LOGIN_PASSWORD).fill('E2eTotpPass1!');
@@ -20,7 +31,8 @@ test.describe('TOTP login', () => {
     const codeInput = page.locator('#totpverifyform-code');
     await expect(codeInput).toBeVisible();
 
-    await codeInput.fill(generateTotp(FIXTURE_SECRET));
+    const { code } = await codeOfStepAfter(FIXTURE_SECRET, stepAtStart, MIN_LEFT_MS);
+    await codeInput.fill(code);
     await page.locator('#page-content button[type="submit"]').click();
 
     await page.waitForURL((url) => !/\/(login|verify-totp)(\/|$)/.test(url.pathname), {

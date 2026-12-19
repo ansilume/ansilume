@@ -17,6 +17,7 @@ use yii\web\IdentityInterface;
  * @property string|null $totp_secret       Encrypted TOTP shared secret
  * @property bool        $totp_enabled      Whether TOTP 2FA is active
  * @property string|null $recovery_codes    JSON array of bcrypt-hashed recovery codes
+ * @property int|null    $totp_last_used_step The time step of the last TOTP code accepted (TotpService::acceptCode()); null: none since TOTP was enabled
  * @property string $auth_source            'local' = bcrypt password; 'ldap' = external directory bind
  * @property string|null $ldap_dn           Distinguished name from the directory (set after bind)
  * @property string|null $ldap_uid          Stable directory identifier (objectGUID/entryUUID)
@@ -43,6 +44,14 @@ class User extends ActiveRecord implements IdentityInterface
      */
     public const LDAP_PASSWORD_SENTINEL = '!ldap';
 
+    /**
+     * Why an LDAP UID is refused that another account has
+     * (uniq_user_ldap_uid compares without case). Up to 2.18.0 no rule
+     * checked it, and the Edit User form, POST and PUT /api/v1/users
+     * answered such a UID with a server error (the unique index's 1062).
+     */
+    public const LDAP_UID_TAKEN = 'This LDAP UID belongs to another account.';
+
     public static function tableName(): string
     {
         return '{{%user}}';
@@ -61,6 +70,7 @@ class User extends ActiveRecord implements IdentityInterface
             [['auth_source'], 'in', 'range' => [self::AUTH_SOURCE_LOCAL, self::AUTH_SOURCE_LDAP]],
             [['ldap_dn'], 'string', 'max' => 512],
             [['ldap_uid'], 'string', 'max' => 255],
+            [['ldap_uid'], 'unique', 'message' => self::LDAP_UID_TAKEN],
             [['last_synced_at'], 'integer'],
         ];
     }
@@ -292,6 +302,7 @@ class User extends ActiveRecord implements IdentityInterface
         return [
             \yii\behaviors\TimestampBehavior::class,
             \app\components\LdapSyncDisabledBehavior::class,
+            'deactivationRevokesAccess' => \app\components\DeactivationRevokesAccessBehavior::class,
         ];
     }
 }

@@ -160,7 +160,7 @@ class JobSearchFormTest extends TestCase
      */
     public function testFinishedSinceTakesAUnixTime(): void
     {
-        foreach (['1793770000' => 1793770000, '0' => 0, '+5' => 5, '007' => 7, "5\n" => 5] as $value => $since) {
+        foreach (['1793770000' => 1793770000, '0' => 0, '+5' => 5, '007' => 7] as $value => $since) {
             $form = new JobSearchForm();
             $form->finished_since = (string)$value;
             $this->assertTrue($form->validate(['finished_since']), (string)json_encode($value));
@@ -172,7 +172,9 @@ class JobSearchFormTest extends TestCase
             $this->assertTrue($form->validate(['finished_since']), 'no filter: ' . json_encode($value));
             $this->assertNull($form->finishedSince());
         }
-        foreach (['abc', '1.5', '-1', ' 1', '1e3', '0x10', '1 2', '+', "1\0"] as $value) {
+        // "5\n" passed up to yiisoft/yii2 2.0.55, whose integer pattern ended
+        // with $, which matches before a final line break (regression).
+        foreach (['abc', '1.5', '-1', ' 1', '1e3', '0x10', '1 2', '+', "1\0", "5\n"] as $value) {
             $form = new JobSearchForm();
             $form->finished_since = $value;
             $this->assertFalse($form->validate(['finished_since']), (string)json_encode($value));

@@ -23,8 +23,11 @@ use yii\queue\redis\Queue as RedisQueue;
  * project sync or a lint run whose worker was restarted or killed (a
  * deploy, the OOM killer) was dropped without a trace: the project stayed
  * "syncing" until the maintenance run, the lint mark until the next save,
- * Run Lint or sync. 2.3.9 reverted the change (#551). A sync and a lint run
- * start over. A notification delivery gains nothing: the delivery its
+ * Run Lint or sync. 2.3.9 reverted the change (#551); yii2-queue 3.0 brought
+ * it back (the revert went into the 2.3 branch only), so every job of jobs/
+ * is a RetryableJobInterface whose canRetry() lets a message handed out
+ * again run (RedeliveredJobRunsAgain, QueueJobsRunAgainTest). A sync and a
+ * lint run start over. A notification delivery gains nothing: the delivery its
  * worker claimed stays claimed until the notification sweep gives it back
  * (NotificationDeliveryService::STALE_SENDING_SECONDS), so the job handed
  * out again finds it claimed and sends nothing, as before.
@@ -40,12 +43,14 @@ class RedeliveredQueueJobTest extends TestCase
     {
         parent::setUp();
         RedeliveredJobRecordingJob::$runs = 0;
+        RedeliveredJobRecordingJob::$failWith = null;
     }
 
     protected function tearDown(): void
     {
         $this->queue?->clear();
         $this->queue = null;
+        RedeliveredJobRecordingJob::$failWith = null;
         parent::tearDown();
     }
 
@@ -83,6 +88,20 @@ class RedeliveredQueueJobTest extends TestCase
         $queue->run(false);
 
         $this->assertSame(1, RedeliveredJobRecordingJob::$runs);
+        $this->assertTrue($queue->isDone($id));
+    }
+
+    #[DataProvider('queues')]
+    public function testAJobThatFailedIsNotRunAgain(string $component): void
+    {
+        $queue = $this->queueAs($component);
+        RedeliveredJobRecordingJob::$failWith = new \RuntimeException('The job failed.');
+        $id = (string)$queue->push(new RedeliveredJobRecordingJob());
+
+        $queue->run(false);
+        $queue->run(false);
+
+        $this->assertSame(1, RedeliveredJobRecordingJob::$runs, 'A job that threw is not retried, as with attempts 1.');
         $this->assertTrue($queue->isDone($id));
     }
 

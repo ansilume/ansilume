@@ -6,6 +6,8 @@ namespace app\tests\integration\services\notification;
 
 use app\components\AllowlistQueueSerializer;
 use app\jobs\DeliverNotificationJob;
+use yii\di\Instance;
+use yii\queue\serializers\SerializerInterface;
 use yii\queue\sync\Queue as SyncQueue;
 
 /**
@@ -53,7 +55,7 @@ final class RecordingNotificationQueue extends SyncQueue
         if ($this->failWith !== null) {
             throw $this->failWith;
         }
-        $job = $this->serializer->unserialize($message);
+        $job = Instance::ensure($this->serializer, SerializerInterface::class)->unserialize($message);
         $this->pushes[] = ['deliveryId' => $job instanceof DeliverNotificationJob ? $job->deliveryId : -1, 'delay' => (int)$delay];
         if ((int)$delay > 0) {
             return 'delayed-' . count($this->pushes);

@@ -167,8 +167,8 @@ final class YiiExecUserTest extends TestCase
 
     /**
      * The commands an operator runs, as www-data: the quickstart's first
-     * admin, bin/diagnose's health check, the nightly ldap/sync of
-     * docs/ldap.md, the migrations of bin/tests-phpunit.sh, the first admin
+     * admin, bin/diagnose's health check, the ldap/sync of the cron
+     * script of docs/ldap.md, the migrations of bin/tests-phpunit.sh, the first admin
      * of docker-compose.prebuilt.yml's header and the API token of the spec;
      * and those of the workflows: CI's migration of the test database and
      * the admin of the release's smoke test, which so proves the documented
@@ -185,7 +185,7 @@ final class YiiExecUserTest extends TestCase
             [
                 'bin/quickstart' => 'www-data: $COMPOSE_CMD $COMPOSE_ARGS exec -T -u www-data app php yii setup/admin',
                 'bin/diagnose' => 'www-data: docker exec -u www-data "$app_container" php /var/www/yii health/check',
-                'docs/ldap.md' => 'www-data: docker compose exec -T -u www-data app php yii ldap/sync >> /var/log/ansilume/ldap-sync.log',
+                'docs/ldap.md' => 'www-data: docker compose exec -T -u www-data app php yii ldap/sync 2>',
                 'bin/tests-phpunit.sh' => "www-data: dc_www_data sh -c 'DB_NAME=ansilume_test php yii migrate --interactive=0 2>&1'",
                 'docker-compose.prebuilt.yml' => 'www-data: docker compose exec -u www-data app php yii setup/admin admin admin@example.com',
                 'web/openapi.yaml' => 'www-data: docker compose exec -u www-data app php yii api-token/create admin "my-token" --raw',

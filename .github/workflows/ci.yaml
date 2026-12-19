@@ -34,13 +34,15 @@ jobs:
             name: PHPStan
             timeout: 15
           # Room above the longest runs (CiJobTimeoutsTest): PHPUnit took 18
-          # to 19 minutes for 2.17.0 and ran out of 20 for eb3a48d, E2E 25.
+          # to 19 minutes for 2.17.0 and ran out of 20 for eb3a48d, E2E 25
+          # for 2.17.0 and 26 for 2.18.0 without runners; the specs whose jobs
+          # the runners run add their waits.
           - suite: phpunit
             name: PHPUnit
             timeout: 30
           - suite: e2e
             name: Playwright E2E
-            timeout: 40
+            timeout: 55
 
     steps:
       - name: Checkout
@@ -98,6 +100,38 @@ jobs:
             exit 1
           fi
 
+      # The specs of tests/e2e/lib/run-helpers.ts run real jobs: runner-1 and
+      # runner-2 register with the bootstrap secret of .env, which puts them
+      # into the runner group default, and run the jobs; the schedule-runner
+      # fires the schedules of schedules/schedule-runner.spec.ts. Without
+      # them the runner group default does not exist and no job runs
+      # (CiE2eRunnersTest). A runner's health check passes once it holds the
+      # token of its registration.
+      - name: Start runners and the schedule-runner
+        if: matrix.suite == 'e2e'
+        run: |
+          docker compose up -d runner-1 runner-2 schedule-runner
+          for container in ansilume_runner_1 ansilume_runner_2; do
+            STATUS=unknown
+            for i in $(seq 1 60); do
+              STATUS=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$container" 2>/dev/null || echo "unknown")
+              if [ "$STATUS" = "healthy" ]; then
+                break
+              fi
+              [ "$((i % 12))" = "0" ] && echo "Waiting for ${container}... ($((i * 5))s, status: $STATUS)"
+              sleep 5
+            done
+            if [ "$STATUS" != "healthy" ]; then
+              echo "::error::${container} did not register with the server within 300 s (health: ${STATUS}). The E2E specs of tests/e2e/lib/run-helpers.ts need runner-1 and runner-2 in the runner group default."
+              docker compose logs runner-1 runner-2 nginx
+              exit 1
+            fi
+            echo "${container} registered (healthy)"
+          done
+        env:
+          UID: "1000"
+          GID: "1000"
+
       - name: Set up test database
         if: matrix.suite == 'phpunit'
         run: |
@@ -137,3 +171,6 @@ jobs:
         run: |
           docker compose logs app
           docker compose logs db
+          if [ "${{ matrix.suite }}" = "e2e" ]; then
+            docker compose logs runner-1 runner-2 schedule-runner
+          fi

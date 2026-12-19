@@ -40,11 +40,13 @@ class PipefailGrepRaceTest extends TestCase
         $files = array_merge(
             glob($root . '/bin/*') ?: [],
             glob($root . '/docker/*/*.sh') ?: [],
-            glob($root . '/.github/workflows/*.yml') ?: []
+            glob($root . '/.github/workflows/*.y*ml') ?: []
         );
         $this->assertContains($root . '/bin/diagnose', $files);
         $this->assertContains($root . '/bin/tests-common.sh', $files);
         $this->assertContains($root . '/.github/workflows/release.yml', $files);
+        // ci.yaml too: up to 2.18.0 the glob *.yml missed it.
+        $this->assertContains($root . '/.github/workflows/ci.yaml', $files);
 
         $found = [];
         foreach ($files as $file) {

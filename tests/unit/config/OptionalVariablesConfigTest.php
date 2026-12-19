@@ -21,10 +21,20 @@ use PHPUnit\Framework\TestCase;
  * load before Yii's error handler exists, so the warnings went to PHP's error
  * log; code that loads a config under that handler, as a test does, threw.
  *
+ * Regression: without SMTP_HOST both configs gave the mailer
+ * 'useFileTransport' => true together with 'transport' => [], and
+ * yii2-symfonymailer builds a transport of every array it is given: []
+ * threw InvalidConfigException ('Transport configuration array must contain
+ * either "dsn", or "scheme" and "host" keys.') when the mailer was created,
+ * so no mail was written to a file as the config says (a password reset
+ * logged the error, an email notification failed). The deploy role writes
+ * `SMTP_HOST=` when no SMTP host is set.
+ *
  * A fresh PHP process (PROBE) loads each config as the entry scripts do, but
  * without .env: its environment and $_ENV hold the variables of the case and
  * nothing else. Its error handler records every error, deprecations
- * included.
+ * included. It then creates the mailer of config/web.php and
+ * config/console.php, and one that writes mail to files sends a mail.
  */
 class OptionalVariablesConfigTest extends TestCase
 {
@@ -33,7 +43,10 @@ class OptionalVariablesConfigTest extends TestCase
      * repository root is the first argument) with $_ENV set to the JSON
      * object of the second, and prints the errors raised while they load and
      * the mailer of each as JSON: only the mailers, the rest of a config
-     * holds the cookie validation key.
+     * holds the cookie validation key. Then creates the mailer of web and
+     * console, with @runtime at the third argument, and sends a mail with
+     * one that writes mail to files: `mailed` holds `built`, `sent` or the
+     * error.
      */
     private const PROBE = <<<'PHP'
         <?php
@@ -63,7 +76,27 @@ class OptionalVariablesConfigTest extends TestCase
             $mailers[$name] = $config['components']['mailer'] ?? null;
         }
         restore_error_handler();
-        echo json_encode(['errors' => $errors, 'mailers' => $mailers], JSON_THROW_ON_ERROR);
+        Yii::setAlias('@app', $root);
+        Yii::setAlias('@runtime', $argv[3]);
+        $mailed = [];
+        foreach (['web', 'console'] as $name) {
+            try {
+                $mailer = Yii::createObject($mailers[$name]);
+                $mailed[$name] = 'built';
+                if ($mailer->useFileTransport) {
+                    $sent = $mailer->compose()
+                        ->setFrom('ansilume@example.invalid')
+                        ->setTo('admin@example.invalid')
+                        ->setSubject('probe')
+                        ->setTextBody('probe')
+                        ->send();
+                    $mailed[$name] = $sent ? 'sent' : 'not sent';
+                }
+            } catch (\Throwable $e) {
+                $mailed[$name] = get_class($e) . ': ' . $e->getMessage();
+            }
+        }
+        echo json_encode(['errors' => $errors, 'mailers' => $mailers, 'mailed' => $mailed], JSON_THROW_ON_ERROR);
 
         PHP;
 
@@ -85,17 +118,17 @@ class OptionalVariablesConfigTest extends TestCase
 
     /**
      * The variables of each case, and the SMTP transport that config/web.php
-     * and config/console.php give them; [] is no transport, mail goes to
-     * files.
+     * and config/console.php give them; null is none, mail goes to files.
      *
-     * @return array<string, array{0: array<string, string>, 1: array<string, int|string>}>
+     * @return array<string, array{0: array<string, string>, 1: array<string, int|string>|null}>
      */
     public static function environmentProvider(): array
     {
         $relay = ['scheme' => 'smtp', 'host' => self::RELAY, 'port' => 587];
 
         return [
-            'no variable at all' => [[], []],
+            'no variable at all' => [[], null],
+            'regression: SMTP_HOST empty, as the deploy role writes it without an SMTP host' => [['SMTP_HOST' => ''], null],
             'regression: SMTP_HOST without SMTP_USER and SMTP_PASSWORD, a relay without a password' => [
                 ['SMTP_HOST' => self::RELAY],
                 $relay,
@@ -119,10 +152,10 @@ class OptionalVariablesConfigTest extends TestCase
 
     /**
      * @param array<string, string> $variables
-     * @param array<string, int|string> $transport
+     * @param array<string, int|string>|null $transport
      */
     #[DataProvider('environmentProvider')]
-    public function testTheConfigsLoadWithoutAPhpError(array $variables, array $transport): void
+    public function testTheConfigsLoadWithoutAPhpError(array $variables, ?array $transport): void
     {
         $result = $this->load($variables);
 
@@ -130,9 +163,12 @@ class OptionalVariablesConfigTest extends TestCase
         foreach (['web', 'console'] as $name) {
             $mailer = $result['mailers'][$name] ?? null;
             $this->assertIsArray($mailer, "config/{$name}.php has a mailer");
+            $this->assertSame($transport === null ? 'sent' : 'built', $result['mailed'][$name] ?? null, "the mailer of config/{$name}.php");
             $this->assertSame($transport, $mailer['transport'] ?? null, "the SMTP transport of config/{$name}.php");
-            $this->assertSame($transport === [], $mailer['useFileTransport'] ?? null, "config/{$name}.php writes mail to files without SMTP_HOST");
+            $this->assertSame($transport === null, $mailer['useFileTransport'] ?? null, "config/{$name}.php writes mail to files without SMTP_HOST");
         }
+        $mails = glob($this->directory . '/runtime/mail/*.eml') ?: [];
+        $this->assertCount($transport === null ? 2 : 0, $mails, 'a mail of each config written to @runtime/mail without SMTP_HOST');
         $this->assertSame(true, $result['mailers']['test']['useFileTransport'] ?? null, 'the tests never send mail');
     }
 
@@ -141,7 +177,7 @@ class OptionalVariablesConfigTest extends TestCase
      * error and whose environment holds $variables only.
      *
      * @param array<string, string> $variables
-     * @return array{errors: list<string>, mailers: array<string, array<string, mixed>|null>}
+     * @return array{errors: list<string>, mailers: array<string, array<string, mixed>|null>, mailed: array<string, string>}
      */
     private function load(array $variables): array
     {
@@ -157,6 +193,7 @@ class OptionalVariablesConfigTest extends TestCase
                 $probe,
                 $root,
                 json_encode((object)$variables, JSON_THROW_ON_ERROR),
+                $this->directory . '/runtime',
             ],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
@@ -174,8 +211,9 @@ class OptionalVariablesConfigTest extends TestCase
         $this->assertIsArray($result, "The probe printed no JSON: {$stdout}{$stderr}");
         $this->assertIsArray($result['errors'] ?? null);
         $this->assertIsArray($result['mailers'] ?? null);
+        $this->assertIsArray($result['mailed'] ?? null);
 
-        /** @var array{errors: list<string>, mailers: array<string, array<string, mixed>|null>} $result */
+        /** @var array{errors: list<string>, mailers: array<string, array<string, mixed>|null>, mailed: array<string, string>} $result */
         return $result;
     }
 }

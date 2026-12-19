@@ -29,6 +29,7 @@ class MetricsControllerTest extends TestCase
         $this->assertArrayHasKey('runners', $data);
         $this->assertArrayHasKey('schedules', $data);
         $this->assertArrayHasKey('queue', $data);
+        $this->assertArrayHasKey('ldap_sync', $data);
     }
 
     public function testCollectHealthKeys(): void
@@ -363,5 +364,39 @@ class MetricsControllerTest extends TestCase
         $this->assertStringContainsString('ansilume_schedules_total 10', $output);
         $this->assertStringContainsString('ansilume_schedules_enabled 7', $output);
         $this->assertStringContainsString('ansilume_schedules_overdue 1', $output);
+    }
+
+    // ── ldap/sync (LdapSyncStatus) ──────────────────────────────────────────
+
+    /**
+     * Regression (AD campaign, critic: offboarding): nothing showed when
+     * ldap/sync last succeeded. While LDAP is enabled the last success is
+     * a timestamp, 0 before the first, so that one alert rule catches a
+     * sync that never ran and one that stopped.
+     */
+    public function testTheLastSuccessOfLdapSyncIsRenderedWhileLdapIsEnabled(): void
+    {
+        $metrics = $this->sampleMetrics();
+        $metrics['ldap_sync'] = ['enabled' => true, 'last_success_at' => 1797600000, 'last_run_at' => 1797650000, 'last_exit_code' => 1];
+        $output = MetricsController::renderPrometheus($metrics);
+
+        $this->assertStringContainsString("# TYPE ansilume_ldap_sync_last_success_timestamp gauge\nansilume_ldap_sync_last_success_timestamp 1797600000\n", $output);
+        $this->assertStringContainsString("\nansilume_ldap_sync_last_run_timestamp 1797650000\n", $output);
+        $this->assertStringContainsString("\nansilume_ldap_sync_last_exit_code 1\n", $output);
+
+        $metrics['ldap_sync'] = ['enabled' => true, 'last_success_at' => null, 'last_run_at' => null, 'last_exit_code' => null];
+        $never = MetricsController::renderPrometheus($metrics);
+        $this->assertStringContainsString("\nansilume_ldap_sync_last_success_timestamp 0\n", $never);
+        $this->assertStringNotContainsString('ansilume_ldap_sync_last_run_timestamp', $never);
+        $this->assertStringNotContainsString('ansilume_ldap_sync_last_exit_code', $never);
+    }
+
+    public function testNoLdapSyncMetricWhileLdapIsDisabled(): void
+    {
+        $metrics = $this->sampleMetrics();
+        $metrics['ldap_sync'] = ['enabled' => false, 'last_success_at' => null, 'last_run_at' => null, 'last_exit_code' => null];
+
+        $this->assertStringNotContainsString('ansilume_ldap_sync', MetricsController::renderPrometheus($metrics));
+        $this->assertStringNotContainsString('ansilume_ldap_sync', MetricsController::renderPrometheus($this->sampleMetrics()));
     }
 }

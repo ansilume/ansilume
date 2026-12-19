@@ -218,6 +218,7 @@ class UserControllerActionTest extends WebControllerTestCase
 
         $username = 'web_su_renamed_' . uniqid();
         $email = 'renamed-' . uniqid('', true) . '@example.com';
+        $before = ['username' => (string)$target->username, 'email' => (string)$target->email];
         $this->setPost(['UserForm' => $this->formOf($target, ['username' => $username, 'email' => $email, 'password' => 'NewSuperPass1!', 'role' => 'operator'])]);
         $ctrl = $this->makeController();
         $ctrl->actionUpdate($target->id);
@@ -229,7 +230,11 @@ class UserControllerActionTest extends WebControllerTestCase
         $this->assertTrue($this->isSuperadmin($target->id));
         $this->assertSame(['operator'], $this->roleNames($target->id));
         $this->assertSame(
-            ['username' => $username, 'roles' => ['from' => ['admin'], 'to' => ['operator']]],
+            // The rename is recorded as {from, to} (SURF-13).
+            ['username' => $username, 'roles' => ['from' => ['admin'], 'to' => ['operator']], 'identity' => [
+                'username' => ['from' => $before['username'], 'to' => $username],
+                'email' => ['from' => $before['email'], 'to' => $email],
+            ]],
             $this->auditContext($this->updateAudit($target->id))
         );
     }
@@ -312,6 +317,7 @@ class UserControllerActionTest extends WebControllerTestCase
         $this->loginAs($this->createUserWithRole('web_su_plain_admin', 'admin'));
         $operator = $this->createUserWithRole('web_su_promoted', 'operator');
         $email = 'kept-' . uniqid('', true) . '@example.com';
+        $oldEmail = (string)$operator->email;
         $this->setPost(['UserForm' => $this->formOf($operator, ['role' => 'operator', 'is_superadmin' => '1', 'email' => $email])]);
 
         $ctrl = $this->makeController();
@@ -321,7 +327,10 @@ class UserControllerActionTest extends WebControllerTestCase
         $this->assertFalse($this->isSuperadmin($operator->id));
         $operator->refresh();
         $this->assertSame($email, $operator->email);
-        $this->assertSame(['username' => $operator->username], $this->auditContext($this->updateAudit($operator->id)));
+        $this->assertSame(
+            ['username' => $operator->username, 'identity' => ['email' => ['from' => $oldEmail, 'to' => $email]]],
+            $this->auditContext($this->updateAudit($operator->id))
+        );
     }
 
     // -- What the signed-in user may give -------------------------------------
@@ -442,9 +451,11 @@ class UserControllerActionTest extends WebControllerTestCase
         $target->refresh();
         $shown = UserForm::fromUser($target)->role;
         $this->assertSame($both[0], $shown, 'precondition: the form shows the first by name');
+        $email = 'multi-' . uniqid('', true) . '@example.com';
+        $oldEmail = (string)$target->email;
         $this->setPost(['UserForm' => $this->formOf($target, [
             'role' => $shown,
-            'email' => 'multi-' . uniqid('', true) . '@example.com',
+            'email' => $email,
         ])]);
 
         $ctrl = $this->makeController();
@@ -452,7 +463,10 @@ class UserControllerActionTest extends WebControllerTestCase
 
         $this->assertSame(['view', 'id' => $target->id], $ctrl->capturedRedirect, 'the form was saved');
         $this->assertSame($both, $this->roleNames($target->id));
-        $this->assertSame(['username' => $target->username], $this->auditContext($this->updateAudit($target->id)));
+        $this->assertSame(
+            ['username' => $target->username, 'identity' => ['email' => ['from' => $oldEmail, 'to' => $email]]],
+            $this->auditContext($this->updateAudit($target->id))
+        );
     }
 
     /**

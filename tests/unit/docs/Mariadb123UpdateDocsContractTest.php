@@ -130,9 +130,9 @@ final class Mariadb123UpdateDocsContractTest extends TestCase
     /** How a source installation started from docker-compose.yml keeps MariaDB 12.3 on the code of 2.17.2; the git part was run in a clone. */
     private const KEEP_FROM_SOURCE = "```bash\ngit checkout v2.17.2\ngit checkout main -- docker-compose.yml docker/mysql/my.cnf\ndocker compose up -d --build\n```";
 
-    public function testTheSectionIsTheNewestAndRollsBack(): void
+    public function testTheSectionFollowsSingleUseTotpCodesAndRollsBack(): void
     {
-        $this->assertUpdateSectionBetween(null, self::UPDATE_SECTION, Redis812UpdateDocsContractTest::UPDATE_SECTION);
+        $this->assertUpdateSectionBetween(TotpSingleUseUpdateDocsContractTest::UPDATE_SECTION, self::UPDATE_SECTION, Redis812UpdateDocsContractTest::UPDATE_SECTION);
         $this->assertSame(self::SECTION_ANCHOR, self::anchor(self::UPDATE_SECTION));
         $rollback = $this->flat(self::UPDATING, '## Rollback');
         foreach (

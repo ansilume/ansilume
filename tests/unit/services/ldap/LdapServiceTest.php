@@ -73,7 +73,11 @@ class LdapServiceTest extends TestCase
             'baseDn' => 'dc=test',
         ]);
         $this->assertNull($svc->authenticate('', 'pw'));
+        $this->assertSame(LdapService::EMPTY_CREDENTIALS, $svc->getLastError());
         $this->assertNull($svc->authenticate('jdoe', ''));
+        // The reason is a constant that docs and tests can quote (review of
+        // the AD campaign: it was a literal of the method).
+        $this->assertSame(LdapService::EMPTY_CREDENTIALS, $svc->getLastError());
     }
 
     public function testAuthenticateFailsOnServiceBindFailure(): void
@@ -386,6 +390,7 @@ class LdapServiceTest extends TestCase
             'host' => 'fake',
             'baseDn' => 'dc=test',
             'bindDn' => 'cn=svc',
+            'bindPassword' => 'secret',
         ], $client);
         $diag = $svc->diagnose();
         $this->assertTrue($diag['enabled']);
@@ -393,6 +398,7 @@ class LdapServiceTest extends TestCase
         $this->assertSame('dc=test', $diag['base_dn']);
         $this->assertTrue($diag['bind_dn_configured']);
         $this->assertTrue($diag['service_bind']);
+        $this->assertTrue($diag['base_dn_search']);
         $this->assertNull($diag['error']);
     }
 
@@ -430,5 +436,80 @@ class LdapServiceTest extends TestCase
         $svc->client = ['class' => FakeLdapClient::class];
         // Authenticate to force the client to be resolved.
         $this->assertNull($svc->authenticate('ghost', 'pw'));
+    }
+
+    /**
+     * regression GR-F02: a sign-in whose group search failed was answered
+     * with no groups, so the provisioner revoked every mapped role of the
+     * user (an admin signed in without admin). It is refused with the group
+     * search's error, as a lookup is.
+     */
+    public function testRegressionASignInWhoseGroupSearchFailsIsRefused(): void
+    {
+        $client = $this->fakeWithJdoe();
+        $client->failGroupSearch(true);
+        $svc = $this->makeService($this->usableParams(), $client);
+
+        $this->assertNull($svc->authenticate('jdoe', 'pw'), 'No user with the default role instead of their groups.');
+        $this->assertSame(FakeLdapClient::GROUP_SEARCH_FAILURE, $svc->getLastError());
+
+        $client->failGroupSearch(false);
+        $this->assertSame(['admin'], $svc->authenticate('jdoe', 'pw')?->roles);
+        $this->assertNull($svc->getLastError());
+    }
+
+    /**
+     * regression GR-F06: an LDAP_ROLE_MAPPING that does not parse refuses
+     * every sign-in and lookup with its reason, before any bind; up to
+     * 2.18.0 it became an empty mapping, which revoked every mapped role.
+     */
+    public function testRegressionAnInvalidRoleMappingRefusesSignInsAndLookups(): void
+    {
+        $client = $this->fakeWithJdoe();
+        $params = ['roleMapping' => '{"Admins":"admin",}'] + $this->usableParams();
+        $svc = $this->makeService($params, $client);
+        $reason = LdapConfig::fromArray($params)->roleMappingError;
+        $this->assertNotNull($reason);
+
+        $this->assertNull($svc->authenticate('jdoe', 'pw'));
+        $this->assertSame($reason, $svc->getLastError());
+        $this->assertSame(0, $client->userBinds, 'the password is not tried');
+
+        $lookup = $svc->lookup('jdoe');
+        $this->assertSame(LdapLookupResult::NOT_USABLE, $lookup->outcome);
+        $this->assertSame($reason, $lookup->error);
+
+        $diag = $svc->diagnose();
+        $this->assertSame($reason, $diag['error']);
+        $this->assertSame($reason, $diag['role_mapping']['error']);
+    }
+
+    /**
+     * regression GR-F04: without a mapping the directory manages no roles;
+     * the roles of the result are what a new account gets.
+     */
+    public function testRegressionWithoutAMappingTheResultSaysTheDirectoryManagesNoRoles(): void
+    {
+        $unmapped = $this->makeService(['roleMapping' => '', 'defaultRole' => 'viewer'] + $this->usableParams(), $this->fakeWithJdoe());
+        $result = $unmapped->authenticate('jdoe', 'pw');
+        $this->assertNotNull($result);
+        $this->assertFalse($result->rolesManaged);
+        $this->assertSame(['viewer'], $result->roles);
+
+        $mapped = $this->makeService($this->usableParams(), $this->fakeWithJdoe())->authenticate('jdoe', 'pw');
+        $this->assertTrue($mapped?->rolesManaged);
+    }
+
+    /**
+     * GR-F07: groups are searched under LDAP_GROUP_BASE_DN when it is set,
+     * which the diagnostics name.
+     */
+    public function testTheGroupSearchBaseIsTheGroupBaseDnOrTheBaseDn(): void
+    {
+        $this->assertSame('dc=test', LdapConfig::fromArray($this->usableParams())->groupSearchBase());
+        $config = LdapConfig::fromArray(['groupBaseDn' => ' ou=groups,dc=test '] + $this->usableParams());
+        $this->assertSame('ou=groups,dc=test', $config->groupSearchBase());
+        $svc = $this->makeService(['groupBaseDn' => 'ou=groups,dc=test'] + $this->usableParams(), $this->fake());
+        $this->assertSame('ou=groups,dc=test', $svc->diagnose()['group_base_dn']);
     }
 }

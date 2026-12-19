@@ -306,7 +306,9 @@ class UsersControllerTest extends WebControllerTestCase
 
         /** @var array<string, mixed> $read */
         $read = $this->callSuccess($this->ctrl->actionView((int)$operator->id));
-        $this->setBody(['email' => 'round-trip-' . uniqid('', true) . '@example.com', 'role' => $read['role']]);
+        $email = 'round-trip-' . uniqid('', true) . '@example.com';
+        $oldEmail = (string)$operator->email;
+        $this->setBody(['email' => $email, 'role' => $read['role']]);
         /** @var array<string, mixed> $written */
         $written = $this->callSuccess($this->ctrl->actionUpdate((int)$operator->id));
 
@@ -314,8 +316,12 @@ class UsersControllerTest extends WebControllerTestCase
         $this->assertSame(['operator'], $this->roleNames((int)$operator->id));
         $audit = $this->updateAudit((int)$operator->id);
         $this->assertNotNull($audit);
-        // Nothing changed, so the entry names no role: user.updated records roles and is_superadmin only when they change.
-        $this->assertSame(['username' => $operator->username, 'source' => 'api'], json_decode((string)$audit->metadata, true));
+        // The role did not change, so the entry names no role: user.updated records roles and is_superadmin only when they change;
+        // the email did, which it records as {from, to} (SURF-13).
+        $this->assertSame(
+            ['username' => $operator->username, 'source' => 'api', 'identity' => ['email' => ['from' => $oldEmail, 'to' => $email]]],
+            json_decode((string)$audit->metadata, true)
+        );
     }
 
     /**
@@ -1023,7 +1029,9 @@ class UsersControllerTest extends WebControllerTestCase
         $both = $this->roleNames((int)$target->id);
         $this->assertCount(2, $both);
 
-        $this->setBody(['role' => 'operator', 'email' => 'multi-' . uniqid('', true) . '@example.com']);
+        $email = 'multi-' . uniqid('', true) . '@example.com';
+        $oldEmail = (string)$target->email;
+        $this->setBody(['role' => 'operator', 'email' => $email]);
         $this->callSuccess($this->ctrl->actionUpdate((int)$target->id));
         $this->assertSame($both, $this->roleNames((int)$target->id), 'role operator');
 
@@ -1037,7 +1045,11 @@ class UsersControllerTest extends WebControllerTestCase
         $this->setBody(['role' => $custom]);
         $this->callSuccess($this->ctrl->actionUpdate((int)$target->id));
         $this->assertSame($both, $this->roleNames((int)$target->id), 'the other role');
-        $this->assertSame(['username' => $target->username, 'source' => 'api'], $this->auditContext($this->updateAudit((int)$target->id)));
+        $this->assertSame(
+            ['username' => $target->username, 'source' => 'api', 'identity' => ['email' => ['from' => $oldEmail, 'to' => $email]]],
+            $this->auditContext($this->updateAudit((int)$target->id)),
+            'the first entry: the role kept, the email changed'
+        );
     }
 
     public function testARoleTheUserDoesNotHaveReplacesEveryAssignedRole(): void

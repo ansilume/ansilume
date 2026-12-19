@@ -14,7 +14,10 @@ use Symfony\Component\Yaml\Yaml;
  * Regression: the PHPUnit job had 20 minutes. It took 19 for 2.17.0 and 18
  * for 0dd1ea9, and GitHub canceled it after 20 for eb3a48d, during the
  * integration tests ("The operation was canceled."), which left main red
- * without a failing test. The E2E job took 25 of its 30 minutes for 2.17.0.
+ * without a failing test. The E2E job took 25 of its 30 minutes for 2.17.0,
+ * and 26 for 2.18.0 without runners, whose specs then failed at once; with
+ * runner-1, runner-2 and the schedule-runner (CiE2eRunnersTest) the specs
+ * whose jobs they run add their waits, so it has 55.
  * Each suite grows with its tests: raise a limit before a job's runs come
  * near it.
  */
@@ -26,7 +29,7 @@ final class CiJobTimeoutsTest extends TestCase
         'style' => 15,
         'phpstan' => 15,
         'phpunit' => 30,
-        'e2e' => 40,
+        'e2e' => 55,
     ];
 
     public function testRegressionEverySuiteHasRoomAboveItsLongestRuns(): void

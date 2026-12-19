@@ -32,8 +32,9 @@ $isLdap = !$isNew && $user->isLdap();
 
 <?php $f = ActiveForm::begin(['id' => 'user-form']); ?>
 
-    <?= $f->field($form, 'username')->textInput(['maxlength' => 64, 'autofocus' => true, 'autocomplete' => 'off']) ?>
-    <?= $f->field($form, 'email')->input('email') ?>
+    <?php $fromDirectory = $form->isDirectoryBound(); ?>
+    <?= $f->field($form, 'username')->textInput(['maxlength' => 64, 'autofocus' => !$fromDirectory, 'autocomplete' => 'off', 'readonly' => $fromDirectory]) ?>
+    <?= $f->field($form, 'email')->input('email', ['readonly' => $fromDirectory]) ?>
 
     <?php if ($isNew && $ldapEnabled) : ?>
         <?= $f->field($form, 'auth_source')->dropDownList(UserForm::authSourceOptions())
@@ -53,12 +54,37 @@ $isLdap = !$isNew && $user->isLdap();
     <?php endif; ?>
 
     <?php if (!$isLdap) : ?>
-        <?= $f->field($form, 'password')->passwordInput(['autocomplete' => 'new-password'])
+        <?= $f->field($form, 'password', ['options' => ['class' => 'mb-3', 'id' => 'user-password-field']])
+            ->passwordInput(['autocomplete' => 'new-password'])
             ->hint($isNew ? '' : 'Leave blank to keep the current password.') ?>
+        <?php if ($isNew && $ldapEnabled) : ?>
+            <div class="alert alert-info d-none" role="note" id="user-ldap-password-note">
+                <?= Html::encode(UserForm::LDAP_PASSWORD_NOTE) ?>
+            </div>
+            <?php
+            // An LDAP account takes no password: the field hides while the
+            // source is LDAP (the rules require it only for a local account).
+            $this->registerJs(<<<'JS'
+(function () {
+    var source = document.getElementById('userform-auth_source');
+    var field = document.getElementById('user-password-field');
+    var note = document.getElementById('user-ldap-password-note');
+    if (!source || !field || !note) { return; }
+    var apply = function () {
+        var ldap = source.value === 'ldap';
+        field.classList.toggle('d-none', ldap);
+        note.classList.toggle('d-none', !ldap);
+        if (ldap) { document.getElementById('userform-password').value = ''; }
+    };
+    source.addEventListener('change', apply);
+    apply();
+})();
+JS);
+            ?>
+        <?php endif; ?>
     <?php else : ?>
         <div class="alert alert-info" role="alert">
-            This account is managed by the directory. Password, display name, and email
-            are sourced from LDAP and cannot be edited here.
+            <?= Html::encode($fromDirectory ? UserForm::DIRECTORY_NOTICE : UserForm::DIRECTORY_NOTICE_UNBOUND) ?>
         </div>
         <?php if ($form->ldap_dn !== '' || $form->ldap_uid !== '') : ?>
             <dl class="row">
@@ -82,7 +108,7 @@ $isLdap = !$isNew && $user->isLdap();
     <?php endif; ?>
 
     <?php $roleHint = $form->roleHint(); ?>
-    <?= $f->field($form, 'role')->dropDownList($form->roleChoices())
+    <?= $f->field($form, 'role')->dropDownList($form->roleChoices(), ['disabled' => $form->rolesFromDirectory()])
         ->hint($roleHint !== null ? Html::encode($roleHint) : null) ?>
 
     <?= $f->field($form, 'status')->dropDownList([

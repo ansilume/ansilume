@@ -159,6 +159,7 @@ class WorkflowTemplatesController extends BaseApiController
     public function actionCreate(): array
     {
         $model = new WorkflowTemplate();
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $this->applyBody($model, $body);
         $model->created_by = (int)\Yii::$app->user->id;
@@ -180,6 +181,7 @@ class WorkflowTemplatesController extends BaseApiController
         if (!$this->may($model, true)) {
             return $this->error('Forbidden.', 403);
         }
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $this->applyBody($model, $body);
 

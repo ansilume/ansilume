@@ -31,7 +31,8 @@ final class AllowlistQueueSerializer extends PhpSerializer
      * Every class implementing yii\queue\JobInterface under jobs/ must be listed
      * here, otherwise the worker drops its messages: the project syncs and the
      * lint runs of the queue-worker, and the notification deliveries of the
-     * notification-worker.
+     * notification-worker. Each also uses RedeliveredJobRunsAgain, so that
+     * it runs again when its worker died (QueueJobsRunAgainTest).
      *
      * @var list<class-string>
      */
@@ -46,7 +47,7 @@ final class AllowlistQueueSerializer extends PhpSerializer
      * @param mixed $serialized
      * @return mixed
      */
-    public function unserialize($serialized)
+    public function unserialize($serialized): mixed
     {
         if (!is_string($serialized)) {
             throw new \UnexpectedValueException('Queue message must be a string.');

@@ -52,13 +52,18 @@ chmod 1777 /tmp/ansible /tmp/ansible/tmp
 # Skip for worker/runner containers (they start with a specific command, not php-fpm).
 # migrate --interactive=0 is idempotent — safe to run on every start.
 if [ "$1" = "php-fpm" ]; then
-    # Source .env if present — in dev the compose file mounts the repo but
-    # does not inject DB_* as container environment variables.
+    # The DB_* settings of .env, read with phpdotenv as the application reads
+    # them: in dev the compose file mounts the repo but does not inject DB_*
+    # as container environment variables. Never source .env with sh: a value
+    # phpdotenv takes, such as LDAP_USER_FILTER=(&(objectClass=user)…), ended
+    # the entrypoint, and sh changed others (the quotes of a JSON value) for
+    # php-fpm (tests/unit/docker/EntrypointDatabaseEnvTest.php).
     if [ -z "${DB_HOST:-}" ] && [ -f /var/www/.env ]; then
-        set -a
-        # shellcheck disable=SC1091
-        . /var/www/.env
-        set +a
+        if ! db_env=$(php /var/www/docker/php/database-env.php /var/www/.env); then
+            echo "[entrypoint] ERROR: the database settings of /var/www/.env could not be read" >&2
+            exit 1
+        fi
+        eval "$db_env"
     fi
 
     echo "[entrypoint] waiting for database..."

@@ -72,32 +72,115 @@ class TotpServiceTest extends TestCase
 
     // ── Code verification ────────────────────────────────────────────────────
 
-    public function testVerifyCodeAcceptsValidCode(): void
+    public function testMatchedStepIsTheStepOfTheCurrentCode(): void
     {
         $secret = $this->service->generateSecret();
-        $totp   = TOTP::createFromSecret($secret);
-        $code   = $totp->now();
+        $this->service->now = 1700000015;
+        $code = TOTP::createFromSecret($secret)->at(1700000015);
 
-        $this->assertTrue($this->service->verifyCode($secret, $code));
+        $this->assertSame(intdiv(1700000015, 30), $this->service->matchedStep($secret, $code));
     }
 
-    public function testVerifyCodeRejectsInvalidCode(): void
+    public function testMatchedStepTakesTheRealClockByDefault(): void
     {
-        $secret = $this->service->generateSecret();
-        $this->assertFalse($this->service->verifyCode($secret, '000000'));
+        $service = new TotpService();
+        $secret = $service->generateSecret();
+        $before = intdiv(time(), 30);
+        $step = $service->matchedStep($secret, TOTP::createFromSecret($secret)->now());
+
+        $this->assertNotNull($step);
+        $this->assertGreaterThanOrEqual($before, $step);
+        $this->assertLessThanOrEqual($before + 1, $step);
     }
 
-    public function testVerifyCodeRejectsNonNumeric(): void
+    public function testMatchedStepRejectsInvalidCode(): void
     {
         $secret = $this->service->generateSecret();
-        $this->assertFalse($this->service->verifyCode($secret, 'abcdef'));
+        $this->service->now = 1700000015;
+        $wrong = TOTP::createFromSecret($secret)->at(1700000015) === '000000' ? '111111' : '000000';
+        $this->assertNull($this->service->matchedStep($secret, $wrong));
     }
 
-    public function testVerifyCodeRejectsWrongLength(): void
+    public function testMatchedStepRejectsNonNumeric(): void
     {
         $secret = $this->service->generateSecret();
-        $this->assertFalse($this->service->verifyCode($secret, '12345'));
-        $this->assertFalse($this->service->verifyCode($secret, '1234567'));
+        $this->assertNull($this->service->matchedStep($secret, 'abcdef'));
+    }
+
+    public function testMatchedStepRejectsWrongLength(): void
+    {
+        $secret = $this->service->generateSecret();
+        $this->assertNull($this->service->matchedStep($secret, '12345'));
+        $this->assertNull($this->service->matchedStep($secret, '1234567'));
+    }
+
+    public function testMatchedStepRejectsAnEmptySecret(): void
+    {
+        $this->assertNull($this->service->matchedStep('', '123456'));
+    }
+
+    /**
+     * The tolerance is otphp's leeway in seconds: in the first second of a
+     * step the code of the step before still counts, later it does not.
+     */
+    public function testTheCodeOfTheStepBeforeCountsOnlyWithinTheTolerance(): void
+    {
+        $secret = $this->service->generateSecret();
+        $boundary = 1700000010; // a multiple of 30
+        $previous = TOTP::createFromSecret($secret)->at($boundary - 1);
+
+        $this->service->now = $boundary;
+        $this->assertSame(intdiv($boundary, 30) - 1, $this->service->matchedStep($secret, $previous));
+        $this->service->now = $boundary + 2;
+        $this->assertNull($this->service->matchedStep($secret, $previous));
+    }
+
+    public function testTheCodeOfTheNextStepCountsInTheLastSecondOfAStep(): void
+    {
+        $secret = $this->service->generateSecret();
+        $boundary = 1700000010;
+        $next = TOTP::createFromSecret($secret)->at($boundary);
+
+        $this->service->now = $boundary - 1;
+        $this->assertSame(intdiv($boundary, 30), $this->service->matchedStep($secret, $next));
+        $this->service->now = $boundary - 2;
+        $this->assertNull($this->service->matchedStep($secret, $next));
+    }
+
+    public function testAWindowOfZeroTakesOnlyTheCurrentStep(): void
+    {
+        $secret = $this->service->generateSecret();
+        $boundary = 1700000010;
+        $this->service->window = 0;
+        $this->service->now = $boundary;
+
+        $this->assertNull($this->service->matchedStep($secret, TOTP::createFromSecret($secret)->at($boundary - 1)));
+        $this->assertSame(intdiv($boundary, 30), $this->service->matchedStep($secret, TOTP::createFromSecret($secret)->at($boundary)));
+    }
+
+    /**
+     * A window of a period or more would reach steps otphp refuses: it is
+     * held to the period less one second, one step each way.
+     */
+    public function testAWindowBeyondThePeriodReachesOneStepEachWay(): void
+    {
+        $secret = $this->service->generateSecret();
+        $totp = TOTP::createFromSecret($secret);
+        $this->service->window = 120;
+        $this->service->now = 1700000025; // 15 s into its step
+        $step = intdiv(1700000025, 30);
+
+        $this->assertSame($step - 1, $this->service->matchedStep($secret, $totp->at(1700000025 - 29)));
+        $this->assertSame($step + 1, $this->service->matchedStep($secret, $totp->at(1700000025 + 29)));
+        $this->assertNull($this->service->matchedStep($secret, $totp->at(1700000025 - 60)));
+    }
+
+    public function testNoStepBeforeTheEpochIsChecked(): void
+    {
+        $secret = $this->service->generateSecret();
+        $this->service->now = 0;
+
+        $this->assertSame(0, $this->service->matchedStep($secret, TOTP::createFromSecret($secret)->at(0)));
     }
 
     // ── Encryption / Decryption ──────────────────────────────────────────────

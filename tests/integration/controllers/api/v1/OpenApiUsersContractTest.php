@@ -9,6 +9,9 @@ use app\models\ApiToken;
 use app\models\TeamProject;
 use app\models\User;
 use app\services\RoleGrantPolicy;
+use app\services\ldap\LdapManagedNames;
+use app\services\ldap\LdapManagedRoles;
+use app\components\SubmittedText;
 use app\services\UserChangePolicy;
 use app\tests\integration\controllers\WebControllerTestCase;
 use yii\web\NotFoundHttpException;
@@ -308,7 +311,17 @@ class OpenApiUsersContractTest extends WebControllerTestCase
             'taking the superadmin flag from the only active superadmin or deactivating them',
             $this->specText(['paths', self::USER, 'put', 'responses', '422', 'description'])
         );
-        $this->assertSame(['role must be one of: admin, operator, viewer.', UsersController::ONLY_SUPERADMIN_DEACTIVATED], $this->exampleMessages(self::USER, 'put', '422'));
+        $this->assertSame(
+            [
+                'role must be one of: admin, operator, viewer.',
+                UsersController::ONLY_SUPERADMIN_DEACTIVATED,
+                sprintf(LdapManagedNames::REFUSED, 'username'),
+                LdapManagedRoles::REFUSED,
+                User::LDAP_UID_TAKEN,
+                sprintf(SubmittedText::NOT_TEXT, 'auth_source'),
+            ],
+            $this->exampleMessages(self::USER, 'put', '422')
+        );
 
         $only = $this->createUser('spec-active-superadmin');
         $inactive = $this->createUser('spec-inactive-superadmin');
@@ -355,8 +368,10 @@ class OpenApiUsersContractTest extends WebControllerTestCase
             . sprintf(RoleGrantPolicy::ADMIN_ROLE_REFUSED, 'admin') . '`';
         $this->assertStringContainsString($adminRule, $post);
         $this->assertStringContainsString(
-            'The answers come in this order: 403 `Forbidden.` without `user.create`; 422 for an unknown `auth_source` or `role`; 403 for a role the caller may not assign; 422 `'
-                . UsersController::INVALID_STATUS . '` for a `status` that is no whole number; 403 for `is_superadmin: true` from a caller who is no superadmin; 422 for a password or another field that is not valid, such as a `status` other than 0 and 10.',
+            'The answers come in this order: 403 `Forbidden.` without `user.create`; 422 `' . sprintf(SubmittedText::NOT_TEXT, 'username')
+                . '` (and so on) for a `username`, `email`, `password`, `auth_source`, `ldap_dn` or `ldap_uid` that is no string, such as a list (up to 2.18.0 such a value answered 500); 422 for an unknown `auth_source` or `role`; 403 for a role the caller may not assign; 422 `'
+                . UsersController::INVALID_STATUS . '` for a `status` that is no whole number; 403 for `is_superadmin: true` from a caller who is no superadmin; 422 for a password, an `ldap_uid` that is no objectGUID or that another account has (`'
+                . User::LDAP_UID_TAKEN . '`; up to 2.18.0 it answered 500), or another field that is not valid, such as a `status` other than 0 and 10.',
             $post
         );
         $put = $this->specText(['paths', self::USER, 'put', 'description']);
@@ -364,9 +379,9 @@ class OpenApiUsersContractTest extends WebControllerTestCase
         $this->assertStringContainsString('Only a superadmin changes `is_superadmin`: a value that would set or clear the flag answers 403 for anyone else, and the current value is accepted.', $put);
         $this->assertStringContainsString($adminRule, $put);
         $this->assertStringContainsString(
-            'The answers come in this order: 403 `Forbidden.` without `user.update`; 404 for an unknown user; 403 for a user the caller may not change, for their roles or their teams; 422 for a change of `auth_source` or an unknown `role`; 403 for a role the caller may not assign; 422 `'
-                . UsersController::INVALID_STATUS . '` for a `status` that is no whole number; 403 for a change of `is_superadmin` from a caller who is no superadmin; 422 `'
-                . UsersController::ONLY_SUPERADMIN_DEMOTED . '` or `' . UsersController::ONLY_SUPERADMIN_DEACTIVATED . '`; 422 for a password or another field that is not valid, such as a `status` other than 0 and 10.',
+            'The answers come in this order: 403 `Forbidden.` without `user.update`; 404 for an unknown user; 403 for a user the caller may not change, for their roles or their teams; 422 for a field that is no string (as for `POST`), a change of `auth_source` or an unknown `role`; 403 for a role the caller may not assign; 422 for a role of an LDAP account whose roles the directory manages; 422 `'
+                . UsersController::INVALID_STATUS . '` for a `status` that is no whole number; 422 for a new `username` or `email` of an LDAP account that stores an `ldap_uid`; 403 for a change of `is_superadmin` from a caller who is no superadmin; 422 `'
+                . UsersController::ONLY_SUPERADMIN_DEMOTED . '` or `' . UsersController::ONLY_SUPERADMIN_DEACTIVATED . '`; 422 for a password, an `ldap_uid` that is no objectGUID or another account\'s, or another field that is not valid, such as a `status` other than 0 and 10.',
             $put
         );
         $this->assertStringContainsString(
@@ -454,10 +469,14 @@ class OpenApiUsersContractTest extends WebControllerTestCase
             [$role, $status, '403 for `is_superadmin: true` from a caller who is no superadmin'],
             $this->neighboursIn(self::USERS, 'post', $status)
         );
+        // SURF-07: PUT refuses the role of an LDAP account whose roles the
+        // directory manages after the 403 of the grant, before the status.
+        $directoryRole = '422 for a role of an LDAP account whose roles the directory manages';
         $this->assertSame(
-            [$role, $status, '403 for a change of `is_superadmin` from a caller who is no superadmin'],
+            [$directoryRole, $status, '422 for a new `username` or `email` of an LDAP account that stores an `ldap_uid`'],
             $this->neighboursIn(self::USER, 'put', $status)
         );
+        $this->assertSame([$role, $directoryRole, $status], $this->neighboursIn(self::USER, 'put', $directoryRole));
         foreach ([self::USERS => 'post', self::USER => 'put'] as $path => $method) {
             $this->assertStringContainsString(
                 'a `status` that is no whole number or neither 0 nor 10 (`' . UsersController::INVALID_STATUS . '`)',

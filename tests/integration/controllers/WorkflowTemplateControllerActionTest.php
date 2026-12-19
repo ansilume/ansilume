@@ -1379,6 +1379,8 @@ class WorkflowTemplateControllerActionTest extends WebControllerTestCase
      * workflow. Every form the integer rule accepts is checked as the int it
      * is stored as; a sign without a leading zero always passed filter_var()
      * and stays pinned.
+     * A trailing newline ("%d\n") was such a form until yiisoft/yii2 2.0.56,
+     * whose integer rule refuses it.
      *
      * @return array<string, array{0: string}>
      */
@@ -1389,7 +1391,6 @@ class WorkflowTemplateControllerActionTest extends WebControllerTestCase
             'leading zeros' => ['000%d'],
             'plus sign and leading zero' => ['+0%d'],
             'plus sign' => ['+%d'],
-            'trailing newline' => ["%d\n"],
         ];
     }
 

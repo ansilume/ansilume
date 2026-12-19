@@ -64,7 +64,7 @@ class LdapImageDocsContractTest extends TestCase
         }
         $checklist = $this->flat('docs/ldap.md', '## Operational checklist');
         $this->assertMentions('- [ ] ' . self::CHECK . ' prints `ldap` (prebuilt images: 2.11.0 or later).', $checklist, 'The checklist of ldap.md');
-        $this->assertMentions('- [ ] `php yii ldap/test-connection` exits with `0`, and its `Service bind:` line reads `OK`.', $checklist, 'The checklist of ldap.md');
+        $this->assertMentions('- [ ] `php yii ldap/test-connection` exits with `0`, and its `Service bind:` and `Base DN search:` lines read `OK`.', $checklist, 'The checklist of ldap.md');
         $this->assertStringNotContainsString('service_bind: OK', $checklist, 'ldap/test-connection prints no such line.');
         $this->assertStringContainsString("'Service bind' => \$diag['service_bind'] ? 'OK' : 'FAILED',", $this->source('commands/LdapController.php'), 'The line ldap/test-connection prints.');
         $this->assertMentions(

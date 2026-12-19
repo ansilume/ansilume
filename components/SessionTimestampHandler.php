@@ -10,21 +10,15 @@ use yii\web\SessionHandler;
  * The session handler of RedisSession: with updateTimestamp(), PHP's
  * session.lazy_write writes a session only when the request changed it,
  * and refreshes the expiry of one it did not change (RedisSession says why).
+ * With session.use_strict_mode PHP asks the parent's validateId() (Yii
+ * 2.0.56 and later) whether a session ID is stored, which asks
+ * RedisSession::sessionIdExists(), and replaces an ID that no session has.
  */
 class SessionTimestampHandler extends SessionHandler implements \SessionUpdateTimestampHandlerInterface
 {
     public function __construct(private readonly RedisSession $redisSession)
     {
         parent::__construct($redisSession);
-    }
-
-    /**
-     * Whether a session with the ID is stored: PHP asks it with
-     * session.use_strict_mode, to replace an ID that no session has.
-     */
-    public function validateId(string $id): bool
-    {
-        return $this->redisSession->sessionIdExists($id);
     }
 
     /**

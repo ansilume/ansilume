@@ -22,3 +22,24 @@
 #   ansilume_db_name: ansilume
 #   ansilume_db_user: ansilume
 #   ansilume_db_password: "{{ vault_db_password }}"
+#
+# Sign-in through Active Directory (docs/ldap.md, docs/deployment.md
+# "LDAP and sign-in settings"; the role writes .env, so never edit it there):
+#   ansilume_ldap_enabled: true
+#   ansilume_ldap_host: [dc01.corp.example.com, dc02.corp.example.com]
+#   ansilume_ldap_port: 636
+#   ansilume_ldap_encryption: ldaps
+#   ansilume_ldap_ca_cert_file: files/corp-ca.pem
+#   ansilume_ldap_base_dn: "OU=Staff,DC=corp,DC=example,DC=com"
+#   ansilume_ldap_bind_dn: "CN=svc-ansilume,OU=Service Accounts,DC=corp,DC=example,DC=com"
+#   ansilume_ldap_bind_password: "{{ vault_ldap_bind_password }}"
+#   ansilume_ldap_group_filter: "(&(objectClass=group)(member:1.2.840.113556.1.4.1941:=%s))"
+#   ansilume_ldap_role_mapping:
+#     "CN=Ansilume Admins,OU=Groups,DC=corp,DC=example,DC=com": admin
+#     "CN=Ansilume Operators,OU=Groups,DC=corp,DC=example,DC=com": operator
+#   ansilume_login_max_failures: 3
+#   ansilume_trusted_proxies: "10.0.0.5"
+#
+# Any other setting of .env:
+#   ansilume_extra_env:
+#     SESSION_TIMEOUT: 28800

@@ -1,0 +1,108 @@
+---
+# The settings that templates/env writes in single quotes, which phpdotenv and
+# Compose both keep as they are ($, #, blanks, %1$s). Single quotes cannot
+# hold a single quote, a line break or a NUL byte, and Compose reads a
+# backslash before the closing quote as an escaped quote: such a value would
+# end .env early, or make the rest of the file part of it. Some values are
+# secrets (ansilume_ldap_bind_password, ansilume_extra_env): every message
+# names variables and keys only. LDAP_ROLE_MAPPING is no part of it: the
+# template writes each single quote of its JSON as \u0027.
+- name: Validate the settings that .env writes in quotes
+  ansible.builtin.assert:
+    that:
+      - ansilume_env_unquotable | length == 0
+    fail_msg: >-
+      {{ ansilume_env_unquotable | join(', ') }} cannot be written to .env:
+      a single quote, a line break or a backslash at the end of a value
+      would end it early. Choose another value (for the bind password, a
+      new password, or a file named by ansilume_ldap_bind_password_file).
+    quiet: true
+  vars:
+    ansilume_env_unquotable_pattern: '[''\r\n\x00]|\\$'
+    ansilume_env_quoted:
+      ansilume_trusted_proxies: "{{ ansilume_trusted_proxies | string }}"
+      ansilume_login_max_failures: "{{ ansilume_login_max_failures | string }}"
+      ansilume_login_max_failures_per_ip: "{{ ansilume_login_max_failures_per_ip | string }}"
+      ansilume_login_failure_window: "{{ ansilume_login_failure_window | string }}"
+      ansilume_ldap_enabled: "{{ ansilume_ldap_enabled | string }}"
+      ansilume_ldap_host: "{{ ansilume_ldap_host if ansilume_ldap_host is string else ansilume_ldap_host | join(' ') }}"
+      ansilume_ldap_port: "{{ ansilume_ldap_port | string }}"
+      ansilume_ldap_encryption: "{{ ansilume_ldap_encryption | string }}"
+      ansilume_ldap_verify_peer: "{{ ansilume_ldap_verify_peer | string }}"
+      ansilume_ldap_ca_cert: "{{ ansilume_ldap_ca_cert | string }}"
+      ansilume_ldap_timeout: "{{ ansilume_ldap_timeout | string }}"
+      ansilume_ldap_base_dn: "{{ ansilume_ldap_base_dn | string }}"
+      ansilume_ldap_bind_dn: "{{ ansilume_ldap_bind_dn | string }}"
+      ansilume_ldap_bind_password: "{{ ansilume_ldap_bind_password | string }}"
+      ansilume_ldap_bind_password_file: "{{ ansilume_ldap_bind_password_file | string }}"
+      ansilume_ldap_user_filter: "{{ ansilume_ldap_user_filter | string }}"
+      ansilume_ldap_attr_username: "{{ ansilume_ldap_attr_username | string }}"
+      ansilume_ldap_attr_email: "{{ ansilume_ldap_attr_email | string }}"
+      ansilume_ldap_attr_display_name: "{{ ansilume_ldap_attr_display_name | string }}"
+      ansilume_ldap_attr_uid: "{{ ansilume_ldap_attr_uid | string }}"
+      ansilume_ldap_group_filter: "{{ ansilume_ldap_group_filter | string }}"
+      ansilume_ldap_group_name_attr: "{{ ansilume_ldap_group_name_attr | string }}"
+      ansilume_ldap_group_base_dn: "{{ ansilume_ldap_group_base_dn | string }}"
+      ansilume_ldap_default_role: "{{ ansilume_ldap_default_role | string }}"
+      ansilume_ldap_auto_provision: "{{ ansilume_ldap_auto_provision | string }}"
+      ansilume_ldap_sync_max_missing_percent: "{{ ansilume_ldap_sync_max_missing_percent | string }}"
+      ansilume_ldap_sync_max_role_removal_percent: "{{ ansilume_ldap_sync_max_role_removal_percent | string }}"
+    ansilume_env_extra_quoted: >-
+      {{ dict(ansilume_extra_env.keys() | map('regex_replace', '^', 'ansilume_extra_env.')
+         | zip(ansilume_extra_env.values() | map('string'))) }}
+    ansilume_env_unquotable: >-
+      {{ ansilume_env_quoted | combine(ansilume_env_extra_quoted) | dict2items
+         | selectattr('value', 'search', ansilume_env_unquotable_pattern)
+         | map(attribute='key') | sort }}
+  tags: [validate]
+
+- name: Validate the whole numbers of the sign-in throttle
+  ansible.builtin.assert:
+    that:
+      - ansilume_login_max_failures | string is match('^[0-9]{1,9}$')
+      - ansilume_login_max_failures_per_ip | string is match('^[0-9]{1,9}$')
+      - ansilume_login_failure_window | string is match('^[0-9]{1,9}$')
+    fail_msg: >-
+      ansilume_login_max_failures, ansilume_login_max_failures_per_ip and
+      ansilume_login_failure_window are whole numbers (0 turns a limit off):
+      Ansilume takes any other value for its default.
+    quiet: true
+  tags: [validate]
+
+- name: Validate that each LDAP setting is given once
+  ansible.builtin.assert:
+    that:
+      - ansilume_ldap_ca_cert_file | length == 0 or ansilume_ldap_ca_cert | length == 0
+      - ansilume_ldap_bind_password | length == 0 or ansilume_ldap_bind_password_file | length == 0
+      - ansilume_ldap_role_mapping is mapping or ansilume_ldap_role_mapping is string
+    fail_msg: >-
+      Set ansilume_ldap_ca_cert_file (a file the role copies) or
+      ansilume_ldap_ca_cert (a path inside the containers), not both;
+      ansilume_ldap_bind_password or ansilume_ldap_bind_password_file, not
+      both; and ansilume_ldap_role_mapping as a mapping from groups to roles.
+    quiet: true
+  tags: [validate]
+
+# ansilume_extra_env adds keys; it never changes one the role writes, which
+# its variable sets (Compose and phpdotenv would each take another of the
+# two lines). The keys of the role are those of templates/env without it.
+- name: Validate the keys of ansilume_extra_env
+  ansible.builtin.assert:
+    that:
+      - ansilume_extra_env is mapping
+      - ansilume_extra_env_invalid | length == 0
+      - ansilume_extra_env_taken | length == 0
+    fail_msg: >-
+      ansilume_extra_env is a mapping from keys (letters, digits and _, not
+      starting with a digit) to values, and adds no key the role writes
+      itself. Invalid keys: {{ ansilume_extra_env_invalid | join(', ') or 'none' }}.
+      Keys of the role, set them with their variables:
+      {{ ansilume_extra_env_taken | join(', ') or 'none' }}.
+    quiet: true
+  vars:
+    ansilume_extra_env_invalid: "{{ ansilume_extra_env.keys() | reject('match', '^[A-Za-z_][A-Za-z0-9_]*$') | sort }}"
+    ansilume_extra_env_taken: >-
+      {{ ansilume_extra_env.keys() | intersect(
+         lookup('ansible.builtin.template', 'env', template_vars={'ansilume_extra_env': {}})
+         | regex_findall('(?m)^([A-Za-z_][A-Za-z0-9_]*)=')) | sort }}
+  tags: [validate]

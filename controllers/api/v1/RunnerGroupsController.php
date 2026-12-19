@@ -72,6 +72,7 @@ class RunnerGroupsController extends BaseApiController
         }
 
         $model = new RunnerGroup();
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $this->applyBody($model, $body);
         $model->created_by = (int)\Yii::$app->user->id;
@@ -104,6 +105,7 @@ class RunnerGroupsController extends BaseApiController
         }
 
         $model = $this->findModel($id);
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $this->applyBody($model, $body);
 

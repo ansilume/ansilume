@@ -90,8 +90,12 @@ class LdapUserProvisionerTest extends DbTestCase
 
     public function testResolveUserFallsBackToUsername(): void
     {
+        // An account an administrator pre-created without a UID is claimed
+        // by its username. One with another UID belongs to another
+        // directory entry and is not (LdapAccountTakeoverTest).
         $user = $this->makeLdapUser();
-        // Different uid → forces username path
+        $user->ldap_uid = null;
+        $user->save(false);
         $result = $this->makeResult([
             'uid' => 'completely-different-uid',
             'username' => $user->username,

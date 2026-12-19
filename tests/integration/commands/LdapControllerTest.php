@@ -10,7 +10,10 @@ use app\models\AuditLog;
 use app\models\User;
 use app\services\ldap\FakeLdapClient;
 use app\services\ldap\LdapConfig;
+use app\services\ldap\LdapConsoleLines;
+use app\services\ldap\LdapFilterTemplate;
 use app\services\ldap\LdapService;
+use app\services\ldap\LdapUserProvisioner;
 use app\services\ldap\PhpLdapClient;
 use app\tests\integration\DbTestCase;
 use yii\console\ExitCode;
@@ -64,7 +67,7 @@ class LdapControllerTest extends DbTestCase
      */
     private function makeController(): LdapController
     {
-        return new class ('ldap', \Yii::$app) extends LdapController {
+        $controller = new class ('ldap', \Yii::$app) extends LdapController {
             public string $captured = '';
             public string $errors = '';
 
@@ -80,6 +83,11 @@ class LdapControllerTest extends DbTestCase
                 return 0;
             }
         };
+        // The test database holds the LDAP accounts of other tests, which the
+        // fake directory does not have: without --force the mass-disable
+        // guard (LdapSyncPlan, LdapSyncLifecycleTest) would stop the run.
+        $controller->force = true;
+        return $controller;
     }
 
     private function configureLdap(array $params, ?FakeLdapClient $client = null): FakeLdapClient
@@ -262,7 +270,7 @@ class LdapControllerTest extends DbTestCase
 
     public function testTestUserPrintsNoneWhenUserHasNoGroups(): void
     {
-        $client = $this->configureLdap($this->defaultParams());
+        $client = $this->configureLdap($this->defaultParams(['roleMapping' => self::ROLE_MAPPING]));
         $client->addUser('lonely', 'uid=lonely,dc=test', 'pw', [
             'uid' => 'lonely',
             'mail' => 'lonely@example.com',
@@ -303,6 +311,8 @@ class LdapControllerTest extends DbTestCase
 
     public function testSyncSkipsWhenLdapDisabled(): void
     {
+        // Without an active LDAP account; with one: LdapSyncLifecycleTest.
+        User::updateAll(['status' => User::STATUS_INACTIVE], ['auth_source' => User::AUTH_SOURCE_LDAP]);
         $this->configureLdap(['enabled' => false]);
         $ctrl = $this->makeController();
 
@@ -456,7 +466,9 @@ class LdapControllerTest extends DbTestCase
         $this->assertUnchanged($operator, ['operator'], 'Every LDAP user keeps their account while the directory cannot be read.');
         $this->assertNoUserDisabledSince($auditId);
         $this->assertSame(ExitCode::UNSPECIFIED_ERROR, $exit);
-        $this->assertStringContainsString("[ldap] Done. updated=0 disabled=0 re-enabled=0 errors=1\n", $ctrl->captured);
+        // Regression (AD re-test): the stopped run ended with `Done.`.
+        $this->assertStringContainsString(sprintf(LdapController::SYNC_STOPPED, 0, 0, 0, 0, 1), $ctrl->captured);
+        $this->assertStringNotContainsString('Done.', $ctrl->captured);
         $this->assertStringNotContainsString('DISABLE', $ctrl->captured);
         $this->assertSame(sprintf(LdapController::SYNC_BIND_FAILED, FakeLdapClient::SERVICE_BIND_FAILURE, $total), $ctrl->errors);
     }
@@ -483,7 +495,7 @@ class LdapControllerTest extends DbTestCase
         $this->assertUnchanged($operator, ['operator'], 'A failed search says nothing about the user.');
         $this->assertNoUserDisabledSince($auditId);
         $this->assertSame(ExitCode::UNSPECIFIED_ERROR, $exit);
-        $this->assertStringContainsString("[ldap] Done. updated=0 disabled=0 re-enabled=0 errors={$total}\n", $ctrl->captured);
+        $this->assertStringContainsString(sprintf(LdapController::SYNC_DONE, 0, 0, 0, 0, $total), $ctrl->captured);
         $this->assertStringContainsString(sprintf(LdapController::SYNC_LOOKUP_FAILED, $chief->username, FakeLdapClient::SEARCH_FAILURE), $ctrl->errors);
         $this->assertStringContainsString(sprintf(LdapController::SYNC_LOOKUP_FAILED, $operator->username, FakeLdapClient::SEARCH_FAILURE), $ctrl->errors);
     }
@@ -583,7 +595,8 @@ class LdapControllerTest extends DbTestCase
         $this->assertUnchanged($chief, ['admin'], 'An LDAP superadmin keeps their account while the directory is down.');
         $this->assertNoUserDisabledSince($auditId);
         $this->assertSame(ExitCode::UNSPECIFIED_ERROR, $exit);
-        $this->assertSame(sprintf(LdapController::SYNC_BIND_FAILED, "Service account bind failed: Can't contact LDAP server", $total), $ctrl->errors);
+        $reason = "Service account bind failed: Can't contact LDAP server; hint: " . \app\services\ldap\LdapErrorText::HINT_UNREACHABLE;
+        $this->assertSame(sprintf(LdapController::SYNC_BIND_FAILED, $reason, $total), $ctrl->errors);
     }
 
     public function testTheRunStopsAtTheFirstServiceBindThatFails(): void
@@ -649,5 +662,167 @@ class LdapControllerTest extends DbTestCase
         $this->assertStringContainsString('updated=', $ctrl->captured);
         $this->assertStringContainsString('disabled=', $ctrl->captured);
         $this->assertStringContainsString('errors=', $ctrl->captured);
+    }
+
+    /**
+     * regression (AD campaign ID-12, LC-06): a directory user deleted and
+     * created again under the same name has another UID. Up to 2.18.0
+     * ldap/sync handed the old account to the new entry (its UID, DN, email
+     * and roles), with its teams, API tokens and schedules. The account is
+     * disabled as missing instead, its UID kept.
+     */
+    public function testRegressionSyncDisablesAnAccountWhoseDirectoryEntryWasReplaced(): void
+    {
+        $user = $this->makeLdapUserWithAccess('replaced-', 'viewer');
+        $client = $this->configureLdap($this->defaultParams());
+        $client->addUser((string)$user->username, 'uid=' . $user->username . ',ou=new,dc=test', 'pw', [
+            'uid' => (string)$user->username,
+            'mail' => 'someone-else@example.test',
+            'entryUUID' => 'guid-of-the-new-entry',
+        ]);
+
+        $ctrl = $this->makeController();
+        $this->assertSame(ExitCode::OK, $ctrl->actionSync());
+
+        $this->assertStringContainsString(LdapUserProvisioner::ENTRY_REPLACED, $ctrl->captured);
+        $fresh = User::findOne($user->id);
+        $this->assertNotNull($fresh);
+        $this->assertSame(User::STATUS_INACTIVE, (int)$fresh->status);
+        $this->assertSame('guid-' . $user->username, $fresh->ldap_uid, 'The account keeps its UID.');
+        $this->assertSame((string)$user->email, (string)$fresh->email);
+        $this->assertSame(0, (int)ApiToken::find()->where(['user_id' => $user->id])->count());
+        $disabled = AuditLog::find()->where(['action' => AuditLog::ACTION_LDAP_USER_DISABLED, 'object_id' => $user->id])->one();
+        $this->assertNotNull($disabled);
+        $this->assertSame(LdapUserProvisioner::ENTRY_REPLACED, json_decode((string)$disabled->metadata, true)['reason'] ?? null);
+    }
+
+    /**
+     * regression (AD campaign ID-05): ldap/test-connection passed with a
+     * user filter that every sign-in failed on (HTTP 500).
+     */
+    public function testRegressionTestConnectionReportsAnInvalidUserFilter(): void
+    {
+        $this->configureLdap($this->defaultParams(['userFilter' => '(|(sAMAccountName=%1)(userPrincipalName=%1))']));
+
+        $ctrl = $this->makeController();
+
+        $this->assertSame(ExitCode::UNSPECIFIED_ERROR, $ctrl->actionTestConnection());
+        $this->assertStringContainsString(
+            sprintf(LdapFilterTemplate::INVALID, LdapConfig::USER_FILTER_SETTING, sprintf(LdapFilterTemplate::UNKNOWN_SEQUENCE, '%1')),
+            $ctrl->errors,
+        );
+    }
+
+    // ── regressions of the AD campaign's surface area ──────────────────────
+
+    /**
+     * regression SURF-04: ldap/test-user listed the mapped roles only, so an
+     * admin read "Mapped roles: (none)" for a user in no mapped group, who
+     * signs in with the default role (viewer) all the same. It names the
+     * default roles now.
+     */
+    public function testRegressionTestUserNamesTheRolesEverySignedInUserHolds(): void
+    {
+        $client = $this->configureLdap($this->defaultParams(['roleMapping' => self::ROLE_MAPPING]));
+        $client->addUser('lonely', 'uid=lonely,dc=test', 'pw', ['uid' => 'lonely', 'mail' => 'lonely@example.com']);
+        $auth = \Yii::$app->authManager;
+        $this->assertInstanceOf(\yii\rbac\BaseManager::class, $auth);
+        $kept = $auth->getDefaultRoles();
+        // As config/web.php and config/console.php configure it.
+        $auth->setDefaultRoles(['viewer']);
+        try {
+            $ctrl = $this->makeController();
+            $this->assertSame(ExitCode::OK, $ctrl->actionTestUser('lonely'));
+        } finally {
+            $auth->setDefaultRoles($kept);
+        }
+        $defaults = ['viewer'];
+
+        $this->assertStringContainsString('Mapped roles: (none)', $ctrl->captured);
+        $this->assertStringContainsString(
+            '[ldap] Also holds:   ' . sprintf(LdapConsoleLines::TEST_USER_DEFAULT_ROLES, implode(', ', $defaults)) . "\n",
+            $ctrl->captured
+        );
+    }
+
+    /**
+     * Regression (AD re-test): a user in no mapped group, who gets
+     * LDAP_DEFAULT_ROLE, read `Mapped roles: viewer`, as if a group mapped
+     * it, and `Also holds: viewer` repeated it.
+     */
+    public function testRegressionTestUserNamesTheDefaultRoleOnceAndAsSuch(): void
+    {
+        $client = $this->configureLdap($this->defaultParams(['roleMapping' => self::ROLE_MAPPING, 'defaultRole' => 'viewer']));
+        $client->addUser('lonely', 'uid=lonely,dc=test', 'pw', ['uid' => 'lonely', 'mail' => 'lonely@example.com']);
+        $client->addUser('ops', 'uid=ops,dc=test', 'pw', ['uid' => 'ops', 'mail' => 'ops@example.com']);
+        $client->addGroupMembership('uid=ops,dc=test', 'Ops');
+        $auth = \Yii::$app->authManager;
+        $this->assertInstanceOf(\yii\rbac\BaseManager::class, $auth);
+        $kept = $auth->getDefaultRoles();
+        $auth->setDefaultRoles(['viewer']);
+        try {
+            $lonely = $this->makeController();
+            $this->assertSame(ExitCode::OK, $lonely->actionTestUser('lonely'));
+            $ops = $this->makeController();
+            $this->assertSame(ExitCode::OK, $ops->actionTestUser('ops'));
+        } finally {
+            $auth->setDefaultRoles($kept);
+        }
+
+        $this->assertStringContainsString('[ldap] Mapped roles: ' . sprintf(LdapConsoleLines::TEST_USER_DEFAULT_ROLE, 'viewer') . "\n", $lonely->captured);
+        $this->assertStringNotContainsString('Also holds', $lonely->captured, 'viewer is named once');
+        $this->assertStringContainsString("[ldap] Mapped roles: operator\n", $ops->captured);
+        $this->assertStringContainsString('[ldap] Also holds:   ' . sprintf(LdapConsoleLines::TEST_USER_DEFAULT_ROLES, 'viewer') . "\n", $ops->captured);
+    }
+
+    /**
+     * regression SURF-13: the entries of ldap/sync named the account they
+     * changed as the actor (user_id), as if the user had done it, so the
+     * audit log's filter by user listed a deactivation under the
+     * deactivated user. They name no user now and say `via: sync`; a
+     * sign-in's entries name the user and say `via: sign-in`.
+     */
+    public function testRegressionSyncEntriesNameNoActorAndSayVia(): void
+    {
+        $user = $this->makeLdapUser('via-');
+        $gone = $this->makeLdapUser('via-gone-');
+        $client = $this->configureLdap($this->defaultParams());
+        $client->addUser((string)$user->username, (string)$user->ldap_dn, 'pw', [
+            'uid' => (string)$user->username,
+            'mail' => 'via-fresh@example.com',
+            'entryUUID' => (string)$user->ldap_uid,
+        ]);
+        $since = $this->lastAuditId();
+
+        $this->assertSame(ExitCode::OK, $this->makeController()->actionSync());
+
+        foreach ([[AuditLog::ACTION_LDAP_USER_SYNCED, $user], [AuditLog::ACTION_LDAP_USER_DISABLED, $gone]] as [$action, $subject]) {
+            $entry = AuditLog::find()->where(['action' => $action, 'object_id' => $subject->id])->andWhere(['>', 'id', $since])->one();
+            $this->assertInstanceOf(AuditLog::class, $entry, $action);
+            $this->assertNull($entry->user_id, "{$action}: ldap/sync is no act of the user");
+            $this->assertSame('sync', json_decode((string)$entry->metadata, true)['via'] ?? null, $action);
+        }
+    }
+
+    public function testASignInsEntriesNameTheUserAndSayVia(): void
+    {
+        $client = $this->configureLdap($this->defaultParams());
+        $client->addUser('via-signin', 'uid=via-signin,dc=test', 'right-pw', [
+            'uid' => 'via-signin',
+            'mail' => 'via-signin@example.com',
+            'entryUUID' => 'guid-via-signin',
+        ]);
+        $since = $this->lastAuditId();
+        $result = \Yii::$app->get('ldapService')->authenticate('via-signin', 'right-pw');
+        $this->assertNotNull($result);
+        $provisioner = \Yii::$app->get('ldapUserProvisioner');
+        $this->assertInstanceOf(LdapUserProvisioner::class, $provisioner);
+        $account = $provisioner->provisionOrUpdate($result, LdapConfig::fromArray($this->defaultParams()));
+        $this->assertInstanceOf(User::class, $account);
+
+        $entry = AuditLog::find()->where(['action' => AuditLog::ACTION_LDAP_USER_PROVISIONED, 'object_id' => $account->id])->andWhere(['>', 'id', $since])->one();
+        $this->assertInstanceOf(AuditLog::class, $entry);
+        $this->assertSame((int)$account->id, (int)$entry->user_id);
+        $this->assertSame('sign-in', json_decode((string)$entry->metadata, true)['via'] ?? null);
     }
 }

@@ -71,6 +71,7 @@ class DebugCensorTest extends TestCase
         'DB_PASSWORD',
         'DB_ROOT_PASSWORD',
         'LDAP_BIND_PASSWORD',
+        'LDAP_BIND_PASSWORD_FILE',
         'REDIS_PASSWORD',
         'RUNNER_BOOTSTRAP_SECRET',
         'SMTP_PASSWORD',

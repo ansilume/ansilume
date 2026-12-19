@@ -1,0 +1,71 @@
+{
+    "written_by": "Ansilume 2.18.0 with yiisoft/yii2-queue 2.3.9: the jobs of jobs/ at e574296 pushed by yii\\queue\\redis\\Queue 2.3.9 (queue: ttr 3600, notificationQueue: ttr 120), the first message of each channel reserved by a worker that died; the keys of each channel by their suffix, the scores of the sorted sets in seconds from the time of the dump",
+    "channels": {
+        "queue": {
+            ".attempts": {
+                "type": "hash",
+                "value": {
+                    "1": "1"
+                }
+            },
+            ".message_id": {
+                "type": "string",
+                "value": "3"
+            },
+            ".messages": {
+                "type": "hash",
+                "value": {
+                    "1": "3600;O:23:\"app\\jobs\\LintProjectJob\":2:{s:9:\"projectId\";i:999999903;s:11:\"requestedAt\";i:1766000001;}",
+                    "2": "3600;O:23:\"app\\jobs\\SyncProjectJob\":1:{s:9:\"projectId\";i:999999901;}",
+                    "3": "3600;O:24:\"app\\jobs\\LintTemplateJob\":2:{s:10:\"templateId\";i:999999902;s:11:\"requestedAt\";i:1766000000;}"
+                }
+            },
+            ".reserved": {
+                "type": "zset",
+                "value": {
+                    "1": 3600
+                }
+            },
+            ".waiting": {
+                "type": "list",
+                "value": [
+                    "3",
+                    "2"
+                ]
+            }
+        },
+        "notificationQueue": {
+            ".attempts": {
+                "type": "hash",
+                "value": {
+                    "1": "1"
+                }
+            },
+            ".delayed": {
+                "type": "zset",
+                "value": {
+                    "2": 1,
+                    "3": 3600
+                }
+            },
+            ".message_id": {
+                "type": "string",
+                "value": "3"
+            },
+            ".messages": {
+                "type": "hash",
+                "value": {
+                    "1": "120;O:31:\"app\\jobs\\DeliverNotificationJob\":1:{s:10:\"deliveryId\";i:999999904;}",
+                    "2": "120;O:31:\"app\\jobs\\DeliverNotificationJob\":1:{s:10:\"deliveryId\";i:999999905;}",
+                    "3": "120;O:31:\"app\\jobs\\DeliverNotificationJob\":1:{s:10:\"deliveryId\";i:999999906;}"
+                }
+            },
+            ".reserved": {
+                "type": "zset",
+                "value": {
+                    "1": 120
+                }
+            }
+        }
+    }
+}

@@ -161,6 +161,7 @@ class JobTemplatesController extends BaseApiController
         }
 
         $model = new JobTemplate();
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $model->created_by = (int)\Yii::$app->user->id;
         $bodyRefusal = $this->applyBodyUnlessRefused($model, $body);
@@ -205,6 +206,7 @@ class JobTemplatesController extends BaseApiController
         if ($userId === null || !$this->checker()->canOperateChildResource($userId, $model->project_id)) {
             return $this->error('Forbidden.', 403);
         }
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $bodyRefusal = $this->applyBodyUnlessRefused($model, $body);
         if ($bodyRefusal !== null) {

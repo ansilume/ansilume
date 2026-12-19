@@ -6,7 +6,11 @@ namespace app\models;
 
 use app\services\AssignedRoles;
 use app\services\RoleGrantPolicy;
+use app\services\UserIdentity;
 use app\services\UserPrivileges;
+use app\services\ldap\LdapGuid;
+use app\services\ldap\LdapManagedNames;
+use app\services\ldap\LdapManagedRoles;
 use yii\base\Model;
 
 /**
@@ -37,6 +41,49 @@ class UserForm extends Model
      */
     public const SEVERAL_ROLES_HINT = 'Assigned roles: %s. Saving with the role shown keeps all of them; another role replaces them all.';
 
+    /**
+     * The hint of the Role field of an LDAP account while LDAP_ROLE_MAPPING
+     * maps groups: the next sign-in or ldap/sync replaces a role set here.
+     * Up to 2.18.0 the form said nothing, and a role an admin set came back
+     * changed at the user's next sign-in.
+     */
+    public const DIRECTORY_ROLES_HINT = 'The directory manages the roles of this account: each sign-in and ldap/sync sets them to what its directory groups map to (LDAP_ROLE_MAPPING) and replaces a change made here.';
+
+    /**
+     * The hint of the Role field of an LDAP account while LDAP_ROLE_MAPPING
+     * maps no group: its roles are managed here.
+     */
+    public const LOCAL_ROLES_HINT = 'LDAP_ROLE_MAPPING maps no directory group: the roles of this account are managed here, and sign-ins and ldap/sync leave them as they are.';
+
+    /**
+     * The notice of the edit form of an LDAP account bound to its directory
+     * entry (LdapManagedNames::apply()). Up to 2.18.0 it named a display
+     * name, which Ansilume does not store, and said that the email could not
+     * be edited while the form took a new one.
+     */
+    public const DIRECTORY_NOTICE = 'This account is managed by the directory. Its password, username and email come from the directory and cannot be changed here.';
+
+    /**
+     * The notice of the edit form of an LDAP account that has not signed in
+     * yet (no LDAP UID): its first sign-in takes the entry of its username.
+     */
+    public const DIRECTORY_NOTICE_UNBOUND = 'This account is managed by the directory and has not signed in yet. Its password comes from the directory; its first sign-in takes the directory entry of this username and its email.';
+
+    /**
+     * The error of Password on the New User form of an LDAP account: the
+     * directory owns its password. Up to 2.18.0 the form required a password
+     * for an LDAP account too ("Password cannot be blank.": its rules were
+     * built while auth_source was still local) and then dropped the one
+     * typed without a word; POST /api/v1/users refuses one as well.
+     */
+    public const LDAP_PASSWORD_REFUSED = 'An LDAP account has no password in Ansilume: the directory checks it at each sign-in. Leave the field empty.';
+
+    /**
+     * The note of the New User form in place of Password while the source is
+     * LDAP / Active Directory.
+     */
+    public const LDAP_PASSWORD_NOTE = 'An LDAP account has no password in Ansilume: the user signs in with their directory password.';
+
     public string $username = '';
     public string $email = '';
     public string $password = '';
@@ -62,6 +109,12 @@ class UserForm extends Model
      *     what save() changed (UserPrivileges::changesSince())
      */
     private array $privilegeChanges = [];
+
+    /**
+     * @var array{identity?: array<string, array{from: string|null, to: string|null}>}
+     *     what save() changed of an existing user's identity (UserIdentity::changesSince())
+     */
+    private array $identityChanges = [];
 
     /**
      * @param RoleGrantPolicy|null $grants what the user who saves may give; null: what the signed-in user may
@@ -102,6 +155,9 @@ class UserForm extends Model
     public function rules(): array
     {
         $rules = [
+            // A pasted name kept its blanks up to 2.18.0, and the sign-in,
+            // which trims the typed name, no longer found such an account.
+            [['username'], 'trim', 'when' => static fn (self $form): bool => !$form->isDirectoryBound()],
             [['username', 'email', 'role'], 'required'],
             [['username'], 'string', 'max' => 64],
             [['email'], 'email'],
@@ -109,9 +165,16 @@ class UserForm extends Model
             [['status'], 'in', 'range' => [User::STATUS_INACTIVE, User::STATUS_ACTIVE]],
             [['role'], 'in', 'range' => array_keys(self::roleOptions())],
             [['role'], 'validateRoleGrant'],
+            [LdapManagedNames::ATTRIBUTES, 'validateDirectoryNames'],
             [['auth_source'], 'in', 'range' => [User::AUTH_SOURCE_LOCAL, User::AUTH_SOURCE_LDAP]],
             [['ldap_dn'], 'string', 'max' => 512],
             [['ldap_uid'], 'string', 'max' => 255],
+            [['ldap_uid'], function (string $attribute): void {
+                $this->validateLdapUid($attribute);
+            }],
+            [['password'], function (string $attribute): void {
+                $this->validatePasswordSource($attribute);
+            }],
         ];
         if ($this->grants->isSuperadmin()) {
             // Only a superadmin's form takes the field: for anyone else it is
@@ -122,9 +185,11 @@ class UserForm extends Model
         if ($this->_user === null) {
             // Password is required for new local users only — LDAP users
             // never carry a local password hash that could be set here.
-            if ($this->auth_source === User::AUTH_SOURCE_LOCAL) {
-                $rules[] = [['password'], 'required'];
-            }
+            // Decided when the rule runs: load() builds the rules before it
+            // assigns the posted auth_source.
+            $rules[] = [['password'], 'required',
+                'when' => static fn (self $form): bool => $form->auth_source !== User::AUTH_SOURCE_LDAP,
+                'whenClient' => "function () { var s = document.getElementById('userform-auth_source'); return !s || s.value !== 'ldap'; }"];
             $rules[] = [['username'], 'unique', 'targetClass' => User::class];
             $rules[] = [['email'], 'unique', 'targetClass' => User::class];
         } else {
@@ -223,17 +288,40 @@ class UserForm extends Model
     }
 
     /**
-     * The hint of the Role field: for a user with several assigned roles
-     * (SEVERAL_ROLES_HINT), that saving with the role shown keeps them all;
-     * null otherwise.
+     * The hint of the Role field: for an LDAP account, whether the directory
+     * manages its roles (DIRECTORY_ROLES_HINT, LOCAL_ROLES_HINT); for a user
+     * with several assigned roles (SEVERAL_ROLES_HINT), that saving with the
+     * role shown keeps them all; null when neither applies.
      */
     public function roleHint(): ?string
     {
-        if (count($this->assignedRoles) < 2) {
-            return null;
+        $hints = [];
+        if ($this->_user !== null && $this->_user->isLdap()) {
+            $hints[] = $this->directoryManagesRoles() ? self::DIRECTORY_ROLES_HINT : self::LOCAL_ROLES_HINT;
+        }
+        if (count($this->assignedRoles) >= 2) {
+            $hints[] = sprintf(self::SEVERAL_ROLES_HINT, implode(', ', $this->assignedRoles));
         }
 
-        return sprintf(self::SEVERAL_ROLES_HINT, implode(', ', $this->assignedRoles));
+        return $hints === [] ? null : implode(' ', $hints);
+    }
+
+    /**
+     * Whether sign-ins and ldap/sync set the roles of LDAP accounts: LDAP is
+     * enabled and LDAP_ROLE_MAPPING maps a group (LdapManagedRoles).
+     */
+    private function directoryManagesRoles(): bool
+    {
+        return LdapManagedRoles::directoryManagesRoles();
+    }
+
+    /**
+     * Whether the directory manages the roles of the edited user
+     * (LdapManagedRoles::apply()): the Role field takes no other role.
+     */
+    public function rolesFromDirectory(): bool
+    {
+        return $this->_user !== null && LdapManagedRoles::apply($this->_user);
     }
 
     /**
@@ -252,10 +340,68 @@ class UserForm extends Model
      */
     public function validateRoleGrant(string $attribute): void
     {
+        if (!$this->keepsRoles() && $this->rolesFromDirectory()) {
+            $this->addError($attribute, LdapManagedRoles::REFUSED);
+            return;
+        }
         $refusal = $this->keepsRoles() ? null : $this->grants->refusalOf($this->role);
         if ($refusal !== null) {
             $this->addError($attribute, $refusal);
         }
+    }
+
+    /**
+     * Inline validator of Username and Email: the directory's of a bound
+     * LDAP account cannot be changed (LdapManagedNames::REFUSED).
+     */
+    public function validateDirectoryNames(string $attribute): void
+    {
+        $refusal = $this->_user === null ? null : LdapManagedNames::refusalOf($this->_user, $attribute, (string)$this->$attribute);
+        if ($refusal !== null) {
+            $this->addError($attribute, $refusal);
+        }
+    }
+
+    /**
+     * Inline validator of LDAP UID, on the New User form of an LDAP account
+     * (the only form that sets it): an objectGUID in one of its forms
+     * (LdapGuid::NOT_A_GUID), and none that another account has
+     * (User::LDAP_UID_TAKEN; up to 2.18.0 such a UID answered with a
+     * server error).
+     */
+    private function validateLdapUid(string $attribute): void
+    {
+        if ($this->_user !== null || $this->auth_source !== User::AUTH_SOURCE_LDAP) {
+            return;
+        }
+        $refusal = LdapGuid::refusalOfEntered($this->ldap_uid);
+        $stored = LdapGuid::asEntered($this->ldap_uid);
+        if ($refusal === null && User::find()->where(['ldap_uid' => $stored])->exists()) {
+            $refusal = User::LDAP_UID_TAKEN;
+        }
+        if ($refusal !== null) {
+            $this->addError($attribute, $refusal);
+        }
+    }
+
+    /**
+     * Inline validator of Password: the New User form of an LDAP account
+     * takes none (LDAP_PASSWORD_REFUSED). Runs only for a password given.
+     */
+    private function validatePasswordSource(string $attribute): void
+    {
+        if ($this->_user === null && $this->auth_source === User::AUTH_SOURCE_LDAP) {
+            $this->addError($attribute, self::LDAP_PASSWORD_REFUSED);
+        }
+    }
+
+    /**
+     * Whether the directory owns the username and email of the edited user
+     * (LdapManagedNames::apply()): the form shows them read-only.
+     */
+    public function isDirectoryBound(): bool
+    {
+        return $this->_user !== null && LdapManagedNames::apply($this->_user);
     }
 
     /**
@@ -268,6 +414,18 @@ class UserForm extends Model
     public function privilegeChanges(): array
     {
         return $this->privilegeChanges;
+    }
+
+    /**
+     * What the last successful save() changed of an existing user's
+     * username, email, DN and LDAP UID, as user.updated records it
+     * (UserIdentity::changesSince()); [] before and for a new user.
+     *
+     * @return array{identity?: array<string, array{from: string|null, to: string|null}>}
+     */
+    public function identityChanges(): array
+    {
+        return $this->identityChanges;
     }
 
     /**
@@ -284,6 +442,7 @@ class UserForm extends Model
         $isNew = ($this->_user === null);
         $user = $this->_user ?? new User();
         $before = $isNew ? null : new UserPrivileges($this->assignedRoles, (bool)$user->is_superadmin);
+        $identityBefore = UserIdentity::of($user);
 
         $user->username = $this->username;
         $user->email = $this->email;
@@ -308,6 +467,7 @@ class UserForm extends Model
         $this->_user = $user;
         $this->syncRole($user);
         $this->privilegeChanges = UserPrivileges::of($user)->changesSince($before);
+        $this->identityChanges = $isNew ? [] : UserIdentity::of($user)->changesSince($identityBefore);
         return true;
     }
 
@@ -320,7 +480,7 @@ class UserForm extends Model
         if ($this->auth_source === User::AUTH_SOURCE_LDAP) {
             $user->markAsLdapManaged();
             $user->ldap_dn = $this->ldap_dn !== '' ? $this->ldap_dn : null;
-            $user->ldap_uid = $this->ldap_uid !== '' ? $this->ldap_uid : null;
+            $user->ldap_uid = $this->ldap_uid !== '' ? LdapGuid::asEntered($this->ldap_uid) : null;
             return;
         }
         $user->auth_source = User::AUTH_SOURCE_LOCAL;
@@ -346,11 +506,18 @@ class UserForm extends Model
     /**
      * Whether saving keeps every role assigned to the user: Role is the role
      * the form showed, and that role is assigned to the user (not the viewer
-     * choice of a user without an assigned role).
+     * choice of a user without an assigned role), or the directory manages
+     * the user's roles (LdapManagedRoles) and Role is the role it showed.
      */
     private function keepsRoles(): bool
     {
-        return $this->role === ($this->assignedRoles[0] ?? null);
+        if ($this->role === ($this->assignedRoles[0] ?? null)) {
+            return true;
+        }
+        // The role the form showed of an account whose roles the directory
+        // manages, such as viewer for one without an assigned role, keeps
+        // them: saving its status or superadmin flag assigns no role.
+        return $this->role === $this->shownRole && $this->rolesFromDirectory();
     }
 
     /**

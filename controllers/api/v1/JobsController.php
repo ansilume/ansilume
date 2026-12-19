@@ -169,6 +169,7 @@ class JobsController extends BaseApiController
      */
     public function actionCreate(): array
     {
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
 
         $templateId = $this->templateIdFrom($body);

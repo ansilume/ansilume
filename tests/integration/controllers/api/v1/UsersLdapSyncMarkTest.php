@@ -80,13 +80,15 @@ class UsersLdapSyncMarkTest extends WebControllerTestCase
 
     public function testAPutThatKeepsTheStatusKeepsTheMark(): void
     {
+        // A change of the DN: the email of an LDAP account is the
+        // directory's (LdapManagedNames).
         $user = $this->deactivatedByLdapSync('put_keep');
-        $email = 'api-kept-' . uniqid('', true) . '@example.com';
-        $this->setBody(['email' => $email, 'status' => User::STATUS_INACTIVE]);
+        $dn = 'uid=api-kept-' . uniqid() . ',dc=test';
+        $this->setBody(['ldap_dn' => $dn, 'status' => User::STATUS_INACTIVE]);
 
         $data = $this->data($this->ctrl->actionUpdate((int)$user->id));
 
-        $this->assertSame($email, $data['email']);
+        $this->assertSame($dn, $data['ldap_dn']);
         $this->assertTrue($data['ldap_sync_disabled']);
         $this->assertSame([User::STATUS_INACTIVE, true], $this->stateOf($user));
     }

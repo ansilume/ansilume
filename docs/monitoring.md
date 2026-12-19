@@ -83,6 +83,17 @@ scrape_configs:
 | `ansilume_queue_pending` | gauge | Jobs waiting to be picked up |
 | `ansilume_queue_running` | gauge | Jobs currently executing |
 
+### LDAP sync
+
+Only while `LDAP_ENABLED=true`. `ldap/sync` records every run that is no
+dry run ([ldap.md](ldap.md#console-commands)); offboarding depends on it.
+
+| Metric | Type | Description |
+|--------|------|-------------|
+| `ansilume_ldap_sync_last_success_timestamp` | gauge | Unix time the last `ldap/sync` that exited with `0` ended; `0` before the first |
+| `ansilume_ldap_sync_last_run_timestamp` | gauge | Unix time the last `ldap/sync` ended, whatever its exit code; absent before the first run |
+| `ansilume_ldap_sync_last_exit_code` | gauge | Exit code of the last `ldap/sync`: `0` succeeded, `1` errors or stopped, `78` not configured; absent before the first run |
+
 ## Example Grafana queries
 
 ```promql
@@ -106,11 +117,16 @@ ansilume_runners_online / ansilume_runners_total
 
 # Alert: all runners offline
 ansilume_runners_online == 0 and ansilume_runners_total > 0
+
+# Alert: no successful ldap/sync for more than 25 hours (or never)
+time() - ansilume_ldap_sync_last_success_timestamp > 90000
 ```
 
 ## JSON format
 
-`GET /metrics?format=json` returns the same data as a JSON object:
+`GET /metrics?format=json` returns the same data as a JSON object
+(`ldap_sync` holds `null` for each time and code while LDAP is disabled
+or before the first run):
 
 ```json
 {
@@ -147,7 +163,8 @@ ansilume_runners_online == 0 and ansilume_runners_total > 0
   },
   "runners": { "total": 4, "online": 2, "offline": 2 },
   "schedules": { "total": 10, "enabled": 7, "overdue": 0 },
-  "queue": { "pending": 1, "running": 2 }
+  "queue": { "pending": 1, "running": 2 },
+  "ldap_sync": { "enabled": true, "last_success_at": 1797649200, "last_run_at": 1797649200, "last_exit_code": 0 }
 }
 ```
 

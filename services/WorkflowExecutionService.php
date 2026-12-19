@@ -172,7 +172,6 @@ class WorkflowExecutionService extends Component
         // A step that the run's cancel ended meanwhile announces nothing:
         // the run's workflow.canceled covers it.
         $wjs->refresh();
-        // @phpstan-ignore identical.alwaysTrue (refresh() reloads the status from the database, which PHPStan does not see)
         if ($wjs->status === WorkflowJobStep::STATUS_RUNNING) {
             (new WorkflowRunEvents())->stepStarted($wfJob, $wjs);
         }

@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace app\controllers\api\v1;
 
+use app\components\DeactivationRevokesAccessBehavior;
 use app\components\SubmittedInteger;
+use app\components\SubmittedText;
 use app\models\AuditLog;
 use app\models\User;
 use app\models\UserForm;
 use app\services\AssignedRoles;
+use app\services\ldap\LdapAccountFields;
+use app\services\ldap\LdapManagedNames;
 use app\services\RoleGrantPolicy;
 use app\services\UserChangePolicy;
 use app\services\UserDeletionService;
+use app\services\UserIdentity;
 use app\services\UserPrivileges;
+use app\services\UserSearch;
 use yii\data\ActiveDataProvider;
 use yii\web\NotFoundHttpException;
 
@@ -94,6 +100,12 @@ class UsersController extends BaseApiController
      */
     public const INVALID_STATUS = 'Status is invalid.';
 
+    /** The 422 of POST for an auth_source that is neither local nor ldap. */
+    public const INVALID_AUTH_SOURCE = 'Invalid auth_source. Must be "local" or "ldap".';
+
+    /** The fields of POST and PUT that are text: another value answers 422 (SubmittedText::NOT_TEXT). */
+    private const TEXT_FIELDS = ['username', 'email', 'password', 'auth_source', 'ldap_dn', 'ldap_uid'];
+
     protected function apiAccessRules(): array
     {
         return [
@@ -106,6 +118,8 @@ class UsersController extends BaseApiController
     }
 
     /**
+     * The users, newest first, 25 a page, as `?q=` and `?auth_source=` find them (UserSearch).
+     *
      * @return array{data: array<int, mixed>, meta: array{total: int, page: int, per_page: int, pages: int}}|array{error: array{message: string}}
      */
     public function actionIndex(): array
@@ -114,8 +128,9 @@ class UsersController extends BaseApiController
             return $this->error('Forbidden.', 403);
         }
 
+        $search = UserSearch::fromQueryParams((array)\Yii::$app->request->get());
         $dp = new ActiveDataProvider([
-            'query' => User::find()->orderBy(['id' => SORT_DESC]),
+            'query' => $search->apply(User::find())->orderBy(['id' => SORT_DESC]),
             'pagination' => ['pageSize' => 25],
         ]);
         $page = $this->requestedPage();
@@ -143,7 +158,8 @@ class UsersController extends BaseApiController
 
     /**
      * Creates the user. The answers come in the order web/openapi.yaml lists
-     * for POST /api/v1/users: 403 without user.create; 422 for an unknown
+     * for POST /api/v1/users: 403 without user.create; 422 for a field of
+     * TEXT_FIELDS that is no text (SubmittedText::NOT_TEXT), an unknown
      * auth_source or a "role" that names no role of the instance
      * (INVALID_ROLE); 403 for a role the caller may not assign
      * (RoleGrantPolicy::refusalOf()); 422 for a "status" that is no whole
@@ -166,11 +182,10 @@ class UsersController extends BaseApiController
         $grants = RoleGrantPolicy::forCurrentUser();
 
         // auth_source is set on insert and frozen thereafter — see actionUpdate.
-        $authSource = isset($body['auth_source']) ? (string)$body['auth_source'] : User::AUTH_SOURCE_LOCAL;
-        if (!in_array($authSource, [User::AUTH_SOURCE_LOCAL, User::AUTH_SOURCE_LDAP], true)) {
-            return $this->error('Invalid auth_source. Must be "local" or "ldap".', 422);
-        }
-        $err = $this->rejectUnknownRole($body['role'] ?? null)
+        $authSource = SubmittedText::of($body['auth_source'] ?? User::AUTH_SOURCE_LOCAL);
+        $err = $this->unprocessable(SubmittedText::refusalOf($body, self::TEXT_FIELDS))
+            ?? $this->unprocessable(in_array($authSource, [User::AUTH_SOURCE_LOCAL, User::AUTH_SOURCE_LDAP], true) ? null : self::INVALID_AUTH_SOURCE)
+            ?? $this->rejectUnknownRole($body['role'] ?? null)
             ?? $this->refuseRoleGrant($grants, $body['role'] ?? null, []);
         if ($err !== null) {
             return $err;
@@ -179,7 +194,7 @@ class UsersController extends BaseApiController
         $model->generateAuthKey();
         $err = $this->applyBody($model, $body)
             ?? $this->refuseSuperadminChange($grants, $model, false)
-            ?? $this->applyAuthSourceOnCreate($model, $body, $authSource);
+            ?? $this->applyAuthSourceOnCreate($model, $body, (string)$authSource);
         if ($err !== null) {
             return $err;
         }
@@ -211,22 +226,18 @@ class UsersController extends BaseApiController
      * @param array<string, mixed> $body
      * @return array{error: array{message: string}}|null
      */
-    private function applyAuthSourceOnCreate(
-        User $model,
-        #[\SensitiveParameter] array $body,
-        string $authSource
-    ): ?array {
+    private function applyAuthSourceOnCreate(User $model, #[\SensitiveParameter] array $body, string $authSource): ?array
+    {
         if ($authSource === User::AUTH_SOURCE_LDAP) {
             $model->markAsLdapManaged();
-            $this->applyLdapMetadata($model, $body);
             if (isset($body['password'])) {
                 return $this->error('Password is not accepted for LDAP-backed accounts.', 422);
             }
-            return null;
+            return $this->unprocessable(LdapAccountFields::apply($model, $body));
         }
 
         $model->auth_source = User::AUTH_SOURCE_LOCAL;
-        $password = (string)($body['password'] ?? '');
+        $password = (string)SubmittedText::of($body['password'] ?? null);
         if ($password === '') {
             return $this->error('Password is required.', 422);
         }
@@ -235,23 +246,6 @@ class UsersController extends BaseApiController
         }
         $model->setPassword($password);
         return null;
-    }
-
-    /**
-     * Copy ldap_dn / ldap_uid from request body if present (empty string → null).
-     *
-     * @param array<string, mixed> $body
-     */
-    private function applyLdapMetadata(User $model, #[\SensitiveParameter] array $body): void
-    {
-        if (array_key_exists('ldap_dn', $body)) {
-            $dn = (string)$body['ldap_dn'];
-            $model->ldap_dn = $dn !== '' ? $dn : null;
-        }
-        if (array_key_exists('ldap_uid', $body)) {
-            $uid = (string)$body['ldap_uid'];
-            $model->ldap_uid = $uid !== '' ? $uid : null;
-        }
     }
 
     /**
@@ -264,7 +258,7 @@ class UsersController extends BaseApiController
      */
     private function rejectAuthSourceChange(User $model, #[\SensitiveParameter] array $body): ?array
     {
-        if (array_key_exists('auth_source', $body) && (string)$body['auth_source'] !== $model->auth_source) {
+        if (array_key_exists('auth_source', $body) && SubmittedText::of($body['auth_source']) !== $model->auth_source) {
             return $this->error('auth_source is immutable once the user exists.', 422);
         }
         return null;
@@ -298,18 +292,19 @@ class UsersController extends BaseApiController
      * for PUT /api/v1/users/{id}: 403 without user.update; 404 for a user
      * that does not exist; 403 for a user the caller may not change
      * (UserChangePolicy::refusalOf(), before every other check: CLAUDE.md
-     * security rule 14); 422 for a change of auth_source or a "role" that
-     * names no role of the instance (INVALID_ROLE); 403 for a role the user
-     * does not have and the caller may not assign
-     * (RoleGrantPolicy::refusalOf()); 422 for a "status" that is no whole
-     * number (INVALID_STATUS, applyBody()); 403 for an is_superadmin that
-     * would change the flag, from a caller who is no superadmin
-     * (RoleGrantPolicy::SUPERADMIN_REFUSED); 422 for taking the superadmin
-     * flag from the only active superadmin or deactivating them
-     * (ONLY_SUPERADMIN_DEMOTED, ONLY_SUPERADMIN_DEACTIVATED); 422 for a
-     * password or another field that is not valid, a status other than 0
-     * and 10 included. Each changes nothing: neither the user nor their
-     * roles.
+     * security rule 14); 422 for a field of TEXT_FIELDS that is no text
+     * (SubmittedText::NOT_TEXT), a change of auth_source or an unknown "role"
+     * (INVALID_ROLE); 403 for a role the caller may not assign
+     * (RoleGrantPolicy::refusalOf()); 422 for a new role of an LDAP account
+     * whose roles the directory manages (LdapManagedRoles::REFUSED), a
+     * "status" that is no whole number (INVALID_STATUS), a new username or
+     * email of a bound LDAP account (LdapManagedNames::REFUSED); 403 for an
+     * is_superadmin change by a caller who is no superadmin
+     * (RoleGrantPolicy::SUPERADMIN_REFUSED); 422 for demoting or deactivating
+     * the only active superadmin; 422 for a password, an ldap_uid that is no
+     * objectGUID (LdapGuid::NOT_A_GUID) or is another account's
+     * (User::LDAP_UID_TAKEN), or another field that is not valid. Each
+     * changes nothing: neither the user nor their roles.
      *
      * @return array{data: mixed}|array{error: array{message: string}}
      */
@@ -320,14 +315,18 @@ class UsersController extends BaseApiController
         }
 
         $model = $this->findModel($id);
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $grants = RoleGrantPolicy::forCurrentUser();
         $before = UserPrivileges::of($model);
+        $identityBefore = UserIdentity::of($model);
 
         $err = $this->refuseChange($grants, $model)
+            ?? $this->unprocessable(SubmittedText::refusalOf($body, self::TEXT_FIELDS))
             ?? $this->rejectAuthSourceChange($model, $body)
             ?? $this->rejectUnknownRole($body['role'] ?? null)
-            ?? $this->refuseRoleGrant($grants, $body['role'] ?? null, $before->roles);
+            ?? $this->refuseRoleGrant($grants, $body['role'] ?? null, $before->roles)
+            ?? $this->unprocessable(LdapAccountFields::roleRefusal($model, $body['role'] ?? null, $before->roles));
         if ($err !== null) {
             return $err;
         }
@@ -342,8 +341,9 @@ class UsersController extends BaseApiController
 
         // Allow updating directory metadata only for LDAP-backed accounts.
         // Setting these on a local account would be a confusing no-op.
-        if ($model->isLdap()) {
-            $this->applyLdapMetadata($model, $body);
+        $err = $model->isLdap() ? $this->unprocessable(LdapAccountFields::apply($model, $body)) : null;
+        if ($err !== null) {
+            return $err;
         }
 
         if (!$model->validate()) {
@@ -362,6 +362,8 @@ class UsersController extends BaseApiController
             $model->id,
             null,
             ['username' => $model->username, 'source' => 'api'] + UserPrivileges::of($model)->changesSince($before)
+                + UserIdentity::of($model)->changesSince($identityBefore)
+                + DeactivationRevokesAccessBehavior::auditOf($model)
         );
 
         return $this->success($this->serializeOne($model));
@@ -494,12 +496,20 @@ class UsersController extends BaseApiController
         return $refusal === null ? null : $this->error($refusal, 403);
     }
 
+    /** @return array{error: array{message: string}}|null the 422 of $refusal, or null */
+    private function unprocessable(?string $refusal): ?array
+    {
+        return $refusal === null ? null : $this->error($refusal, 422);
+    }
+
     /**
      * Sets the fields $body holds. A "status" that is no whole number
      * (SubmittedInteger) answers 422 (INVALID_STATUS), and nothing may be
      * saved: the model's rule compares loosely and would take true for 10,
      * and an (int) cast fails on PHP 8.5 for a JSON number beyond the int
-     * range. A whole number goes to the model's rule.
+     * range. A whole number goes to the model's rule. A new username or email
+     * of a bound LDAP account answers 422 (LdapManagedNames::changeRefusal()).
+     * Any other username is trimmed: the sign-in trims the typed name.
      *
      * @param array<string, mixed> $body
      * @return array{error: array{message: string}}|null
@@ -508,7 +518,8 @@ class UsersController extends BaseApiController
     {
         foreach (['username', 'email'] as $field) {
             if (array_key_exists($field, $body)) {
-                $model->$field = (string)$body[$field];
+                $text = (string)SubmittedText::of($body[$field]);
+                $model->$field = $field === 'username' && !LdapManagedNames::apply($model) ? trim($text) : $text;
             }
         }
         if (array_key_exists('status', $body)) {
@@ -521,8 +532,8 @@ class UsersController extends BaseApiController
         if (array_key_exists('is_superadmin', $body)) {
             $model->is_superadmin = (bool)$body['is_superadmin'];
         }
-
-        return null;
+        $refusal = LdapManagedNames::changeRefusal($model);
+        return $refusal === null ? null : $this->error($refusal, 422);
     }
 
     /**

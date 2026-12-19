@@ -562,6 +562,24 @@ mariadb_line_is_older() {
     [ "$major" -lt "$other_major" ] || { [ "$major" -eq "$other_major" ] && [ "$minor" -lt "$other_minor" ]; }
 }
 
+# The override beside the compose file, as a further -f: Compose reads the
+# first of these names by itself only where no -f names the compose file,
+# and an installation the quickstart made from source names
+# docker-compose.prebuilt.yml with -f. It mounts what the operator adds,
+# such as the CA of LDAP_CA_CERT or OUTBOUND_CA_BUNDLE. Up to 2.18.0 an
+# update of such an installation recreated its containers without it.
+# Prints nothing without an override, and never fails (set -e).
+compose_override_args() {
+    local override
+    for override in compose.override.yml compose.override.yaml docker-compose.override.yml docker-compose.override.yaml; do
+        if [ -f "$override" ]; then
+            printf ' -f %s' "$override"
+            return 0
+        fi
+    done
+    return 0
+}
+
 # The compose command of the installation, as the operator types it.
 compose_command() {
     printf '%s' "${COMPOSE_CMD}${COMPOSE_ARGS:+ $COMPOSE_ARGS}"
@@ -1187,6 +1205,7 @@ if [ "$INSTALL_MODE" = "update" ]; then
     if [ "$SOURCE_MODE" = "true" ]; then
         COMPOSE_FILE="docker-compose.prebuilt.yml"
         COMPOSE_ARGS="-f ${COMPOSE_FILE}"
+        COMPOSE_ARGS="${COMPOSE_ARGS}$(compose_override_args)"
     else
         COMPOSE_FILE="docker-compose.yml"
         COMPOSE_ARGS=""
@@ -1431,6 +1450,7 @@ section "Starting containers"
 
 if [ "$COMPOSE_FILE" != "docker-compose.yml" ]; then
     COMPOSE_ARGS="-f ${COMPOSE_FILE}"
+    COMPOSE_ARGS="${COMPOSE_ARGS}$(compose_override_args)"
 else
     COMPOSE_ARGS=""
 fi

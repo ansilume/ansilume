@@ -245,14 +245,14 @@ class DeployRoleComposeTest extends TestCase
             static fn (array $task): string => (string)$task['ansible.builtin.include_tasks'],
             array_filter($this->tasks('tasks/main.yaml'), static fn (array $task): bool => isset($task['ansible.builtin.include_tasks'])),
         ));
-        $this->assertSame(['preflight.yaml', 'system.yaml', 'source.yaml', 'config.yaml', 'stack.yaml', 'healthcheck.yaml'], $includes);
+        $this->assertSame(['validate.yaml', 'preflight.yaml', 'system.yaml', 'source.yaml', 'config.yaml', 'stack.yaml', 'healthcheck.yaml'], $includes);
 
         foreach ($this->tasksBeforeTheSource() as $task) {
             $path = (string)($task['ansible.builtin.file']['path'] ?? '');
             $this->assertStringNotContainsString('{{ ansilume_install_dir }}/', $path, (string)$task['name']);
         }
         $directories = $this->task($this->tasks('tasks/config.yaml'), 'Create Docker configuration subdirectories');
-        $this->assertSame(['docker', 'docker/nginx', 'docker/mysql', 'docker/php'], $directories['loop'] ?? null);
+        $this->assertSame(['docker', 'docker/nginx', 'docker/mysql', 'docker/php', 'docker/ldap'], $directories['loop'] ?? null);
     }
 
     /**

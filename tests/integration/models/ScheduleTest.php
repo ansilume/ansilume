@@ -313,12 +313,17 @@ class ScheduleTest extends DbTestCase
      * number or a boolean from a JSON body) reached CronExpression, which
      * takes ?string, and failed with a TypeError. The string rule reports it.
      *
+     * Regression (yiisoft/yii2 2.0.56): an empty list, which the string rule
+     * skipped as empty up to 2.0.55 and the default rule stored as UTC, is
+     * refused since 2.0.56 as every list is, and gets no next run either.
+     *
      * @return array<string, array{0: mixed}>
      */
     public static function timezoneThatIsNoTextProvider(): array
     {
         return [
             'a list' => [['Europe/Berlin']],
+            'an empty list' => [[]],
             'a number' => [5],
             'a float' => [1.5],
             'true' => [true],
@@ -348,7 +353,7 @@ class ScheduleTest extends DbTestCase
      */
     public static function emptyTimezoneProvider(): array
     {
-        return ['missing' => [null], 'empty' => [''], 'an empty list' => [[]]];
+        return ['missing' => [null], 'empty' => ['']];
     }
 
     #[DataProvider('emptyTimezoneProvider')]

@@ -38,8 +38,6 @@ class TeamScopingTraitTest extends TestCase
             'minus sign' => ['-5', -5],
             'zero' => ['0', 0],
             'zeros' => ['00', 0],
-            // PCRE's $ also matches before a final newline.
-            'trailing newline' => ["112709\n", 112709],
             'int' => [112709, 112709],
             'whole float' => [5.0, 5],
         ];
@@ -66,6 +64,9 @@ class TeamScopingTraitTest extends TestCase
             'null' => [null],
             'leading space' => [' 112709'],
             'trailing space' => ['112709 '],
+            // Regression (yiisoft/yii2 2.0.56): PCRE's $ also matches before a
+            // final newline, so the rule took "112709\n" up to 2.0.55.
+            'trailing newline' => ["112709\n"],
             'leading tab' => ["\t112709"],
             'exponent' => ['1e3'],
             'decimal' => ['12.0'],

@@ -58,8 +58,12 @@ class E2eTotpUserSeeder
 
         // Always (re-)enable TOTP with the known fixture secret so a previous
         // disable-totp run can't leave the seed in an inconsistent state.
+        // enable() works only while TOTP is off, and disable() also forgets
+        // the time step of the last code used, so the spec's code of the
+        // current step signs in after a new seed.
         /** @var TotpService $totp */
         $totp = \Yii::$app->get('totpService');
+        $totp->disable($user);
         $totp->enable($user, self::TOTP_SECRET);
 
         // Clear any leftover rate-limit lockout from prior wrong-code test

@@ -6,7 +6,7 @@ namespace app\jobs;
 
 use app\services\notification\NotificationDeliveryService;
 use yii\base\BaseObject;
-use yii\queue\JobInterface;
+use yii\queue\RetryableJobInterface;
 
 /**
  * The job of the notification queue (notificationQueue), which the
@@ -24,8 +24,13 @@ use yii\queue\JobInterface;
  * ExceptionLogText gives it, and the maintenance run delivers the row
  * later (NotificationDeliveryService::sweep()).
  */
-final class DeliverNotificationJob extends BaseObject implements JobInterface
+final class DeliverNotificationJob extends BaseObject implements RetryableJobInterface
 {
+    use RedeliveredJobRunsAgain;
+
+    /** The queue component the job is pushed to (RedeliveredJobRunsAgain). */
+    public const QUEUE = 'notificationQueue';
+
     /** The ID of the notification delivery (notification_delivery.id). */
     public int $deliveryId = 0;
 

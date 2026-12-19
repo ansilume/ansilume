@@ -67,6 +67,12 @@
       + (ansilume_compose_overrides.results | selectattr('stat.exists') | map(attribute='item') | list)[:1] }}
   tags: [always]
 
+# Before anything changes on the host: the settings that .env, which the role
+# writes anew at every run, cannot hold.
+- name: Validate the settings of .env
+  ansible.builtin.include_tasks: validate.yaml
+  tags: [validate]
+
 - name: Verify Docker is installed
   ansible.builtin.include_tasks: preflight.yaml
   tags: [preflight]

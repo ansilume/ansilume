@@ -83,6 +83,7 @@ class RolesController extends BaseApiController
         }
 
         $form = new RoleForm();
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $this->applyBody($form, $body);
 
@@ -121,6 +122,7 @@ class RolesController extends BaseApiController
         }
 
         $form = new RoleForm();
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $this->applyBody($form, $body);
 

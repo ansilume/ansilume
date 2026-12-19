@@ -27,6 +27,10 @@ class AuditLog extends ActiveRecord
     public const ACTION_USER_LOGIN = 'user.login';
     public const ACTION_USER_LOGOUT = 'user.logout';
     public const ACTION_USER_LOGIN_FAILED = 'user.login.failed';
+    /** A sign-in refused by the throttle of failed sign-ins (LoginRateLimiter) before any password check. */
+    public const ACTION_USER_LOGIN_THROTTLED = 'user.login.throttled';
+    /** Counters of the sign-in throttle cleared by `php yii login/unthrottle` (LoginController). */
+    public const ACTION_USER_LOGIN_UNTHROTTLED = 'user.login.unthrottled';
     public const ACTION_USER_CREATED = 'user.created';
     public const ACTION_USER_UPDATED = 'user.updated';
     public const ACTION_USER_DELETED = 'user.deleted';
@@ -187,6 +191,17 @@ class AuditLog extends ActiveRecord
     public const ACTION_LDAP_LOGIN_FAILED = 'ldap.login.failed';
     public const ACTION_LDAP_ROLES_CHANGED = 'ldap.user.roles_changed';
     public const ACTION_LDAP_TEST_PERFORMED = 'ldap.test.performed';
+    /**
+     * A directory entry whose username is that of an LDAP account with another
+     * LDAP UID: the account is not taken over (LdapUserProvisioner::UID_CONFLICT).
+     */
+    public const ACTION_LDAP_UID_MISMATCH = 'ldap.user.uid_mismatch';
+    /**
+     * ldap/sync stopped before it changed anything: it would have disabled
+     * more of the active LDAP accounts as missing than
+     * LDAP_SYNC_MAX_MISSING_PERCENT allows (LdapSyncPlan::GUARD_REFUSED).
+     */
+    public const ACTION_LDAP_SYNC_REFUSED = 'ldap.sync.refused';
 
     public static function tableName(): string
     {

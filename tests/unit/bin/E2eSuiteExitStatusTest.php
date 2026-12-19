@@ -84,6 +84,29 @@ class E2eSuiteExitStatusTest extends TestCase
         $this->assertSame(0, $status, $output);
     }
 
+    /**
+     * Regression (release gate of 2026-12-19): the counts were the last
+     * "N passed", "N failed" and "N skipped" anywhere in the output, so the
+     * list reporter's line of a test whose title holds "5 failed" (ldap/
+     * sign-in-throttle.spec.ts: "after 5 failed sign-ins …") failed a run
+     * that passed. Only the summary's lines count: a number at the start of
+     * the line.
+     */
+    public function testRegressionATestTitleWithACountIsNoSummaryLine(): void
+    {
+        $title = "  ✓  12 [admin] › tests/ldap/sign-in-throttle.spec.ts:41:3 › Sign-in throttling › regression: after 5 failed sign-ins"
+            . " the right password is refused, and 3 passed and 7 skipped are no counts (2.1s)\n";
+        [$status, $output] = $this->runSuite(['run' => [0, 'Running 1232 tests using 1 worker' . "\n" . $title . self::SUMMARY]]);
+
+        $this->assertStringContainsString("✔  Playwright E2E passed (910 tests, 322 skipped)\n", $output);
+        $this->assertSame(0, $status, $output);
+
+        [$status, $output] = $this->runSuite(['run' => [1, $title . "  2 failed\n" . self::SUMMARY]]);
+
+        $this->assertStringContainsString("✘  Playwright E2E: 910 passed, 2 failed, 322 skipped (exit 1)\n", $output);
+        $this->assertSame(1, $status, $output);
+    }
+
     #[DataProvider('runThatDidNotPassProvider')]
     public function testRegressionARunThatEndedWithAnErrorFailsByItsExitCode(int $exitCode, string $output, string $reported): void
     {

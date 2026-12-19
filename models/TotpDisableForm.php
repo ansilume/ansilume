@@ -9,10 +9,16 @@ use yii\base\Model;
 
 /**
  * Form model for disabling TOTP 2FA.
- * Requires a valid TOTP code or recovery code to confirm.
+ * Requires a valid TOTP code or recovery code to confirm. A TOTP code is
+ * used up as on the sign-in (TotpService::acceptCode()): the code that
+ * signed in does not disable TOTP.
  */
 class TotpDisableForm extends Model
 {
+    public const INVALID_CODE = 'Invalid code. Enter a current authenticator code or a valid recovery code.';
+
+    public const NOT_CONFIGURED = 'Two-factor authentication is not configured.';
+
     public string $code = '';
 
     private User $_user;
@@ -46,16 +52,15 @@ class TotpDisableForm extends Model
         /** @var TotpService $totp */
         $totp = \Yii::$app->get('totpService');
 
-        $secret = $totp->getUserSecret($this->_user);
-        if ($secret === null) {
-            $this->addError($attribute, 'Two-factor authentication is not configured.');
+        if ($totp->getUserSecret($this->_user) === null) {
+            $this->addError($attribute, self::NOT_CONFIGURED);
             return;
         }
 
         $code = trim($this->code);
 
-        // Try TOTP code (6 digits)
-        if (preg_match('/^\d{6}$/', $code) && $totp->verifyCode($secret, $code)) {
+        // Try TOTP code (6 digits), once per time step
+        if ($totp->acceptCode($this->_user, $code)) {
             return;
         }
 
@@ -64,7 +69,7 @@ class TotpDisableForm extends Model
             return;
         }
 
-        $this->addError($attribute, 'Invalid code. Enter a current authenticator code or a valid recovery code.');
+        $this->addError($attribute, self::INVALID_CODE);
     }
 
     /**

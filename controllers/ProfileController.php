@@ -19,6 +19,9 @@ use yii\web\Response;
  */
 class ProfileController extends BaseController
 {
+    /** The setup of TOTP opened, or confirmed, while TOTP is on. */
+    public const TOTP_ALREADY_ENABLED = 'Two-factor authentication is already enabled.';
+
     /**
      * @return array<int, array<string, mixed>>
      */
@@ -148,7 +151,7 @@ class ProfileController extends BaseController
         $user = \Yii::$app->user->identity;
 
         if ($user->totp_enabled) {
-            $this->session()->setFlash('info', 'Two-factor authentication is already enabled.');
+            $this->session()->setFlash('info', self::TOTP_ALREADY_ENABLED);
             return $this->redirect(['security']);
         }
 
@@ -200,6 +203,12 @@ class ProfileController extends BaseController
 
             // Clear the setup session
             $session->remove('totp_setup_secret');
+
+            if ($recoveryCodes === null) {
+                // Another request enabled TOTP meanwhile and showed its recovery codes.
+                $this->session()->setFlash('info', self::TOTP_ALREADY_ENABLED);
+                return $this->redirect(['security']);
+            }
 
             \Yii::$app->get('auditService')->log(
                 AuditLog::ACTION_MFA_ENABLED,

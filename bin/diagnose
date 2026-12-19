@@ -275,6 +275,42 @@ summarize_notifications() {
     fi
 }
 
+# Reports the line of the LDAP sync probe (LDAP_SYNC_PROBE_PHP):
+# "ldap_sync|off|" while LDAP is disabled, else "ldap_sync|<ok or warn>|<text>"
+# as app\services\ldap\LdapSyncStatus::assess() judges the runs that
+# ldap/sync recorded: a warning when none succeeded, the last success is
+# more than 25 hours old or the last run failed. Offboarding depends on that
+# run. A probe that printed nothing could not check (no table before the
+# migrations ran). Sets ldap_sync_problem for the summary.
+report_ldap_sync() {
+    local kind level text seen=false
+    ldap_sync_problem=""
+    while IFS='|' read -r kind level text; do
+        if [ "$kind" != "ldap_sync" ]; then
+            continue
+        fi
+        seen=true
+        case "$level" in
+            off) info "LDAP is disabled: no ldap/sync to check" ;;
+            ok) ok "$text" ;;
+            *)
+                warn "$text"
+                ldap_sync_problem=$text ;;
+        esac
+    done
+    if [ "$seen" = false ]; then
+        warn "Could not check when ldap/sync last succeeded"
+    fi
+}
+
+# The line of the Diagnosis Summary for what report_ldap_sync() found: a
+# warning, as the stack itself may be healthy.
+summarize_ldap_sync() {
+    if [ -n "${ldap_sync_problem:-}" ]; then
+        warn "ldap-sync: ${ldap_sync_problem} (see LDAP Sync)"
+    fi
+}
+
 # Succeeds when the app container ($app_container) loads
 # vendor/autoload.php. The probe's output is captured before grep reads it:
 # under pipefail, `docker exec … | grep -q ok` failed whenever grep had
@@ -433,6 +469,20 @@ NOTIFICATION_PROBE_PHP='
         }
     }
     echo "templates|", count($templates), "\n";
+'
+
+# The LDAP sync probe, for report_ldap_sync(): whether LDAP is enabled and,
+# if so, what LdapSyncStatus::assess() makes of the runs ldap/sync
+# recorded. Its texts hold no "|". It holds no single quote, which would end
+# the shell string (tests/integration/bin/DiagnoseLdapSyncProbeTest.php runs
+# it).
+LDAP_SYNC_PROBE_PHP='
+    if (empty($app->params["ldap"]["enabled"])) {
+        echo "ldap_sync|off|\n";
+    } else {
+        $ldapSync = app\services\ldap\LdapSyncStatus::assess((new app\services\ldap\LdapSyncStatus($app->db))->read(), time());
+        echo "ldap_sync|", $ldapSync["level"], "|", $ldapSync["text"], "\n";
+    }
 '
 
 # ── Preamble ─────────────────────────────────────────────────────────────────
@@ -1116,6 +1166,22 @@ if [ -n "$app_container" ]; then
     report_notifications <<< "$notification_output"
 fi
 
+# ── 10d3. LDAP sync ─────────────────────────────────────────────────────────
+# When ldap/sync last succeeded, while LDAP is enabled: between two runs an
+# account the directory disabled or no longer has keeps its sessions and
+# API tokens.
+
+ldap_sync_problem=""
+if [ -n "$app_container" ]; then
+    section "LDAP Sync"
+
+    ldap_sync_output=$(docker exec -u www-data "$app_container" php -r "
+        ${PHP_BOOT}
+        ${LDAP_SYNC_PROBE_PHP}
+    " 2>/dev/null || true)
+    report_ldap_sync <<< "$ldap_sync_output"
+fi
+
 # ── 10e. HTTP reachability from the host ────────────────────────────────────
 # Everything above checks the stack from the inside; this section checks what
 # an operator actually experiences via the published port.
@@ -1349,6 +1415,9 @@ if [ -n "$app_container" ]; then
 
     # What the Notifications section found
     summarize_notifications
+
+    # What the LDAP Sync section found
+    summarize_ldap_sync
 fi
 
 # What Image Versions found about the bundled MariaDB: a warning, as the

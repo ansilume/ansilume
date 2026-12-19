@@ -7,9 +7,11 @@ namespace app\tests\integration\controllers\api\v1;
 use app\controllers\api\v1\LdapController;
 use app\models\AuditLog;
 use app\models\User;
+use app\services\ldap\AdBindRefusal;
 use app\services\ldap\FakeLdapClient;
 use app\services\ldap\LdapConfig;
 use app\services\ldap\LdapService;
+use app\services\ldap\PhpLdapClient;
 use app\tests\integration\controllers\WebControllerTestCase;
 
 /**
@@ -72,7 +74,11 @@ class OpenApiLdapContractTest extends WebControllerTestCase
         $this->assertSame(
             'True when the directory has the user and, with a `password`, the password is right. False otherwise, with `error` saying why, such as the error of a failed service bind. Without a `password`, `'
                 . LdapService::USER_NOT_FOUND . '` means that the user search ran and found no entry; a user search or a group search that fails answers that failure instead, such as `User search failed: No such object` or `Group search failed: Operations error`. With a `password`, a wrong one answers `'
-                . self::WRONG_PASSWORD . '`, a user search that finds no entry or fails answers `' . LdapService::USER_NOT_FOUND . '`, and a failed group search answers the user as found, without groups.',
+                . self::WRONG_PASSWORD . '`, or the reason Active Directory gives, such as `' . sprintf(LdapService::USER_BIND_FAILED, AdBindRefusal::ACCOUNT_DISABLED)
+                . '`; a user search that finds no entry answers `' . LdapService::USER_NOT_FOUND . '`, one that fails or matches more than one entry answers that failure; a computer account answers `'
+                . LdapService::COMPUTER_ACCOUNT . '`; a bind the connection broke or timed out answers `' . rtrim((string)strstr(PhpLdapClient::USER_BIND_NO_VERDICT, '%s', true))
+                . ' …`, as the password may be right; an account whose sign-ins are throttled answers `' . LdapService::ACCOUNT_THROTTLED
+                . '` without a bind; and a failed group search answers that failure, as the sign-in is refused then.',
             $this->specText(['components', 'schemas', 'LdapDiagnosticResult', 'properties', 'user', 'properties', 'found', 'description'])
         );
         $this->assertSame(
@@ -92,10 +98,47 @@ class OpenApiLdapContractTest extends WebControllerTestCase
         $this->assertFalse($this->lastTestEntry()['user_found'] ?? null, 'The audit entry records user_found: false.');
 
         $this->assertSame(['found' => false, 'error' => self::WRONG_PASSWORD], $this->lookup(['username' => 'jdoe', 'password' => 'wrong']), 'A wrong password.');
-        $this->assertSame(['found' => false, 'error' => LdapService::USER_NOT_FOUND], $this->lookup(['username' => 'jdoe', 'password' => 'right'], 'failSearch'), 'A failed user search, with a password.');
-        $signIn = $this->lookup(['username' => 'jdoe', 'password' => 'right'], 'failGroupSearch');
-        $this->assertTrue($signIn['found'] ?? null, 'A failed group search, with a password: found.');
-        $this->assertSame([], $signIn['groups'] ?? null, 'Without groups.');
+        // regression (ID-AMBIG): up to 2.18.0 a failed user search answered
+        // User not found in directory. with a password, as did a search that
+        // matched two entries, so the operator looked for a missing user.
+        $this->assertSame(['found' => false, 'error' => FakeLdapClient::SEARCH_FAILURE], $this->lookup(['username' => 'jdoe', 'password' => 'right'], 'failSearch'), 'A failed user search, with a password.');
+        $this->assertSame(['found' => false, 'error' => LdapService::USER_NOT_FOUND], $this->lookup(['username' => 'ghost', 'password' => 'right']), 'A user the directory does not have, with a password.');
+        // regression (GR-F02): up to 2.18.0 a failed group search answered
+        // the user as found, without groups, as the sign-in took it: the
+        // sign-in revoked every mapped role. It is refused now.
+        $this->assertSame(
+            ['found' => false, 'error' => FakeLdapClient::GROUP_SEARCH_FAILURE],
+            $this->lookup(['username' => 'jdoe', 'password' => 'right'], 'failGroupSearch'),
+            'A failed group search, with a password.'
+        );
+    }
+
+    /**
+     * regression (GR-F03, GR-F06, GR-F07): the answer names each group's DN,
+     * whether the directory manages the roles, the group search base and
+     * what the role mapping says; the spec lists exactly the fields the API
+     * answers.
+     */
+    public function testTheConnectionAndTheUserAreTheDocumentedFields(): void
+    {
+        $user = $this->lookup(['username' => 'jdoe']);
+        $this->assertSame(['cn=Admins,dc=test'], $user['group_dns'] ?? null);
+        $this->assertTrue($user['roles_managed'] ?? null);
+        $userSchema = $this->dig($this->schema('LdapDiagnosticResult'), ['properties', 'user', 'properties'], 'LdapDiagnosticResult.user');
+        $this->assertIsArray($userSchema);
+        unset($userSchema['error']);
+        $this->assertMatchesProperties($userSchema, $user, 'LdapDiagnosticResult.user (found)');
+
+        $connection = (new LdapController('admin/ldap', $this->app()))->actionTest()['data']['connection'] ?? null;
+        $this->assertIsArray($connection);
+        $connectionSchema = $this->dig($this->schema('LdapDiagnosticResult'), ['properties', 'connection', 'properties'], 'LdapDiagnosticResult.connection');
+        $this->assertIsArray($connectionSchema);
+        $this->assertMatchesProperties($connectionSchema, $connection, 'LdapDiagnosticResult.connection');
+        $mappingSchema = $this->dig($connectionSchema, ['role_mapping', 'properties'], 'role_mapping');
+        $this->assertIsArray($mappingSchema);
+        $this->assertMatchesProperties($mappingSchema, $connection['role_mapping'], 'LdapDiagnosticResult.connection.role_mapping');
+        $this->assertSame('dc=test', $connection['group_base_dn']);
+        $this->assertSame(['groups' => 1, 'managed' => true, 'default_role' => '', 'error' => null, 'missing_keys' => []], array_diff_key($connection['role_mapping'], ['warnings' => true]));
     }
 
     /**

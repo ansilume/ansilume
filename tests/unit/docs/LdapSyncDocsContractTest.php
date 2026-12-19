@@ -6,6 +6,7 @@ namespace app\tests\unit\docs;
 
 use app\commands\LdapController;
 use app\models\AuditLog;
+use app\services\ldap\LdapErrorText;
 use app\services\ldap\LdapService;
 use app\services\ldap\PhpLdapClient;
 use PHPUnit\Framework\TestCase;
@@ -58,8 +59,8 @@ class LdapSyncDocsContractTest extends TestCase
     {
         $guide = $this->flat(self::LDAP, '## Console commands');
         $expected = [
-            'Reconcile every LDAP-backed user with the directory. Updates attributes and roles, disables accounts whose user search finds no entry, and re-enables the ones it disabled once it finds them again; an account deactivated in Ansilume stays inactive. A lookup that fails changes nothing.',
-            'Only a user search that runs and finds no entry disables an account.',
+            'Reconcile every LDAP-backed user with the directory. Updates attributes and roles, disables accounts whose user search finds no entry and accounts Active Directory disabled or let expire, and re-enables the ones it disabled once it finds them again; an account deactivated in Ansilume stays inactive. A lookup that fails changes nothing.',
+            'A user search that runs and finds no entry disables an account',
             'A lookup that fails says nothing about the user, so `ldap/sync` leaves that account, its roles and its API tokens as they are, prints `'
                 . $this->line(sprintf(LdapController::SYNC_LOOKUP_FAILED, '<username>', '<reason>'))
                 . '` and counts it under `errors`: a user or group search that fails or does not run to the end (a referral to another server, a size limit), and a user search that matches more than one entry.',
@@ -67,10 +68,13 @@ class LdapSyncDocsContractTest extends TestCase
                 . strtr($this->line(LdapController::SYNC_BIND_FAILED), ['%s' => '<reason>', '%d' => '<n>']) . '`',
             'LDAP that is enabled without a host or base DN stops it before the first user: `' . $this->line(LdapController::SYNC_NOT_USABLE) . '`',
             'The command exits with `' . ExitCode::OK . '` when it counted no error, with `' . ExitCode::UNSPECIFIED_ERROR
-                . '` when it counted one (a failed lookup or service bind, or an account it could not update), and with `' . ExitCode::CONFIG
-                . '` when LDAP is enabled but not fully configured; with `LDAP_ENABLED=false` it prints `[ldap] LDAP is disabled — nothing to sync.` and exits with `0`.',
+                . '` when it counted one (a failed lookup or service bind, or an account it could not update) or stopped or alerted (the limit above; a run that disabled the last active superadmin prints `'
+                . $this->line(LdapController::SYNC_NO_SUPERADMIN_LEFT) . '`), and with `' . ExitCode::CONFIG
+                . '` when LDAP is enabled but not fully configured; with `LDAP_ENABLED=false` it prints `[ldap] LDAP is disabled — nothing to sync.` and exits with `0`, unless active LDAP accounts exist: then it prints `'
+                . strtr($this->line(LdapController::SYNC_DISABLED_WITH_ACCOUNTS), ['%d' => '<n>']) . '` and exits with `' . ExitCode::CONFIG . '`',
             '`--dry-run` takes the same paths and changes nothing.',
-            'Make a non-zero exit alert someone: cron itself only mails what a job prints, and the entry below writes that to a log (see [troubleshooting.md](troubleshooting.md#ldapsync-fails-a-lookup-or-the-service-bind-failed)).',
+            'Make a non-zero exit alert someone. Cron mails what a job prints to `MAILTO`, and nothing when it prints nothing; a line that sends the output to a log (`>> ldap-sync.log 2>&1`) never alerts.',
+            '[troubleshooting.md](troubleshooting.md#ldapsync-fails-a-lookup-or-the-service-bind-failed)',
         ];
         foreach ($expected as $phrase) {
             $this->assertMentions($phrase, $guide, 'The console commands of ldap.md');
@@ -89,15 +93,15 @@ class LdapSyncDocsContractTest extends TestCase
             $this->assertMentions($row, $lifecycle, 'The lifecycle table of ldap.md');
         }
         $this->assertMentions(
-            '- [ ] `ldap/sync` is scheduled in cron for the lifecycle reconciliation, and a non-zero exit code alerts someone.',
+            '- [ ] `ldap/sync` is scheduled in cron for the lifecycle reconciliation, as often as offboarding needs, and a non-zero exit code alerts someone (the script of [Console commands](#console-commands) mails its output; a line that only appends to a log does not).',
             $this->flat(self::LDAP, '## Operational checklist'),
             'The checklist of ldap.md'
         );
 
         $sync = $this->source('commands/LdapController.php');
-        $this->assertStringContainsString("return \$counts['errors'] === 0 ? ExitCode::OK : ExitCode::UNSPECIFIED_ERROR;", $sync, 'Any error counted makes the exit code 1.');
+        $this->assertStringContainsString("return \$counts['errors'] === 0 && \$alerts === [] ? ExitCode::OK : ExitCode::UNSPECIFIED_ERROR;", $sync, 'Any error counted or alert makes the exit code 1.');
         $this->assertStringContainsString('$this->stderr("[ldap] LDAP is disabled — nothing to sync.\n");' . "\n            return ExitCode::OK;", $sync);
-        $this->assertStringContainsString("\$this->stderr(\"  - {\$username}: provisionOrUpdate failed\\n\");\n            \$counts['errors']++;", $sync, 'An account it could not update is an error.');
+        $this->assertStringContainsString("\$this->stderr(sprintf(self::SYNC_USER_FAILED, \$username, (string)\$prov->getLastRefusal()));\n            \$counts['errors']++;", $sync, 'An account it could not update is an error.');
         $this->assertStringContainsString("if (\$this->dryRun) {\n            \$counts['disabled']++;\n            return;", $sync, 'A dry run disables nobody.');
     }
 
@@ -131,7 +135,7 @@ class LdapSyncDocsContractTest extends TestCase
             $this->assertMentions($phrase, $item, 'The ldap/sync item of updating.md');
         }
         $this->assertStringContainsString("\$this->captureError('Service account bind failed');", $this->source('services/ldap/PhpLdapClient.php'), 'The error of a failed service bind.');
-        $this->assertStringContainsString("\$this->lastError = \$context . ': ' . \$detail;", $this->source('services/ldap/PhpLdapClient.php'), 'The directory\'s error follows the context.');
+        $this->assertStringContainsString("\$text = \$context . ': ' . \$error;", $this->source('services/ldap/LdapErrorText.php'), 'The directory\'s error follows the context.');
 
         $fixes = $this->between($section, '**Fixes that change behaviour:**', '**API contract change:**');
         $fix = [
@@ -191,7 +195,7 @@ class LdapSyncDocsContractTest extends TestCase
         $expected = [
             '**Symptom:** `php yii ldap/sync` exits with `' . ExitCode::UNSPECIFIED_ERROR . '` and prints, for a user, `'
                 . $this->line(sprintf(LdapController::SYNC_LOOKUP_FAILED, 'jdoe', self::SEARCH_ERROR)) . '`, or stops with `'
-                . $this->line(sprintf(LdapController::SYNC_BIND_FAILED, self::BIND_ERROR, 12)) . '`; or it exits with `' . ExitCode::CONFIG . '` and prints `'
+                . $this->line(sprintf(LdapController::SYNC_BIND_FAILED, self::BIND_ERROR . '; hint: ' . strstr(LdapErrorText::HINT_UNREACHABLE, ': ', true) . ': …', 12)) . '`; or it exits with `' . ExitCode::CONFIG . '` and prints `'
                 . $this->line(LdapController::SYNC_NOT_USABLE) . '`',
             '**Cause:** The directory could not be read, or LDAP is enabled without a host or base DN, so `ldap/sync` left those accounts, their roles and their API tokens as they are: a lookup that fails says nothing about the user.',
             'Up to 2.10.1 such a run deactivated the accounts (see [updating.md](updating.md#' . WorkflowStepsUpdateDocsContractTest::SECTION_ANCHOR . '), **ldap/sync and a directory that cannot be read**).',

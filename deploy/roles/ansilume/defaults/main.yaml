@@ -184,6 +184,101 @@ ansilume_sender_email: "noreply@ansilume.local"
 # TLS verification is always on.
 ansilume_outbound_ca_bundle: ""
 
+# -- Sign-in ------------------------------------------------------------------
+
+# TRUSTED_PROXIES: the reverse proxies in front of the bundled nginx whose
+# X-Forwarded-For names the client, as comma-separated IP addresses or CIDR
+# ranges (docs/ldap.md, "Client addresses behind a proxy"). Without it every
+# client behind a proxy has the proxy's address, and LOGIN_MAX_FAILURES_PER_IP
+# (100) wrong passwords from anyone throttle every sign-in, the local
+# superadmin's too. List only addresses no one but the proxy connects from.
+# Empty: no forwarding header is believed.
+ansilume_trusted_proxies: ""
+
+# The sign-in throttle (docs/ldap.md, "Throttling"), local and LDAP sign-ins
+# alike; 0 turns a limit off. LOGIN_MAX_FAILURES: attempts of one username
+# (of a local account's name: per client address), and of one directory
+# account whatever name was typed for it, per window.
+# With LDAP keep it at most half the lowest account lockout threshold of
+# your Active Directory (the domain's and every fine-grained password
+# policy's), and LOGIN_FAILURE_WINDOW (seconds, from the last attempt)
+# longer than its lockout counter reset time. LOGIN_MAX_FAILURES_PER_IP:
+# failed sign-ins of one client address per window.
+ansilume_login_max_failures: 5
+ansilume_login_max_failures_per_ip: 100
+ansilume_login_failure_window: 900
+
+# -- LDAP / Active Directory (optional) --------------------------------------
+
+# The LDAP_* settings of .env (docs/ldap.md, .env.prod.example). The role
+# writes .env anew at every run, so set LDAP here, never in .env by hand:
+# a hand-made change is gone at the next run. The defaults are Ansilume's
+# own: LDAP off. Each value is written in single quotes, so a value may hold
+# blanks, $, # and %1$s; the role refuses a value with a single quote, a
+# line break or a backslash at its end, which .env cannot hold.
+ansilume_ldap_enabled: false
+# One or more domain controllers: a string, blanks or commas between them,
+# or a list (written with blanks between).
+ansilume_ldap_host: ""
+ansilume_ldap_port: 389
+# none, starttls or ldaps. none sends every password in clear text: set
+# starttls or ldaps before you enable LDAP.
+ansilume_ldap_encryption: none
+ansilume_ldap_verify_peer: true
+# LDAP_CA_CERT: the CA that issued the directory's certificate, unless the
+# system CAs of the image know it (docs/ldap.md, "TLS and the CA of your
+# directory"). ansilume_ldap_ca_cert_file is a PEM file on the Ansible
+# controller: the role copies it to docker/ldap/ca.pem in the install
+# directory (mode 0644, as the PHP processes read it as www-data; a CA
+# certificate is no secret), mounts it read-only at /etc/ssl/ldap/ca.pem
+# into the app, queue-worker, notification-worker and schedule-runner, and
+# sets LDAP_CA_CERT to that path. ansilume_ldap_ca_cert names a file inside
+# the containers instead, one an override of yours mounts; set one of them.
+ansilume_ldap_ca_cert_file: ""
+ansilume_ldap_ca_cert: ""
+ansilume_ldap_timeout: 5
+ansilume_ldap_base_dn: ""
+# The read-only service account. Keep the password in Ansible Vault
+# (ansilume_ldap_bind_password: "{{ vault_ldap_bind_password }}"), or name a
+# file inside the containers that holds it with
+# ansilume_ldap_bind_password_file (mounted by an override of yours); set
+# one of them.
+ansilume_ldap_bind_dn: ""
+ansilume_ldap_bind_password: ""
+ansilume_ldap_bind_password_file: ""
+ansilume_ldap_user_filter: "(&(objectCategory=person)(objectClass=user)(sAMAccountName=%s))"
+ansilume_ldap_attr_username: sAMAccountName
+ansilume_ldap_attr_email: mail
+ansilume_ldap_attr_display_name: displayName
+ansilume_ldap_attr_uid: objectGUID
+ansilume_ldap_group_filter: "(&(objectClass=group)(member=%s))"
+ansilume_ldap_group_name_attr: cn
+ansilume_ldap_group_base_dn: ""
+# LDAP_ROLE_MAPPING as a mapping from group DNs (recommended) or names to
+# Ansilume roles, written as JSON; {} leaves the roles of LDAP users to
+# Ansilume. Example:
+#   ansilume_ldap_role_mapping:
+#     "CN=Ansilume Admins,OU=Groups,DC=corp,DC=example,DC=com": admin
+#     "CN=Ansilume Operators,OU=Groups,DC=corp,DC=example,DC=com": operator
+ansilume_ldap_role_mapping: {}
+ansilume_ldap_default_role: ""
+ansilume_ldap_auto_provision: true
+ansilume_ldap_sync_max_missing_percent: 20
+ansilume_ldap_sync_max_role_removal_percent: 50
+
+# -- Further settings of .env ------------------------------------------------
+
+# Settings of .env.prod.example that the role has no variable of
+# (SESSION_COOKIE_SECURE, SESSION_TIMEOUT, RUNNER_TRUSTED_NETWORKS, the
+# ARTIFACT_*, JOB_* and MAINTENANCE_* limits …), as a mapping from the key to
+# its value, written at the end of .env in single quotes, such as
+#   ansilume_extra_env:
+#     SESSION_COOKIE_SECURE: true
+#     RUNNER_TRUSTED_NETWORKS: "127.0.0.0/8,172.16.0.0/12"
+# A key the role writes itself is refused: set its variable instead. Keep
+# secrets in Ansible Vault.
+ansilume_extra_env: {}
+
 # -- Audit / SIEM ------------------------------------------------------------
 
 # Forward audit log events to syslog (works with Promtail/Loki, Splunk syslog

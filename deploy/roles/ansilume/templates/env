@@ -1,5 +1,10 @@
 # {{ ansible_managed }}
-# Ansilume production environment — do not edit manually.
+# Ansilume production environment — do not edit manually: the role writes it
+# anew at every run. Set what it does not cover with ansilume_extra_env.
+{# A value in single quotes, which phpdotenv and Compose both keep as it is
+   ($, #, blanks, %1$s). tasks/validate.yaml refuses what single quotes
+   cannot hold: a single quote, a line break, a backslash at the end. #}
+{% macro quoted(value) %}'{{ (value | ternary('true', 'false')) if value is boolean else value }}'{% endmacro %}
 
 # Compose: the file and project the role deploys, for docker compose run by
 # hand in this directory too. In a git checkout, Compose would otherwise pick
@@ -63,6 +68,40 @@ SENDER_EMAIL={{ ansilume_sender_email }}
 # Outbound HTTP: CAs to trust on top of the system's (notification channels, outbound webhooks)
 OUTBOUND_CA_BUNDLE={{ ansilume_outbound_ca_bundle }}
 
+# Sign-in: the reverse proxies whose X-Forwarded-For names the client, and
+# the throttle (docs/ldap.md, "Throttling")
+TRUSTED_PROXIES={{ quoted(ansilume_trusted_proxies) }}
+LOGIN_MAX_FAILURES={{ quoted(ansilume_login_max_failures) }}
+LOGIN_MAX_FAILURES_PER_IP={{ quoted(ansilume_login_max_failures_per_ip) }}
+LOGIN_FAILURE_WINDOW={{ quoted(ansilume_login_failure_window) }}
+
+# LDAP / Active Directory (docs/ldap.md)
+LDAP_ENABLED={{ quoted(ansilume_ldap_enabled) }}
+LDAP_HOST={{ quoted(ansilume_ldap_host if ansilume_ldap_host is string else ansilume_ldap_host | join(' ')) }}
+LDAP_PORT={{ quoted(ansilume_ldap_port) }}
+LDAP_ENCRYPTION={{ quoted(ansilume_ldap_encryption) }}
+LDAP_VERIFY_PEER={{ quoted(ansilume_ldap_verify_peer) }}
+LDAP_CA_CERT={{ quoted('/etc/ssl/ldap/ca.pem' if ansilume_ldap_ca_cert_file | length > 0 else ansilume_ldap_ca_cert) }}
+LDAP_TIMEOUT={{ quoted(ansilume_ldap_timeout) }}
+LDAP_BASE_DN={{ quoted(ansilume_ldap_base_dn) }}
+LDAP_BIND_DN={{ quoted(ansilume_ldap_bind_dn) }}
+LDAP_BIND_PASSWORD={{ quoted(ansilume_ldap_bind_password) }}
+LDAP_BIND_PASSWORD_FILE={{ quoted(ansilume_ldap_bind_password_file) }}
+LDAP_USER_FILTER={{ quoted(ansilume_ldap_user_filter) }}
+LDAP_ATTR_USERNAME={{ quoted(ansilume_ldap_attr_username) }}
+LDAP_ATTR_EMAIL={{ quoted(ansilume_ldap_attr_email) }}
+LDAP_ATTR_DISPLAY_NAME={{ quoted(ansilume_ldap_attr_display_name) }}
+LDAP_ATTR_UID={{ quoted(ansilume_ldap_attr_uid) }}
+LDAP_GROUP_FILTER={{ quoted(ansilume_ldap_group_filter) }}
+LDAP_GROUP_NAME_ATTR={{ quoted(ansilume_ldap_group_name_attr) }}
+LDAP_GROUP_BASE_DN={{ quoted(ansilume_ldap_group_base_dn) }}
+{# JSON, with each single quote as \u0027, which JSON reads as one. #}
+LDAP_ROLE_MAPPING={{ quoted(('' if not ansilume_ldap_role_mapping else ansilume_ldap_role_mapping if ansilume_ldap_role_mapping is string else ansilume_ldap_role_mapping | to_json) | replace("'", '\\u0027')) }}
+LDAP_DEFAULT_ROLE={{ quoted(ansilume_ldap_default_role) }}
+LDAP_AUTO_PROVISION={{ quoted(ansilume_ldap_auto_provision) }}
+LDAP_SYNC_MAX_MISSING_PERCENT={{ quoted(ansilume_ldap_sync_max_missing_percent) }}
+LDAP_SYNC_MAX_ROLE_REMOVAL_PERCENT={{ quoted(ansilume_ldap_sync_max_role_removal_percent) }}
+
 # Artifacts
 ARTIFACT_MAX_FILE_SIZE={{ ansilume_artifact_max_file_size }}
 
@@ -74,3 +113,10 @@ AUDIT_SYSLOG_FACILITY={{ ansilume_audit_syslog_facility }}
 # Container UID/GID
 UID={{ ansilume_uid }}
 GID={{ ansilume_gid }}
+{% if ansilume_extra_env | length > 0 %}
+
+# Further settings (ansilume_extra_env)
+{% for key, value in ansilume_extra_env.items() %}
+{{ key }}={{ quoted(value) }}
+{% endfor %}
+{% endif %}

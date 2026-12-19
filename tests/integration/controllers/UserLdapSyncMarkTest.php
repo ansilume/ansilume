@@ -70,16 +70,17 @@ class UserLdapSyncMarkTest extends WebControllerTestCase
 
     public function testASaveOfTheEditFormThatKeepsTheStatusKeepsTheMark(): void
     {
+        // A change of the role: the email of an LDAP account is the
+        // directory's (LdapManagedNames).
         $user = $this->deactivatedByLdapSync('form_keep');
-        $email = 'kept-mark-' . uniqid('', true) . '@example.com';
-        $this->setPost(['UserForm' => $this->formOf($user, ['email' => $email])]);
+        $this->setPost(['UserForm' => $this->formOf($user, ['role' => 'operator'])]);
 
         $ctrl = $this->makeController();
         $ctrl->actionUpdate((int)$user->id);
 
         $this->assertSame(['view', 'id' => $user->id], $ctrl->capturedRedirect, 'saved');
         $this->assertSame([User::STATUS_INACTIVE, true], $this->stateOf($user));
-        $this->assertSame($email, User::findOne($user->id)?->email);
+        $this->assertNotNull(\Yii::$app->authManager->getAssignment('operator', (string)$user->id));
     }
 
     /**

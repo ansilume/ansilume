@@ -7,12 +7,18 @@ import { LOGIN_USERNAME, LOGIN_PASSWORD, LOGIN_SUBMIT } from '../../lib/selector
  * security regression test: User::findByUsername filters by STATUS_ACTIVE,
  * so disabling a user must immediately prevent subsequent logins.
  *
- * MUTATES SHARED STATE: disables e2e-viewer, re-enables in finally.
- * If this test is ever changed to skip the re-enable, other specs that
- * assume the viewer is active will break.
+ * MUTATES SHARED STATE: disables e2e-disabled-login, re-enables in
+ * finally. It has an account of its own (commands/E2eController.php):
+ * deactivating an account ends its sessions (DeactivationRevokesAccessBehavior),
+ * so deactivating e2e-viewer ended the session that the viewer project
+ * signs in once (auth.setup.ts) and every viewer test after this spec
+ * found the sign-in page (regression).
  */
+const TARGET = 'e2e-disabled-login';
+const TARGET_PASSWORD = 'E2eDisabledLoginPass1!';
+
 test.describe('Disabled User Login', () => {
-  test('disabled viewer cannot log in', async ({ page }) => {
+  test('a disabled user cannot log in', async ({ page }) => {
     // Step 1: log in as admin.
     await page.goto('/site/login');
     await page.locator(LOGIN_USERNAME).fill('e2e-admin');
@@ -30,23 +36,23 @@ test.describe('Disabled User Login', () => {
       await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
     };
 
-    // Step 2: find viewer's id from the user index.
-    // e2e-viewer is seeded by commands/E2eController.php, paging through the list.
-    const href = await seededAddress(page, '/user/index', 'e2e-viewer', 'E2eController.php');
-    const viewerId = href.match(/[?&]id=(\d+)/)?.[1] ?? '';
-    expect(viewerId, 'the ID of e2e-viewer').toMatch(/^\d+$/);
+    // Step 2: find the user's id from the user index.
+    // It is seeded by commands/E2eController.php, paging through the list.
+    const href = await seededAddress(page, '/user/index', TARGET, 'E2eController.php');
+    const targetId = href.match(/[?&]id=(\d+)/)?.[1] ?? '';
+    expect(targetId, `the ID of ${TARGET}`).toMatch(/^\d+$/);
 
-    // Step 3: disable the viewer via the UI form (CSRF-safe).
-    await toggleViaForm(viewerId);
+    // Step 3: disable the user via the UI form (CSRF-safe).
+    await toggleViaForm(targetId);
 
     try {
       // Step 4: drop admin session by clearing cookies (no logout POST needed).
       await page.context().clearCookies();
 
-      // Step 5: attempt login as viewer. Should FAIL.
+      // Step 5: attempt login as the disabled user. Should FAIL.
       await page.goto('/site/login');
-      await page.locator(LOGIN_USERNAME).fill('e2e-viewer');
-      await page.locator(LOGIN_PASSWORD).fill('E2eViewerPass1!');
+      await page.locator(LOGIN_USERNAME).fill(TARGET);
+      await page.locator(LOGIN_PASSWORD).fill(TARGET_PASSWORD);
       await page.locator(LOGIN_SUBMIT).click();
       await page.waitForTimeout(1_000);
 
@@ -54,13 +60,13 @@ test.describe('Disabled User Login', () => {
       expect(page.url()).toMatch(/\/login|\/site\/login/);
       await expect(page.locator('body')).toContainText(/incorrect|invalid|wrong/i);
     } finally {
-      // Step 6 (finally): re-login as admin and re-enable viewer.
+      // Step 6 (finally): re-login as admin and re-enable the user.
       await page.goto('/site/login');
       await page.locator(LOGIN_USERNAME).fill('e2e-admin');
       await page.locator(LOGIN_PASSWORD).fill('E2eAdminPass1!');
       await page.locator(LOGIN_SUBMIT).click();
       await page.waitForURL(/\/(site\/index)?$/, { timeout: 10_000 }).catch(() => page.waitForURL('**/', { timeout: 5_000 }).catch(() => {}));
-      await toggleViaForm(viewerId);
+      await toggleViaForm(targetId);
     }
   });
 });

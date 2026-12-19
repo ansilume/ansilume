@@ -101,6 +101,17 @@ class E2eController extends Controller
                 'role' => 'viewer',
                 'superadmin' => false,
             ],
+            // Deactivated by users/disabled-login.spec.ts. Deactivating an
+            // account ends its sessions (DeactivationRevokesAccessBehavior),
+            // so the spec must not deactivate e2e-viewer, whose session the
+            // viewer project signed in once at its start and uses after it.
+            [
+                'username' => 'e2e-disabled-login',
+                'email' => 'e2e-disabled-login@example.com',
+                'password' => 'E2eDisabledLoginPass1!',
+                'role' => 'viewer',
+                'superadmin' => false,
+            ],
         ];
 
         /** @var \yii\rbac\ManagerInterface $auth */

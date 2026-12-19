@@ -85,7 +85,9 @@ class UsersApiLdapTest extends WebControllerTestCase
             'email' => $username . '@example.com',
             'auth_source' => User::AUTH_SOURCE_LDAP,
             'ldap_dn' => 'uid=' . $username . ',dc=test',
-            'ldap_uid' => 'guid-' . $username,
+            // The UID attribute is objectGUID (the default): its stored form,
+            // 32 hex digits (SURF-03 refuses any other text).
+            'ldap_uid' => md5($username),
         ]);
 
         $result = $this->makeController()->actionCreate();
@@ -93,7 +95,7 @@ class UsersApiLdapTest extends WebControllerTestCase
         $this->assertSame(201, \Yii::$app->response->statusCode);
         $this->assertSame(User::AUTH_SOURCE_LDAP, $result['data']['auth_source']);
         $this->assertSame('uid=' . $username . ',dc=test', $result['data']['ldap_dn']);
-        $this->assertSame('guid-' . $username, $result['data']['ldap_uid']);
+        $this->assertSame(md5($username), $result['data']['ldap_uid']);
 
         $persisted = User::findOne($result['data']['id']);
         $this->assertNotNull($persisted);
@@ -230,13 +232,13 @@ class UsersApiLdapTest extends WebControllerTestCase
 
         $this->setPost([
             'ldap_dn' => 'uid=newdn,dc=test',
-            'ldap_uid' => 'guid-rebound',
+            'ldap_uid' => 'abcdef0123456789abcdef0123456789',
         ]);
         $result = $this->makeController()->actionUpdate($ldapUser->id);
 
         $this->assertArrayHasKey('data', $result);
         $this->assertSame('uid=newdn,dc=test', $result['data']['ldap_dn']);
-        $this->assertSame('guid-rebound', $result['data']['ldap_uid']);
+        $this->assertSame('abcdef0123456789abcdef0123456789', $result['data']['ldap_uid']);
     }
 
     public function testUpdateIgnoresLdapMetadataForLocalUser(): void

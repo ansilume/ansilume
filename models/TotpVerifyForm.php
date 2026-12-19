@@ -10,9 +10,20 @@ use yii\base\Model;
 /**
  * Form model for the TOTP login verification step.
  * Accepts either a 6-digit TOTP code or a recovery code (XXXX-XXXX format).
+ * Each is accepted once: a TOTP code only for a time step later than the
+ * last one the account accepted (TotpService::acceptCode()), a recovery code
+ * is removed when it signs in. A used code gets the error of a wrong one and
+ * counts as a failed attempt.
  */
 class TotpVerifyForm extends Model
 {
+    /** A wrong, used or outdated code (sprintf: the attempts left). */
+    public const INVALID_CODE = 'Invalid code. %d attempts remaining.';
+
+    public const TOO_MANY_ATTEMPTS = 'Too many failed attempts. Please wait a few minutes before trying again.';
+
+    public const NOT_CONFIGURED = 'Two-factor authentication is not configured for this account.';
+
     public string $code = '';
 
     private ?User $_user;
@@ -48,20 +59,19 @@ class TotpVerifyForm extends Model
         $totp = \Yii::$app->get('totpService');
 
         if ($totp->rateLimiter->isLockedOut($this->_user->id)) {
-            $this->addError($attribute, 'Too many failed attempts. Please wait a few minutes before trying again.');
+            $this->addError($attribute, self::TOO_MANY_ATTEMPTS);
             return;
         }
 
-        $secret = $totp->getUserSecret($this->_user);
-        if ($secret === null) {
-            $this->addError($attribute, 'Two-factor authentication is not configured for this account.');
+        if ($totp->getUserSecret($this->_user) === null) {
+            $this->addError($attribute, self::NOT_CONFIGURED);
             return;
         }
 
         $code = trim($this->code);
 
-        // Try TOTP code first (6 digits)
-        if (preg_match('/^\d{6}$/', $code) && $totp->verifyCode($secret, $code)) {
+        // Try TOTP code first (6 digits), once per time step
+        if ($totp->acceptCode($this->_user, $code)) {
             $totp->rateLimiter->clearRateLimit($this->_user->id);
             return;
         }
@@ -75,9 +85,9 @@ class TotpVerifyForm extends Model
 
         $remaining = $totp->rateLimiter->recordFailedAttempt($this->_user->id);
         if ($remaining > 0) {
-            $this->addError($attribute, "Invalid code. {$remaining} attempts remaining.");
+            $this->addError($attribute, sprintf(self::INVALID_CODE, $remaining));
         } else {
-            $this->addError($attribute, 'Too many failed attempts. Please wait a few minutes before trying again.');
+            $this->addError($attribute, self::TOO_MANY_ATTEMPTS);
         }
     }
 

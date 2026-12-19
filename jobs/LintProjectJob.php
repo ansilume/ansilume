@@ -7,7 +7,7 @@ namespace app\jobs;
 use app\models\Project;
 use app\services\LintService;
 use yii\base\BaseObject;
-use yii\queue\JobInterface;
+use yii\queue\RetryableJobInterface;
 
 /**
  * Job of the queue-worker's queue (queue) that lints a whole project
@@ -21,8 +21,13 @@ use yii\queue\JobInterface;
  * deleted meanwhile is not linted, and that is no error. The run always
  * comes, also when the mark is clear already.
  */
-final class LintProjectJob extends BaseObject implements JobInterface
+final class LintProjectJob extends BaseObject implements RetryableJobInterface
 {
+    use RedeliveredJobRunsAgain;
+
+    /** The queue component the job is pushed to (RedeliveredJobRunsAgain). */
+    public const QUEUE = 'queue';
+
     /** The ID of the project (project.id). */
     public int $projectId = 0;
 

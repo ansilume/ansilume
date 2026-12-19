@@ -44,6 +44,8 @@ return [
                 'SERVER.DB_PASSWORD',
                 'SERVER.DB_ROOT_PASSWORD',
                 'SERVER.LDAP_BIND_PASSWORD',
+                // A path, not a secret; censored as its name says PASSWORD.
+                'SERVER.LDAP_BIND_PASSWORD_FILE',
                 'SERVER.REDIS_PASSWORD',
                 'SERVER.RUNNER_BOOTSTRAP_SECRET',
                 'SERVER.SMTP_PASSWORD',

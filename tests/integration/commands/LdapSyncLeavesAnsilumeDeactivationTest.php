@@ -9,6 +9,7 @@ use app\models\AuditLog;
 use app\models\User;
 use app\services\ldap\FakeLdapClient;
 use app\services\ldap\LdapConfig;
+use app\services\ldap\LdapConsoleLines;
 use app\services\ldap\LdapService;
 use app\tests\integration\DbTestCase;
 use app\tests\integration\RestoresComponents;
@@ -88,7 +89,7 @@ class LdapSyncLeavesAnsilumeDeactivationTest extends DbTestCase
         $this->assertSame(User::STATUS_INACTIVE, (int)$stored->status);
         $this->assertFalse((bool)$stored->ldap_sync_disabled);
         $this->assertSame(0, $this->reenabledSince($auditId, $user));
-        $this->assertMatchesRegularExpression('/\[ldap\] Done\. updated=1 disabled=\d+ re-enabled=0 errors=0\n/', $out);
+        $this->assertMatchesRegularExpression('/\[ldap\] Done\. updated=1 unchanged=\d+ disabled=\d+ re-enabled=0 errors=0\n/', $out);
         $this->assertSame('moved@example.com', $stored->email, 'what the directory says is taken');
         $this->assertSame(['operator'], $this->rolesOf($user), 'the roles follow the directory');
         $this->assertStringContainsString(sprintf(LdapController::SYNC_LEFT_INACTIVE, $user->username), $out);
@@ -104,12 +105,14 @@ class LdapSyncLeavesAnsilumeDeactivationTest extends DbTestCase
         [$exit, $out] = $this->sync(true);
 
         $this->assertSame(ExitCode::OK, $exit);
+        $changes = ': ' . sprintf(LdapConsoleLines::SYNC_PREVIEW_ATTRIBUTE, 'email', (string)$before['email'], 'moved@example.com')
+            . '; ' . sprintf(LdapConsoleLines::SYNC_PREVIEW_ROLES, 'operator', '(none)');
         $this->assertStringContainsString(
-            "  - {$user->username}: present (dn={$user->ldap_dn}, roles=operator)\n" . sprintf(LdapController::SYNC_LEFT_INACTIVE, $user->username),
+            sprintf(LdapController::SYNC_PREVIEW, $user->username, $user->ldap_dn, 'operator', $changes) . sprintf(LdapController::SYNC_LEFT_INACTIVE, $user->username),
             $out
         );
         $this->assertStringNotContainsString('would RE-ENABLE', $out);
-        $this->assertMatchesRegularExpression('/\[ldap\] Done\. updated=1 disabled=\d+ re-enabled=0 errors=0\n/', $out);
+        $this->assertMatchesRegularExpression('/\[ldap\] Done\. updated=1 unchanged=\d+ disabled=\d+ re-enabled=0 errors=0\n/', $out);
         $this->assertSame($before, $this->reload($user)->getAttributes());
     }
 
@@ -135,7 +138,7 @@ class LdapSyncLeavesAnsilumeDeactivationTest extends DbTestCase
         [$exit, $third] = $this->sync();
 
         $this->assertSame(ExitCode::OK, $exit);
-        $this->assertMatchesRegularExpression('/\[ldap\] Done\. updated=1 disabled=\d+ re-enabled=1 errors=0\n/', $third);
+        $this->assertMatchesRegularExpression('/\[ldap\] Done\. updated=1 unchanged=\d+ disabled=\d+ re-enabled=1 errors=0\n/', $third);
         $this->assertStringNotContainsString(sprintf(LdapController::SYNC_LEFT_INACTIVE, $user->username), $third);
         $this->assertSame([User::STATUS_ACTIVE, false], $this->stateOf($user));
         $this->assertSame(1, $this->reenabledSince($auditId, $user));
@@ -165,6 +168,10 @@ class LdapSyncLeavesAnsilumeDeactivationTest extends DbTestCase
             }
         };
         $controller->dryRun = $dryRun;
+        // The test database holds the LDAP accounts of other tests, which the
+        // fake directory does not have: without --force the mass-disable
+        // guard (LdapSyncPlan, LdapSyncLifecycleTest) would stop the run.
+        $controller->force = true;
         $exit = $controller->actionSync();
 
         return [$exit, $controller->captured];

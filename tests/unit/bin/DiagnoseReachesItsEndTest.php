@@ -6,6 +6,7 @@ namespace app\tests\unit\bin;
 
 use app\commands\HealthController;
 use app\helpers\FileHelper;
+use app\services\ldap\LdapSyncStatus;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -106,7 +107,8 @@ class DiagnoseReachesItsEndTest extends TestCase
             # (its console config has the notification queue), an image of an older
             # release without it; STUB_NOTIFICATION_WORKER: the compose file has the
             # notification-worker; STUB_NOTIFICATIONS: what the notifications probe
-            # prints. Other calls print nothing.
+            # prints; STUB_LDAP_SYNC: what the LDAP sync probe prints. Other calls
+            # print nothing.
             if [ -n "${STUB_CONFIG_FAILS:-}" ] && [ "$1" = compose ] && [ "${2:-}" != version ]; then
                 echo "$STUB_CONFIG_FAILS" >&2
                 exit 1
@@ -172,6 +174,7 @@ class DiagnoseReachesItsEndTest extends TestCase
                                 exit 3
                             fi ;;
                         "www-data php -r "*"isDeliveringAsInactive"*) printf '%s' "${STUB_NOTIFICATIONS:-}" ;;
+                        "www-data php -r "*"LdapSyncStatus::assess"*) printf '%s' "${STUB_LDAP_SYNC:-}" ;;
                         "root grep -q notificationQueue /var/www/config/console.php")
                             if [ -z "${STUB_NOTIFICATION_QUEUE:-}" ]; then
                                 exit 1
@@ -663,7 +666,7 @@ class DiagnoseReachesItsEndTest extends TestCase
             array_values(array_filter($execs, static fn (string $exec): bool => str_contains($exec, ' php /var/www/yii ')))
         );
         $boots = array_values(array_filter($execs, static fn (string $exec): bool => str_contains($exec, 'new yii\console\Application')));
-        $this->assertCount(7, $boots, 'project sync, runner transport, trusted networks, RBAC, users, notifications, summary');
+        $this->assertCount(8, $boots, 'project sync, runner transport, trusted networks, RBAC, users, notifications, LDAP sync, summary');
         foreach ($boots as $boot) {
             $this->assertStringStartsWith('www-data appcid: php -r ', $boot);
         }
@@ -844,13 +847,35 @@ templates|4
 
         $this->assertStringContainsString(
             "\n═══ Notifications ═══\n\n  ⚠ {$unset}: set APP_URL in .env to the address your users open (the deploy role: ansilume_app_url),"
-            . " then docker compose up -d\n  ⚠ {$inactive}\n\n═══ HTTP Reachability (host) ═══\n",
+            . " then docker compose up -d\n  ⚠ {$inactive}\n\n═══ LDAP Sync ═══\n",
             $output
         );
         $summary = $this->between($output, '═══ Diagnosis Summary ═══', 'End of diagnostics.');
         $this->assertStringContainsString('  ⚠ notifications: 1 template(s) deliver as an inactive user and send nothing (see Notifications)', $summary);
         $this->assertStringContainsString("  ⚠ notifications: {$unset} (see Notifications)", $summary);
         $this->assertStringNotContainsString('✗ notifications:', $summary, 'Warnings: the stack itself may be healthy.');
+        $this->assertReachesItsEnd($status, $output);
+    }
+
+    /**
+     * Regression (AD campaign, critic: offboarding): diagnose said nothing
+     * of when ldap/sync last succeeded. Its section follows Notifications,
+     * and the summary repeats a warning; LDAP that is off is no finding.
+     */
+    public function testTheLdapSyncSectionAndTheSummaryWarnOfAStaleSync(): void
+    {
+        $this->writeEnv(self::env());
+        $stale = sprintf(LdapSyncStatus::STALE, 49, '2026-12-17 03:00');
+
+        [$status, $output] = $this->runDiagnose(['STUB_LDAP_SYNC' => "ldap_sync|warn|{$stale}\n"]);
+
+        $this->assertStringContainsString("\n═══ LDAP Sync ═══\n\n  ⚠ {$stale}\n\n═══ HTTP Reachability (host) ═══\n", $output);
+        $this->assertStringContainsString("  ⚠ ldap-sync: {$stale} (see LDAP Sync)", $this->between($output, '═══ Diagnosis Summary ═══', 'End of diagnostics.'));
+        $this->assertReachesItsEnd($status, $output);
+
+        [$status, $output] = $this->runDiagnose(['STUB_LDAP_SYNC' => "ldap_sync|off|\n"]);
+        $this->assertStringContainsString("\n═══ LDAP Sync ═══\n\n  LDAP is disabled: no ldap/sync to check\n", $output);
+        $this->assertStringNotContainsString('ldap-sync:', $this->between($output, '═══ Diagnosis Summary ═══', 'End of diagnostics.'));
         $this->assertReachesItsEnd($status, $output);
     }
 

@@ -6,8 +6,10 @@ declare(strict_types=1);
 /** @var yii\data\ActiveDataProvider $dataProvider */
 /** @var array<int, list<string>> $roles user ID => the names of the roles assigned to that user (AssignedRoles) */
 /** @var array<int, bool> $changeable user ID => whether the signed-in user may change that user (UserChangePolicy) */
+/** @var app\services\UserSearch $search the search of the list (q, auth_source) */
 
 use app\models\User;
+use app\services\UserSearch;
 use yii\helpers\Html;
 use yii\widgets\LinkPager;
 
@@ -20,13 +22,34 @@ $this->title = 'Users';
     <?php endif; ?>
 </div>
 
+<?= Html::beginForm(['index'], 'get', ['class' => 'row g-2 align-items-center mb-2', 'id' => 'user-search', 'role' => 'search']) ?>
+    <div class="col-auto">
+        <?= Html::input('search', 'q', $search->q, [
+            'class' => 'form-control form-control-sm',
+            'placeholder' => 'Search username or email…',
+            'aria-label' => 'Search username or email',
+            'maxlength' => UserSearch::MAX_QUERY,
+            'style' => 'min-width:260px',
+        ]) ?>
+    </div>
+    <div class="col-auto">
+        <?= Html::dropDownList('auth_source', $search->authSource, [
+            '' => 'Any source',
+            User::AUTH_SOURCE_LOCAL => 'Local',
+            User::AUTH_SOURCE_LDAP => 'LDAP',
+        ], ['class' => 'form-select form-select-sm', 'aria-label' => 'Source']) ?>
+    </div>
+    <div class="col-auto">
+        <?= Html::submitButton('Search', ['class' => 'btn btn-sm btn-outline-primary']) ?>
+        <?php if ($search->isActive()) : ?>
+            <?= Html::a('Clear', ['index'], ['class' => 'btn btn-sm btn-outline-secondary ms-1']) ?>
+        <?php endif; ?>
+    </div>
+<?= Html::endForm() ?>
+
 <?php if (empty($dataProvider->getModels())) : ?>
-    <p class="text-muted">No users yet.</p>
+    <p class="text-muted"><?= Html::encode($search->isActive() ? 'No users match this search.' : 'No users yet.') ?></p>
 <?php else : ?>
-<div class="mb-2">
-    <input type="text" class="form-control form-control-sm" placeholder="Filter users…"
-           data-table-filter="user-table" style="max-width:300px">
-</div>
 <div class="table-responsive">
     <table class="table table-hover" id="user-table">
         <thead class="table-light">

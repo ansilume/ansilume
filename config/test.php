@@ -63,6 +63,8 @@ return [
             // Distinct channel so the live dev queue-worker doesn't drain
             // fixture jobs the tests push to assert is_stuck / queue_depth.
             'channel' => 'ansilume-test-queue',
+            // As config/console.php: the jobs of jobs/ take it (RedeliveredJobRunsAgain).
+            'ttr' => 3600,
         ],
         // The notification queue of config/console.php, on a channel of the
         // tests: the dev notification-worker would take their messages and
@@ -184,6 +186,14 @@ return [
         ],
         'projectFileReader' => [
             'class' => 'app\services\ProjectFileReader',
+        ],
+        // As config/services.php, but without limits: the tests share one
+        // ArrayCache, so the failed sign-ins of one test would throttle the
+        // next. The tests of the throttle set the limits they check.
+        'loginRateLimiter' => [
+            'class' => 'app\services\LoginRateLimiter',
+            'maxFailuresPerUsername' => 0,
+            'maxFailuresPerIp' => 0,
         ],
         'totpService' => [
             'class' => 'app\services\TotpService',

@@ -1,0 +1,15 @@
+# docker-compose.override.yml of the test bed's installation: the CA of the
+# directory, mounted as docs/ldap.md "TLS and the CA of your directory" step 2
+# says (tests/ad/run.sh exports it from the DC as ldap-ca.pem), and the network
+# on which the test domain controller answers, which a customer's routed
+# network replaces.
+services:
+  app:
+    volumes: ["./ldap-ca.pem:/etc/ssl/ldap/corp-ca.pem:ro"]
+    networks: [ansilume, ansilume-ad]
+  queue-worker:
+    volumes: ["./ldap-ca.pem:/etc/ssl/ldap/corp-ca.pem:ro"]
+    networks: [ansilume, ansilume-ad]
+networks:
+  ansilume-ad:
+    external: true

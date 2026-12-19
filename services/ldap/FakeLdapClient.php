@@ -33,7 +33,7 @@ class FakeLdapClient implements LdapClientInterface
     /** @var array<string, array{dn: string, password: string, attributes: array<string, list<string>>}> */
     private array $users = [];
 
-    /** @var array<string, list<string>> Map of user DN → list of group names. */
+    /** @var array<string, list<LdapGroup>> Map of user DN → their groups. */
     private array $groupMemberships = [];
 
     private bool $serviceBound = false;
@@ -43,6 +43,21 @@ class FakeLdapClient implements LdapClientInterface
     private bool $searchShouldFail = false;
 
     private bool $groupSearchShouldFail = false;
+
+    /** Why reading the search bases fails ({@see setSearchBaseFailure()}), or null. */
+    private ?string $searchBaseError = null;
+
+    /** Why looking up the group of a mapping key fails ({@see setGroupKeyFailure()}), or null. */
+    private ?string $groupKeyError = null;
+
+    /** @var array<string, string> Map of user DN → the reason their bind is refused ({@see refuseBind()}). */
+    private array $bindRefusals = [];
+
+    /** How many user binds were asked for ({@see bindAsUser()}): one per sign-in. */
+    public int $userBinds = 0;
+
+    /** How many user searches were asked for ({@see findUser()}). */
+    public int $userSearches = 0;
 
     private ?string $lastError = null;
 
@@ -87,12 +102,16 @@ class FakeLdapClient implements LdapClientInterface
     }
 
     /**
-     * Register that the given user DN is a member of the given group.
+     * Register that the given user DN is a member of the given group, whose
+     * DN is $groupDn, or `cn=<name>,<base DN>` when none is given.
      */
-    public function addGroupMembership(string $userDn, string $groupName): void
+    public function addGroupMembership(string $userDn, string $groupName, ?string $groupDn = null): void
     {
         $this->groupMemberships[$userDn] ??= [];
-        $this->groupMemberships[$userDn][] = $groupName;
+        $this->groupMemberships[$userDn][] = new LdapGroup(
+            $groupDn ?? 'cn=' . addcslashes($groupName, ',+"\\<>;=') . ',' . $this->config->groupSearchBase(),
+            $groupName,
+        );
     }
 
     /**
@@ -131,10 +150,83 @@ class FakeLdapClient implements LdapClientInterface
         $this->groupSearchShouldFail = $fail;
     }
 
+    /**
+     * Refuse every bind of the user $username, whatever the password, with
+     * $reason as the last error, as Active Directory refuses a disabled,
+     * locked or expired account ({@see AdBindRefusal}).
+     */
+    public function refuseBind(string $username, string $reason): void
+    {
+        $dn = $this->users[strtolower($username)]['dn'] ?? null;
+        if ($dn !== null) {
+            $this->bindRefusals[$dn] = $reason;
+        }
+    }
+
+    /**
+     * Make reading the search bases fail with $reason
+     * ({@see hasReadableSearchBases()}), as a base DN that does not exist or an
+     * anonymous bind of Active Directory does; null makes it succeed.
+     */
+    public function setSearchBaseFailure(?string $reason): void
+    {
+        $this->searchBaseError = $reason;
+    }
+
+    /**
+     * Make looking up the group of a mapping key fail with $reason
+     * ({@see hasGroupOfKey()}); null makes it succeed.
+     */
+    public function setGroupKeyFailure(?string $reason): void
+    {
+        $this->groupKeyError = $reason;
+    }
+
+    /**
+     * Whether the group of a membership ({@see addGroupMembership()}) is the
+     * one $key names: a DN key by its DN, a name key by its name.
+     */
+    public function hasGroupOfKey(string $key): ?bool
+    {
+        $this->lastError = null;
+        if (!$this->serviceBound && !$this->bindServiceAccount()) {
+            return null;
+        }
+        if ($this->groupKeyError !== null) {
+            $this->lastError = $this->groupKeyError;
+            return null;
+        }
+        $groups = [];
+        foreach ($this->groupMemberships as $memberships) {
+            foreach ($memberships as $group) {
+                $groups['dn' . "\0" . (string)LdapDistinguishedName::canonical($group->dn)] = true;
+                $groups['name' . "\0" . LdapDistinguishedName::fold($group->name)] = true;
+            }
+        }
+        $dn = LdapDistinguishedName::canonical($key);
+        return isset($groups[$dn !== null ? 'dn' . "\0" . $dn : 'name' . "\0" . LdapDistinguishedName::fold($key)]);
+    }
+
+    public function hasReadableSearchBases(): bool
+    {
+        $this->lastError = null;
+        if (!$this->serviceBound && !$this->bindServiceAccount()) {
+            return false;
+        }
+        $this->lastError = $this->searchBaseError;
+        return $this->searchBaseError === null;
+    }
+
     public function bindServiceAccount(): bool
     {
         if (!$this->config->isUsable()) {
             $this->lastError = 'LDAP not configured (host or base DN missing).';
+            return false;
+        }
+        // As PhpLdapClient opens no connection while a setting cannot be used.
+        if ($this->config->settingsError !== null) {
+            $this->lastError = $this->config->settingsError;
+            $this->serviceBound = false;
             return false;
         }
         if ($this->serviceBindShouldFail) {
@@ -149,6 +241,7 @@ class FakeLdapClient implements LdapClientInterface
 
     public function findUser(string $username): ?LdapEntry
     {
+        $this->userSearches++;
         $this->lastError = null;
         if (!$this->serviceBound && !$this->bindServiceAccount()) {
             return null;
@@ -165,10 +258,37 @@ class FakeLdapClient implements LdapClientInterface
         return new LdapEntry($row['dn'], $row['attributes']);
     }
 
+    /**
+     * The user whose configured UID attribute is $uid, as
+     * {@see PhpLdapClient::findUserByUid()} finds them.
+     */
+    public function findUserByUid(string $uid): ?LdapEntry
+    {
+        $this->lastError = null;
+        if (!$this->serviceBound && !$this->bindServiceAccount()) {
+            return null;
+        }
+        if ($this->searchShouldFail) {
+            $this->lastError = self::SEARCH_FAILURE;
+            return null;
+        }
+        foreach ($this->users as $row) {
+            if (($row['attributes'][strtolower($this->config->attrUid)][0] ?? null) === $uid) {
+                return new LdapEntry($row['dn'], $row['attributes']);
+            }
+        }
+        return null;
+    }
+
     public function bindAsUser(string $dn, #[\SensitiveParameter] string $password): bool
     {
+        $this->userBinds++;
         if ($password === '' || $dn === '') {
             $this->lastError = 'Empty DN or password rejected.';
+            return false;
+        }
+        if (isset($this->bindRefusals[$dn])) {
+            $this->lastError = $this->bindRefusals[$dn];
             return false;
         }
         foreach ($this->users as $row) {
@@ -187,6 +307,17 @@ class FakeLdapClient implements LdapClientInterface
     }
 
     public function findUserGroups(string $userDn): array
+    {
+        $names = [];
+        foreach ($this->findUserGroupEntries($userDn) as $group) {
+            if ($group->name !== '') {
+                $names[] = $group->name;
+            }
+        }
+        return $names;
+    }
+
+    public function findUserGroupEntries(string $userDn): array
     {
         $this->lastError = null;
         if (!$this->serviceBound && !$this->bindServiceAccount()) {

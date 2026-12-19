@@ -550,6 +550,7 @@ class QuickstartMariadbBackupTest extends TestCase
         $start = '    # The compose file of the installation';
         $end = '    # ── Source: git pull ──';
         $script = "set -euo pipefail\n" . $this->extract('/^RED=.*?^die\(\)[^\n]*\n/ms', 'the output helpers')
+            . $this->extract('/^compose_override_args\(\) \{.*?\n\}\n/ms', 'the override of a source installation')
             . $this->extract('/^' . preg_quote($start, '/') . '.*?(?=^' . preg_quote($end, '/') . ')/ms', 'the backup hint of the update')
             . "echo \"\$COMPOSE_FILE|\$COMPOSE_ARGS\"\n";
 

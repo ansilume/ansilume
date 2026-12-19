@@ -47,16 +47,21 @@ final class WebRoutes
     }
 
     /**
-     * The class of the controller $id: from the controller map, or the
-     * class of app\controllers its ID names (api/v1/projects is
-     * app\controllers\api\v1\ProjectsController).
+     * The class of the controller $id as Yii's Module::createController()
+     * finds it: the controller map by the first segment of the ID only, else
+     * the class of app\controllers the ID names (api/v1/projects is
+     * app\controllers\api\v1\ProjectsController). A map key with a slash
+     * never matches. Up to 2.18.0 this helper looked the map up by the whole
+     * ID, so the route api/v1/admin/ldap/test, which only such a key named,
+     * resolved here and answered 404 in the application.
      *
      * @return class-string<\yii\web\Controller>|null
      */
     public static function controllerClass(string $id): ?string
     {
         $map = self::config()['controllerMap'] ?? [];
-        $class = is_array($map) ? ($map[$id] ?? null) : null;
+        $first = explode('/', $id, 2)[0];
+        $class = is_array($map) && $first === $id ? ($map[$id] ?? null) : null;
         if ($class === null) {
             $slash = strrpos($id, '/');
             $namespace = $slash === false ? '' : str_replace('/', '\\', substr($id, 0, $slash + 1));

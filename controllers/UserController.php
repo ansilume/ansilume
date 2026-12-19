@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\controllers;
 
+use app\components\DeactivationRevokesAccessBehavior;
 use app\models\AuditLog;
 use app\models\User;
 use app\models\UserForm;
@@ -11,6 +12,7 @@ use app\services\AssignedRoles;
 use app\services\RoleGrantPolicy;
 use app\services\UserChangePolicy;
 use app\services\UserDeletionService;
+use app\services\UserSearch;
 use yii\data\ActiveDataProvider;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
@@ -64,12 +66,16 @@ class UserController extends BaseController
      * The users, with the roles assigned to the users of the page read in one
      * query: assigned roles only, never the default role every user holds.
      * Edit shows only for the users the signed-in user may change
-     * (UserChangePolicy), decided once per role.
+     * (UserChangePolicy), decided once per role. `?q=` finds users by a
+     * part of their username or email and `?auth_source=` by their source,
+     * on every page (UserSearch); up to 2.18.0 the list's filter box only
+     * hid rows of the page shown, and a user past the first 30 was not found.
      */
     public function actionIndex(): string
     {
+        $search = UserSearch::fromQueryParams((array)\Yii::$app->request->get());
         $dataProvider = new ActiveDataProvider([
-            'query' => User::find()->orderBy(['id' => SORT_ASC]),
+            'query' => $search->apply(User::find())->orderBy(['id' => SORT_ASC]),
             'pagination' => ['pageSize' => 30],
         ]);
         /** @var list<User> $users */
@@ -80,6 +86,7 @@ class UserController extends BaseController
             'dataProvider' => $dataProvider,
             'roles' => $roles,
             'changeable' => UserChangePolicy::forCurrentUser()->mayChangeEach($users),
+            'search' => $search,
         ]);
     }
 
@@ -143,7 +150,8 @@ class UserController extends BaseController
      * Saves the user with what the signed-in user may give (RoleGrantPolicy).
      * Saved with the role the form shows, the user keeps every assigned role.
      * user.updated records the roles and the superadmin flag as {from, to}
-     * when they change. A user the signed-in user may not change
+     * when they change, and the username, email, DN and LDAP UID under
+     * `identity` (UserIdentity). A user the signed-in user may not change
      * (UserChangePolicy) answers 403, the form opened or saved. The only
      * active superadmin opens and saves their own form; a save that would
      * take their flag or deactivate them answers 403 (ONLY_SUPERADMIN).
@@ -158,7 +166,8 @@ class UserController extends BaseController
         if ($form->load((array)\Yii::$app->request->post())) {
             $this->guardKeepsTheOnlySuperadmin($user, $form);
             if ($form->save()) {
-                $context = ['username' => $form->username] + $form->privilegeChanges();
+                $context = ['username' => $form->username] + $form->privilegeChanges() + $form->identityChanges()
+                    + DeactivationRevokesAccessBehavior::auditOf($user);
                 \Yii::$app->get('auditService')->log(AuditLog::ACTION_USER_UPDATED, 'user', $user->id, null, $context);
                 $this->session()->setFlash('success', "User \"{$form->username}\" updated.");
                 return $this->redirect(['view', 'id' => $user->id]);
@@ -211,7 +220,13 @@ class UserController extends BaseController
         $user->save(false);
 
         $label = $user->status === User::STATUS_ACTIVE ? 'activated' : 'deactivated';
-        \Yii::$app->get('auditService')->log(AuditLog::ACTION_USER_STATUS_CHANGED, 'user', $id, null, ['username' => $user->username, 'status' => $label]);
+        \Yii::$app->get('auditService')->log(
+            AuditLog::ACTION_USER_STATUS_CHANGED,
+            'user',
+            $id,
+            null,
+            ['username' => $user->username, 'status' => $label] + DeactivationRevokesAccessBehavior::auditOf($user)
+        );
         $this->session()->setFlash('success', "User \"{$user->username}\" {$label}.");
         return $this->redirect(['view', 'id' => $id]);
     }

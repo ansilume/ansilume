@@ -1,8 +1,8 @@
-import { test, expect, Browser, BrowserContext, Page, TestInfo } from '@playwright/test';
+import { test, expect, Browser, BrowserContext, Locator, Page, TestInfo } from '@playwright/test';
 import { flash } from '../../lib/approvals';
 import { uniqueName } from '../../lib/run-helpers';
 import { LOGIN_PASSWORD, LOGIN_SUBMIT, LOGIN_USERNAME } from '../../lib/selectors';
-import { generateTotp } from '../../lib/totp';
+import { codeOfStepAfter, generateTotp } from '../../lib/totp';
 
 /** services/TotpService.php $recoveryCodeCount */
 const RECOVERY_CODE_COUNT = 10;
@@ -13,7 +13,7 @@ const RECOVERY_CODE = /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
 /** controllers/ProfileController.php actionDisableTotp() */
 const TOTP_DISABLED = 'Two-factor authentication has been disabled.';
 
-/** controllers/ProfileController.php actionSetupTotp() */
+/** controllers/ProfileController.php TOTP_ALREADY_ENABLED */
 const ALREADY_ENABLED = 'Two-factor authentication is already enabled.';
 
 /** controllers/SiteController.php actionVerifyTotp(): after a recovery code. */
@@ -21,23 +21,50 @@ function recoveryCodeUsed(remaining: number): string {
   return `You used a recovery code to log in. You have ${remaining} recovery codes remaining.`;
 }
 
-/** models/TotpVerifyForm.php validateCode(): a code that is neither a TOTP code nor an unused recovery code. */
+/** models/TotpVerifyForm.php INVALID_CODE: a wrong or used TOTP code, or a recovery code that is no unused one. */
 const INVALID_CODE = /^Invalid code\. \d+ attempts remaining\.$/;
 
-/** models/TotpSetupForm.php validateCode(): the code of the setup form was wrong. */
+/** models/TotpSetupForm.php INVALID_CODE: the code of the setup form was wrong. */
 const SETUP_CODE_ERROR = 'Invalid verification code. Make sure the code from your authenticator app is current.';
 
-/** models/TotpDisableForm.php validateCode(): neither a current code nor an unused recovery code. */
+/** models/TotpDisableForm.php INVALID_CODE: neither an unused current code nor an unused recovery code. */
 const DISABLE_CODE_ERROR = 'Invalid code. Enter a current authenticator code or a valid recovery code.';
 
 /** The user of this spec run, created by the admin in the first test. Test fixtures, not secrets. */
 const USERNAME = uniqueName('totp-enroll');
 const PASSWORD = 'E2eTotpEnroll1!';
 
+/** The time a code of unusedCode() has left at least, for the requests that use it within its step. */
+const MIN_LEFT_MS = 10_000;
+
 /** State the serial tests hand on: the secret of the authenticator and the recovery codes shown once. */
 let secret = '';
 let recoveryCodes: string[] = [];
 let userId = '';
+
+/** The time step of the last code that unusedCode() handed out; the server took or will take it. */
+let lastUsedStep = -1;
+
+/**
+ * A code of a time step that no code of this run used yet, with at least
+ * MIN_LEFT_MS of its step left. The server accepts each code once (RFC 6238
+ * section 5.2: services/TotpService.php acceptCode()), so a code right after
+ * another one waits for the next step, up to 40 s.
+ */
+async function unusedCode(): Promise<string> {
+  const { code, step } = await codeOfStepAfter(secret, lastUsedStep, MIN_LEFT_MS);
+  lastUsedStep = step;
+  return code;
+}
+
+/**
+ * The warning flash of the recovery code. The dashboard, where the sign-in
+ * lands, shows its own warnings as alerts of #page-content too, such as the
+ * runners that run an older version than the server (views/site/index.php).
+ */
+function recoveryCodeFlash(page: Page): Locator {
+  return flash(page, 'warning').filter({ hasText: 'You used a recovery code' });
+}
 
 /** A browser context without cookies: browser.newContext() would take the project's saved admin session. */
 async function freshContext(browser: Browser, testInfo: TestInfo): Promise<BrowserContext> {
@@ -88,6 +115,9 @@ async function totpBadge(page: Page): Promise<string> {
  * TOTP already.
  */
 test.describe.serial('TOTP enrolment, recovery codes and disabling', () => {
+  // unusedCode() waits for a new time step after each code it handed out.
+  test.describe.configure({ timeout: 150_000 });
+
   test.afterAll(async ({ browser }, testInfo) => {
     if (userId === '') {
       return;
@@ -165,7 +195,7 @@ test.describe.serial('TOTP enrolment, recovery codes and disabling', () => {
       await expect(page.locator('#page-content code.fs-6')).toHaveCount(0);
 
       // The right code: the recovery codes, once.
-      await page.locator('#totpsetupform-code').fill(generateTotp(secret));
+      await page.locator('#totpsetupform-code').fill(await unusedCode());
       await Promise.all([
         page.waitForURL(/\/enable-totp$/),
         page.locator('#totp-setup-form button[type="submit"]').click(),
@@ -222,11 +252,46 @@ test.describe.serial('TOTP enrolment, recovery codes and disabling', () => {
       await expect(page).toHaveURL(/\/verify-totp$/);
       await expect(page.locator('.field-totpverifyform-code .invalid-feedback, .field-totpverifyform-code .help-block')).toHaveText(INVALID_CODE);
 
-      await submitVerifyCode(page, generateTotp(secret));
+      // The code of the setup is used up: the next step's code signs in.
+      await submitVerifyCode(page, await unusedCode());
       await expectSignedIn(page);
       expect(await totpBadge(page)).toBe('Enabled');
     } finally {
       await context.close();
+    }
+  });
+
+  test('a code that signed in once is refused on a second sign-in', async ({ browser }, testInfo) => {
+    expect(secret, 'the secret of the enrolment').not.toBe('');
+    // One code, used twice within its time step: as read over a shoulder or relayed by a phishing proxy.
+    const code = await unusedCode();
+
+    const first = await freshContext(browser, testInfo);
+    try {
+      const page = await first.newPage();
+      await enterPassword(page);
+      await expect(page).toHaveURL(/\/verify-totp$/);
+      await submitVerifyCode(page, code);
+      await expectSignedIn(page);
+    } finally {
+      await first.close();
+    }
+
+    const second = await freshContext(browser, testInfo);
+    try {
+      const page = await second.newPage();
+      await enterPassword(page);
+      await expect(page).toHaveURL(/\/verify-totp$/);
+      await submitVerifyCode(page, code);
+      // The error of a wrong code: no hint that the code was right once.
+      await expect(page).toHaveURL(/\/verify-totp$/);
+      await expect(page.locator('.field-totpverifyform-code .invalid-feedback, .field-totpverifyform-code .help-block')).toHaveText(INVALID_CODE);
+      const probe = await second.newPage();
+      await probe.goto('/profile/security');
+      await expect(probe).toHaveURL(/\/login/);
+      await probe.close();
+    } finally {
+      await second.close();
     }
   });
 
@@ -241,7 +306,7 @@ test.describe.serial('TOTP enrolment, recovery codes and disabling', () => {
       await expect(page).toHaveURL(/\/verify-totp$/);
       await submitVerifyCode(page, code);
       expect(new URL(page.url()).pathname).not.toMatch(/\/(login|verify-totp)$/);
-      await expect(flash(page, 'warning')).toHaveText(recoveryCodeUsed(RECOVERY_CODE_COUNT - 1));
+      await expect(recoveryCodeFlash(page)).toHaveText(recoveryCodeUsed(RECOVERY_CODE_COUNT - 1));
       await expectSignedIn(page);
       await expect(page.locator('#page-content .alert-success').filter({ hasText: 'active' }))
         .toContainText(`You have ${RECOVERY_CODE_COUNT - 1} recovery codes remaining.`);
@@ -265,7 +330,7 @@ test.describe.serial('TOTP enrolment, recovery codes and disabling', () => {
 
       // Another unused recovery code, typed in lower case without the dash, still works.
       await submitVerifyCode(page, recoveryCodes[7].replace('-', '').toLowerCase());
-      await expect(flash(page, 'warning')).toHaveText(recoveryCodeUsed(RECOVERY_CODE_COUNT - 2));
+      await expect(recoveryCodeFlash(page)).toHaveText(recoveryCodeUsed(RECOVERY_CODE_COUNT - 2));
       await expectSignedIn(page);
     } finally {
       await second.close();
@@ -278,13 +343,23 @@ test.describe.serial('TOTP enrolment, recovery codes and disabling', () => {
     try {
       const page = await context.newPage();
       await enterPassword(page);
-      await submitVerifyCode(page, generateTotp(secret));
+      const signInCode = await unusedCode();
+      await submitVerifyCode(page, signInCode);
       await expectSignedIn(page);
 
       await Promise.all([
         page.waitForURL(/\/disable-totp$/),
         page.locator('#page-content a', { hasText: 'Disable Two-Factor Authentication' }).click(),
       ]);
+      // The code that signed in does not disable it.
+      await page.locator('#totpdisableform-code').fill(signInCode);
+      await Promise.all([
+        page.waitForNavigation({ timeout: 10_000 }),
+        page.locator('#totp-disable-form button[type="submit"]').click(),
+      ]);
+      await expect(page).toHaveURL(/\/disable-totp$/);
+      await expect(page.locator('.field-totpdisableform-code .invalid-feedback, .field-totpdisableform-code .help-block')).toHaveText(DISABLE_CODE_ERROR);
+
       // A used recovery code does not disable it.
       await page.locator('#totpdisableform-code').fill(recoveryCodes[3]);
       await Promise.all([
@@ -297,7 +372,7 @@ test.describe.serial('TOTP enrolment, recovery codes and disabling', () => {
       expect(await totpBadge(page)).toBe('Enabled');
 
       await page.goto('/profile/disable-totp');
-      await page.locator('#totpdisableform-code').fill(generateTotp(secret));
+      await page.locator('#totpdisableform-code').fill(await unusedCode());
       await Promise.all([
         page.waitForURL(/\/security$/),
         page.locator('#totp-disable-form button[type="submit"]').click(),

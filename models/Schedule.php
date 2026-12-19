@@ -200,8 +200,10 @@ class Schedule extends ActiveRecord
         // over-long or otherwise unparsable cron expression or timezone (a
         // list from a form, a number or a boolean from a JSON body, text
         // longer than the string rules allow, a negative step) is left to the
-        // rules. An empty timezone is UTC, as the default rule stores it.
-        $timezone = $this->timezone ?: 'UTC';
+        // rules. An empty timezone (null or '') is UTC, as the default rule
+        // stores it; an empty list is no text, which the string rule refuses
+        // since yiisoft/yii2 2.0.56, and up to 2.18.0 was stored as UTC.
+        $timezone = in_array($this->timezone, [null, ''], true) ? 'UTC' : $this->timezone;
         $expression = $this->cron_expression;
         if (!is_string($expression) || !self::isParsableCron($expression) || !self::isComputable($timezone)) {
             $this->next_run_at = null;

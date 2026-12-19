@@ -31,7 +31,10 @@ export const RUN_HOST = 'localhost';
 /** The runner group whose runners, runner-1 and runner-2, run the jobs. */
 export const RUN_GROUP = 'default';
 
-/** The runners of RUN_GROUP in the dev stack (docker-compose.yml). */
+/**
+ * The runners of RUN_GROUP in the dev stack (docker-compose.yml), which CI's
+ * E2E job starts too, with the schedule-runner (tests/unit/config/CiE2eRunnersTest.php).
+ */
 export const RUNNERS = ['runner-1', 'runner-2'] as const;
 
 /** The playbooks of RUN_PROJECT (E2eRunPlaybooksSeeder::PLAYBOOKS). */

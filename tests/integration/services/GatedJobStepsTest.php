@@ -196,10 +196,11 @@ class GatedJobStepsTest extends DbTestCase
     {
         $id = (int)$this->templateOnGatedInventory($this->userId, $this->ruleId)->id;
 
-        foreach (['integer' => $id, 'text' => (string)$id, 'leading zero' => '0' . $id, 'plus sign' => '+' . $id, 'final line break' => $id . "\n"] as $case => $value) {
+        foreach (['integer' => $id, 'text' => (string)$id, 'leading zero' => '0' . $id, 'plus sign' => '+' . $id] as $case => $value) {
             $this->assertSame(JobTemplateGate::SOURCE_INVENTORY, GatedJobSteps::visibleSourceOf($this->userId, [$this->jobStep($value)]), $case);
         }
-        foreach (['padded' => ' ' . $id, 'decimal' => $id . '.0', 'list' => [$id], 'none' => null, 'empty' => ''] as $case => $value) {
+        // A final line break was the ID up to yiisoft/yii2 2.0.55 (regression).
+        foreach (['padded' => ' ' . $id, 'final line break' => $id . "\n", 'decimal' => $id . '.0', 'list' => [$id], 'none' => null, 'empty' => ''] as $case => $value) {
             $this->assertNull(GatedJobSteps::visibleSourceOf($this->userId, [$this->jobStep($value)]), $case);
         }
         foreach (['JOB', 'job ', WorkflowStep::TYPE_PAUSE, WorkflowStep::TYPE_APPROVAL] as $type) {

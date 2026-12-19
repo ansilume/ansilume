@@ -11,7 +11,26 @@ use yii\base\Model;
  */
 class PasswordResetRequestForm extends Model
 {
+    /**
+     * The note of the Forgot Password page while LDAP is enabled: Ansilume
+     * sends no reset link for an LDAP account (sendResetEmail()), and the
+     * page says so to everyone, so that it tells no one which addresses are
+     * LDAP accounts. Up to 2.18.0 a directory user got the generic answer
+     * and no email, and nothing said where to reset the password.
+     */
+    public const DIRECTORY_NOTE = 'Signing in with your directory (LDAP / Active Directory) account? Ansilume does not keep its password and sends no reset link for it: reset it in the directory, as your IT department does.';
+
     public string $email = '';
+
+    /**
+     * Whether the Forgot Password page shows DIRECTORY_NOTE: while LDAP is
+     * enabled.
+     */
+    public static function showsDirectoryNote(): bool
+    {
+        $ldap = \Yii::$app->params['ldap'] ?? [];
+        return is_array($ldap) && !empty($ldap['enabled']);
+    }
 
     public function rules(): array
     {

@@ -39,7 +39,10 @@ $this->title = 'Audit Entry #' . $entry->id;
                     <dt class="col-4">Object</dt>
                     <dd class="col-8">
                         <?php if ($entry->object_type) : ?>
-                            <?= Html::encode($entry->object_type) ?> #<?= (int)$entry->object_id ?>
+                            <?= Html::encode($entry->object_type) ?>
+                            <?php if ($entry->object_id !== null) : ?>
+                                #<?= (int)$entry->object_id ?>
+                            <?php endif; ?>
                             <?php if ($entry->object_type === 'user' && $entry->object_id !== null) :
                                 $objUser = \app\models\User::findOne((int)$entry->object_id);
                                 if ($objUser !== null) : ?>

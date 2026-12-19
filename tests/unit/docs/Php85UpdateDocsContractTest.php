@@ -889,10 +889,12 @@ class Php85UpdateDocsContractTest extends TestCase
     public function testTheSectionQuotesTheSpellingsOfARuleId(): void
     {
         $section = $this->flat(self::UPDATING, self::UPDATE_SECTION);
-        foreach (['+3', '03', "3\n", 3.0, 3e0] as $spelling) {
+        foreach (['+3', '03', 3.0, 3e0] as $spelling) {
             $this->assertSame(3, ApprovalRuleAssignmentPolicy::normalizeRuleId($spelling), 'Rule 3, as ' . var_export($spelling, true));
         }
-        foreach ([' 3', '3.0', '3e0', 3.5] as $noId) {
+        // "3\n" was rule 3 up to yiisoft/yii2 2.0.55, as the section says;
+        // since 2.0.56 it is no rule ID, as the section says too.
+        foreach ([' 3', '3.0', '3e0', 3.5, "3\n"] as $noId) {
             $this->assertSame($noId, ApprovalRuleAssignmentPolicy::normalizeRuleId($noId), 'No rule ID: ' . var_export($noId, true));
         }
         $this->assertStringContainsString(
@@ -913,6 +915,9 @@ class Php85UpdateDocsContractTest extends TestCase
                     . ' a user without `approval-rule.update`, `422` `' . self::integerRefusal(new JobTemplate(), 'approval_rule_id')
                     . '` for admins.',
                 'the rule\'s page shows `Team: none configured` or `Users: none configured`',
+                'Since the update after 2.18.0 (yiisoft/yii2 2.0.56) `"3\n"` is no whole number either, see **A whole'
+                    . ' number with a final line break is refused** under [After updating from 2.18.0 or older]'
+                    . '(#after-updating-from-2180-or-older-yii-2056-security-fixes-of-the-framework).',
             ] as $needle
         ) {
             $this->assertMentions($needle, $section, 'the update notes');

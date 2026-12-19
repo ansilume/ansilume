@@ -34,7 +34,6 @@ class SubmittedIntegerTest extends TestCase
             'leading zero and plus sign' => ['+0112709', 112709],
             'whole float' => [5.0, 5],
             'negative zero' => [-0.0, 0],
-            'digits with a final line break, as the integer rule reads them' => ["5\n", 5],
             'largest int' => [PHP_INT_MAX, PHP_INT_MAX],
             'digits beyond the int range saturate without a warning' => ['99999999999999999999', PHP_INT_MAX],
         ];
@@ -62,6 +61,9 @@ class SubmittedIntegerTest extends TestCase
             'fraction' => [1.5],
             'decimal text' => ['1.5'],
             'exponent text' => ['1e30'],
+            // Regression (yiisoft/yii2 2.0.56): the integer rule read digits
+            // with a final line break as the number up to 2.0.55.
+            'digits with a final line break' => ["5\n"],
             'text' => ['abc'],
             'empty string' => [''],
             'null' => [null],

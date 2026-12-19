@@ -80,4 +80,35 @@ class DatabaseAuditTargetTest extends DbTestCase
         $this->assertNull($record->object_type);
         $this->assertNull($record->metadata);
     }
+
+    /**
+     * regression (AD campaign AUDIT-UA-LEN): an entry AuditLog refuses was
+     * dropped, leaving only a line in app.log without the action. It is
+     * written without its metadata and User-Agent, with a note.
+     */
+    public function testRegressionAnEntryWhoseUserAgentIsRefusedIsWrittenWithoutIt(): void
+    {
+        $target = new DatabaseAuditTarget();
+
+        $target->send([
+            'action' => 'test.ua_refused',
+            'object_type' => 'user',
+            'object_id' => 7,
+            'user_id' => null,
+            'metadata' => json_encode(['username' => 'jdoe']),
+            'ip_address' => '10.0.0.9',
+            'user_agent' => str_repeat('B', 600),
+            'created_at' => time(),
+        ]);
+
+        $record = AuditLog::find()->where(['action' => 'test.ua_refused'])->one();
+        $this->assertNotNull($record, 'The entry is written.');
+        $this->assertSame(7, (int)$record->object_id);
+        $this->assertSame('10.0.0.9', $record->ip_address);
+        $this->assertNull($record->user_agent);
+        $this->assertSame(
+            [DatabaseAuditTarget::NOTE => sprintf(DatabaseAuditTarget::FIELDS_REFUSED, 'user_agent')],
+            json_decode((string)$record->metadata, true),
+        );
+    }
 }

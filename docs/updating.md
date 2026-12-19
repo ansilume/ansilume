@@ -193,6 +193,643 @@ curl -fsSL https://raw.githubusercontent.com/ansilume/ansilume/main/bin/diagnose
 
 ---
 
+## After updating from 2.18.0 or older: Yii 2.0.56, security fixes of the framework
+
+**Who must act:** source installations and runners installed without
+Docker, which take the new packages as below, and API clients that send a
+whole number with a final line break or a text field as an empty list,
+which are refused now (below). The fixes come with the release; no
+setting changes.
+
+**Ansilume runs on yiisoft/yii2 2.0.56.** On 2026-12-18 the Yii team
+published eleven advisories for yiisoft/yii2 2.0.55 and older, which 2.18.0
+locked, and fixed them in 2.0.56; `composer audit` and the repository
+advisories of the lint suite report each of them for 2.18.0.
+`composer.json` now requires `~2.0.56`, so no lock takes a release with
+them again. The advisories, and what they mean for Ansilume:
+
+- GHSA-g7vq-gg3g-5pf9 (high): a route with a hyphen before a digit or an
+  underscore (`step-2` for `step2`) reached an action or a controller
+  under a second name, past filters that name it by its ID. No action of
+  Ansilume has a digit in its name; the one controller with a digit, that
+  of the E2E tests, answered `e-2e/…` as `e2e/…`, with the same checks of
+  its own (it answers only in debug mode). Such a route now answers 404.
+- GHSA-wwp6-3v9j-rvhm (high): an object graph of
+  `yii\widgets\ActiveField` ran code when PHP unserialized it. Ansilume's
+  queue unserializes only its own job classes (`AllowlistQueueSerializer`);
+  the cache and the sessions in Redis are written by Ansilume only.
+- GHSA-gcmh-9pjj-7fp4 (high): an object configuration from outside the
+  application could attach an event handler (`on <event>`) that names
+  `self`, `static` or `parent` and so run code. Ansilume creates objects
+  from its own configuration only.
+- GHSA-7h2p-8q5p-h4h8 (high): a `multipart/form-data` request with deeply
+  nested field names (`a[b][c]…`) took the PHP process's memory and time.
+  Yii now limits the nesting.
+- GHSA-977r-mvwm-vgmc and GHSA-hf8j-cjrj-739c: a POST whose
+  `X-HTTP-Method-Override` header or `_method` field named another method
+  could be taken for a request without CSRF validation. Yii now validates
+  the CSRF token of such a request as the POST it is. Ansilume does not
+  use the header-only mode of GHSA-hf8j-cjrj-739c.
+- GHSA-3g8x-5x32-5jjj: a sign-in in a request whose session had not
+  started yet kept the session ID it came with (session fixation). The
+  sign-in pages of Ansilume ask whether the visitor is signed in already
+  before they sign in, which starts the session of an ID that came with
+  the request, so its ID was replaced; Yii now starts the session itself.
+- GHSA-rmxv-69x5-63hp, GHSA-2q3v-f6g8-4cmp, GHSA-m6cp-c4q2-54px and
+  GHSA-v86j-g45c-7g78: cross-site scripting through `Formatter::asUrl()`
+  with a `javascript:` URL, through tag and attribute names of `Html`,
+  through a JSONP callback name, and through a path appended to the
+  script's URL. Ansilume uses neither `asUrl()` nor JSONP, and names its
+  tags and attributes in its own code; Yii now strips such a path.
+
+**A whole number with a final line break is refused.** Yii's integer
+rule took a number followed by a line break, such as `"3\n"`, for the
+number, as its pattern ended with `$`, which also matches before a final
+line break. 2.0.56 refuses it, and so does Ansilume wherever it checks a
+whole number or an ID with that rule (`WholeNumberValidator`,
+`SubmittedInteger`): in the forms, the API and the filters of the lists,
+it is refused as `" 3"` and `"3.0"` are,
+with the field's error (`422` from the API, such as
+`Approval rule must be an integer.`), and a filter of the job list
+(`finished_since`) so written filters nothing. An `approval_rule_id` sent
+so is no rule ID: `403` for a user without `approval-rule.update`, `422`
+for admins. A JSON number, and digits without a line break, are taken as
+before.
+
+**A text field sent as an empty list is refused.** Yii's string rule
+skipped an empty list (`[]` or `{}` in a JSON body) as an empty value, so
+a schedule's `timezone` sent so was stored as `UTC`. 2.0.56 refuses it as
+it refuses every list: `422` `Timezone must be a string.`, and the same
+error of its field for every other text field. Send `null` or `""` for an
+empty value, or leave the field out.
+
+**Source installations.** The steps of
+[Manual update — source](#manual-update--source-git) recreate every
+container, whose start installs the new packages. Whoever runs
+`composer install` in a running stack instead restarts the processes that
+keep the framework loaded: `docker compose restart queue-worker
+notification-worker schedule-runner runner-1 runner-2`. A runner
+installed without Docker takes the release with `git pull` and
+`composer install --no-dev` (see
+[Running Without Docker](runners.md#running-without-docker)).
+
+**Going back.** Nothing to do: 2.0.56 changes no schema and no setting.
+2.18.0 brings the eleven advisories back: pin it only for as long as you
+must (see [Rollback](#rollback)).
+
+## After updating from 2.18.0 or older: sign-ins, LDAP and Active Directory
+
+**Who must act:** every installation, with LDAP or without:
+
+- Behind a reverse proxy, a NAT or Docker's userland proxy (a port
+  published on `127.0.0.1` or `::1`, or rootless Docker) every client has
+  one address, and the new throttle counts its failed sign-ins together:
+  100 wrong passwords from anyone throttle every sign-in from it, the
+  local superadmin's included. Set `TRUSTED_PROXIES` or size
+  `LOGIN_MAX_FAILURES_PER_IP` before the update (**The client address
+  behind a proxy**, below).
+- A role installation whose `.env` holds settings added by hand moves them
+  into the role's variables before the next run (**The deploy role sets
+  LDAP and the sign-in throttle**, below).
+- Deactivating a user, local accounts too, now ends their sessions and
+  deletes their API tokens, which activating them again does not bring
+  back (**Deactivating a user ends their sessions and API tokens**).
+- Sign-ins are throttled, usernames are trimmed and at most 255
+  characters long, a source installation reads `.env` as PHP does, nginx
+  follows a recreated app, the users list searches every page, and the
+  quickstart's update keeps the override file: each is below.
+
+Installations with `LDAP_ENABLED=true` read the whole list, check
+`LDAP_USER_FILTER` and the new `LOGIN_*` settings, and see
+[ldap.md](ldap.md#sign-in) for each change in full.
+
+**Sign-ins are throttled.** Up to 2.18.0 nothing throttled password
+sign-ins: one client locked an Active Directory account out within a
+second through Ansilume and could try about 1000 passwords a minute. Now
+a username takes `LOGIN_MAX_FAILURES` (5) attempts and a client address
+`LOGIN_MAX_FAILURES_PER_IP` (100) failed ones per `LOGIN_FAILURE_WINDOW`
+(900 seconds); a throttled sign-in is refused with the generic error, the
+right password too, and audited as `user.login.throttled`. `0` turns a
+limit off. The name of a local account counts per client address, so that
+nobody keeps the local superadmin out from another address. Every name of
+a directory account counts against one counter of the account (`jdoe` and `jdoe@corp.example.com` with a filter that
+takes the user principal name), and the window slides: every attempt
+starts it again. Keep `LOGIN_MAX_FAILURES` at most half the lowest lockout
+threshold of the domain and of every fine-grained password policy, and
+`LOGIN_FAILURE_WINDOW` longer than their lockout counter reset time. A
+username with a control character, such as a NUL byte, is refused with
+`Username must not contain control characters.` and audited as
+`user.login.failed`.
+
+**The client address behind a proxy.** A new setting, `TRUSTED_PROXIES`
+(IP addresses or CIDR ranges, empty by default), names the reverse
+proxies in front of the bundled nginx whose `X-Forwarded-For` names the
+client; only the right-most address that is not one of them is believed,
+and no header of any other client. Without it every client behind a
+proxy, a NAT or Docker's userland proxy has one address, and 100 wrong
+passwords from anyone throttle every sign-in from it, the local
+superadmin's too, for `LOGIN_FAILURE_WINDOW`: set `TRUSTED_PROXIES`, or
+size `LOGIN_MAX_FAILURES_PER_IP` for everyone behind the address (see
+[ldap.md](ldap.md#client-addresses-behind-a-proxy)). The audit log records
+the clients' addresses once it is set.
+`docker compose exec -u www-data app php yii login/unthrottle <username>`
+(or `--ip=<address>`, or `--all`) clears a throttle at once, audited as
+`user.login.unthrottled`.
+
+**Computer accounts no longer sign in.** The default `LDAP_USER_FILTER` is
+`(&(objectCategory=person)(objectClass=user)(sAMAccountName=%s))`; the old
+default, `(&(objectClass=user)(sAMAccountName=%s))`, let every computer
+account sign in with its machine password, and every domain user may
+create computer accounts. A computer account is refused whatever the
+filter, and `ldap/sync` disables an Ansilume account whose entry is one.
+An installation that sets the old filter in `.env` should add
+`(objectCategory=person)`.
+
+**A filter may name the username more than once.** A `LDAP_USER_FILTER`
+with two `%s` (the account name or the user principal name) or with `%1`
+(what Docker Compose leaves of an unquoted `%1$s`) answered every LDAP
+sign-in with an error page (HTTP 500) and stopped `ldap/sync`. `%s` and
+`%1$s` now take the username as often as they appear; any other `%`
+sequence refuses every LDAP sign-in with the reason
+`LDAP_USER_FILTER is invalid: …` in `ldap.login.failed`, and
+`ldap/test-connection` and `GET /api/v1/admin/ldap/test` report it.
+
+**An account stays with its directory entry.** A directory user deleted
+and created again under the same name, and a user whose name differs from
+an account's only by an accent (`jürgen` and `jurgen`, `strauß` and
+`strauss`, which the database's collation takes for one name), signed in
+to the existing account with its roles, teams and API tokens. Such a
+sign-in is now refused and audited (`ldap.user.uid_mismatch`), and
+`ldap/sync` disables an account whose entry was replaced. If the new entry
+is the same person, clear the account's LDAP UID with
+`PUT /api/v1/users/{id}` and `{"ldap_uid": ""}`: the next sign-in binds it
+to the new entry. An `objectGUID` entered in its string form
+(`84be745b-3356-43eb-925d-f7968b9ec0f6`) on the user form or the API is
+stored in the directory's form.
+
+**Users whose directory email Ansilume cannot store sign in.** A user whose
+`mail` belongs to another account, is no valid address or is missing could
+not sign in at all. A new account now gets `<username>@ldap.local`, and an
+existing one keeps its address (`ldap.user.synced` records
+`email_refused`).
+
+**Every refused sign-in leaves its audit entry, with why.** A User-Agent
+longer than 512 characters or a username padded past 65535 characters made
+the audit log drop the entry: sign-ins, failed ones and the creation of
+API tokens left no trace. The username is now trimmed and at most 255
+characters long, and audit fields are cut to their columns. A local
+account that the user form or the API saved with blanks around its name
+(`bob ` pasted) signs in by the name with or without them, and both no
+longer store such blanks. A NUL byte in
+a password answered HTTP 500. `ldap.login.failed` now records Active
+Directory's reason (`User bind failed (account disabled (AD data
+533)).`, a locked, expired or must-change-password account, a member of
+Protected Users with `52f`, and any other sub-code as `refused by Active
+Directory (AD data <code>)`) instead of invalid credentials for every
+refusal, a failed user search instead of a
+user not found, and why an account could not be saved; it and
+`user.login.failed` name the account concerned (`object_type` `user`
+and its `object_id`), and a name of no account no object. The user
+still sees only `Incorrect username or password.`
+
+**One bind per sign-in, and the same time for every name.** A sign-in
+bound as the user twice, so a wrong password counted twice toward the
+domain's lockout, and a wrong password for a local account answered about
+0.3 s slower than for any other name. Now every sign-in binds once and
+checks one bcrypt hash, and while LDAP is enabled a refused sign-in of a
+local account searches the directory as a directory sign-in does (without
+a bind), so that it no longer answers faster; its right password still
+signs in without the directory.
+
+**Every LDAP user holds `viewer`.** Nothing changed here, but the comment
+of `.env.example` said that an empty `LDAP_DEFAULT_ROLE` left a directory
+user without permissions: every signed-in user holds Ansilume's default
+role `viewer`. Limit who signs in with `LDAP_USER_FILTER` (a group with
+`memberOf`) or `LDAP_AUTO_PROVISION=false` (see
+[Who may sign in](ldap.md#who-may-sign-in)).
+
+**Check `LDAP_ROLE_MAPPING` before the update.** Run
+`docker compose exec -u www-data app php yii ldap/test-connection` after
+the update: it now prints `Role mapping:`, and `INVALID` with the reason
+when the value is no JSON object of group names and role names, has an
+empty key or role, or has two keys that differ only by case and map to
+different roles. Up to 2.18.0 such a value became an empty mapping
+without a word, and every sign-in and `ldap/sync` revoked the mapped
+roles of every LDAP user; now it refuses every LDAP sign-in with the
+reason `LDAP_ROLE_MAPPING is invalid: …` in `ldap.login.failed`, and
+`ldap/sync` stops with exit code `78` and changes nothing. Quote the value
+in single quotes: an unquoted value with a blank stops the `.env` of a
+source installation from loading, and Docker Compose cuts an unquoted
+value at ` #`.
+
+**Map group DNs.** A key of `LDAP_ROLE_MAPPING` may now be a group's DN,
+which names exactly one group: a name key (`Ansilume Admins`) gives its
+role to every group of that name, also one in another OU, so
+`ldap/test-connection` and `GET /api/v1/admin/ldap/test` warn of each.
+Keys compare without case for every letter (`Ä-Admins` and `ä-admins`),
+and role names as Ansilume stores them (`Viewer`, `operator `). Up to
+2.18.0 a mapped role spelled otherwise than stored answered the web
+sign-ins of the user with an error page (HTTP 500) and stopped
+`ldap/sync` at that user. A mapped role that does not exist gives no role, is logged,
+and `ldap.user.roles_changed` records it as `unknown_roles`.
+
+**A failed group search refuses the sign-in.** A sign-in whose group
+search fails is refused (`Group search failed: …` in `ldap.login.failed`)
+and keeps the account's roles; up to 2.18.0 the user was signed in with
+the roles of no group, and an admin lost admin. The group search reads its
+answer page by page, so a user in more than 1000 groups (Active
+Directory's `MaxPageSize`) signs in. `POST /api/v1/admin/ldap/test` with a
+password answers such a user `found: false` with the group search's
+error, as a lookup without a password did already.
+
+**Without a mapping, roles are managed in Ansilume.** With
+`LDAP_ROLE_MAPPING` empty, a sign-in and `ldap/sync` no longer revoke the
+roles an admin granted to an LDAP user; a new account still gets
+`LDAP_DEFAULT_ROLE`. With a mapping, the directory decides the roles as
+before, and the Edit User form says so.
+
+**Groups outside the base DN and nested groups.** The new
+`LDAP_GROUP_BASE_DN` names where groups are searched (default:
+`LDAP_BASE_DN`). Only direct memberships count, as before; for nested
+groups set `LDAP_GROUP_FILTER` to the in-chain rule
+`(&(objectClass=group)(member:1.2.840.113556.1.4.1941:=%s))`. The primary
+group (`Domain Users`) is never found. See
+[Groups and roles](ldap.md#groups-and-roles), which also says that the
+directory never sets or clears the superadmin flag.
+
+**A key that names no group fails the test, and ldap/sync stops before
+it revokes a role from most of its holders.** A group filter that matches
+nothing, a key of `LDAP_ROLE_MAPPING` with a typo, and a mapped group
+moved to another OU or renamed (its DN key then names no group) made
+`ldap/sync` revoke the role from every LDAP user who held it, every LDAP
+admin lost admin, and the run and `ldap/test-connection` said nothing
+wrong. Now `ldap/test-connection` and `GET /api/v1/admin/ldap/test` look
+every key up and fail with the keys that name no group
+(`Role mapping: <n> group(s), <n> NOT FOUND`, exit code `1`;
+`role_mapping.missing_keys` in the API's answer), and `ldap/sync` stops
+without a change when it would revoke a role from more than
+`LDAP_SYNC_MAX_ROLE_REMOVAL_PERCENT` (`50`) of the LDAP accounts that hold
+it, at least 2: it prints
+`[ldap] This sync would revoke the role "<role>" from <n> of <n> LDAP account(s), more than LDAP_SYNC_MAX_ROLE_REMOVAL_PERCENT (50%) …`,
+records `ldap.sync.refused` and exits with `1`; `--force` revokes them.
+A sign-in still takes the roles of a user in no mapped group, and
+`ldap.user.roles_changed` now says so (`no_mapped_group`). Run
+`php yii ldap/test-connection` after the update, and before moving or
+renaming a mapped group add its new DN to the mapping (see
+[Groups and roles](ldap.md#groups-and-roles)). A cron job of `ldap/sync`
+after a deliberate change of many users' groups needs `--force` once.
+
+**ldap/sync counts what it changed.** Its last line is now
+`[ldap] Done. updated=<n> unchanged=<n> disabled=<n> re-enabled=<n> errors=<n>`:
+`updated` counts only the accounts it changed, `unchanged` the others; a
+script that reads the line needs the new field. `--dry-run` names each
+role it would add or remove (`roles +<added> -<removed>`) and each
+attribute it would change. An error while one account is saved counts as
+an error and the run goes on with the next user.
+
+**nginx follows a recreated app.** `docker compose up -d` after a change
+of `.env` recreates the app container; nginx kept its old address and
+answered `502 Bad Gateway` until `docker compose restart nginx`. The
+nginx configuration of the images and the deploy role looks the app up
+again (`resolver 127.0.0.11`). A source installation gets it with the
+checkout; an installation with its own nginx configuration restarts
+nginx after recreating the app.
+
+**Accounts Active Directory disabled or let expire are disabled.** Up to
+2.18.0 an account disabled in Active Directory, the usual first step of
+an offboarding, stayed active in Ansilume with its sessions, remember-me
+cookie, API tokens and roles, unless `LDAP_USER_FILTER` left such
+accounts out; an expired account stayed active in any case. Now a
+sign-in that the directory accepts for such an account is refused
+(`Account disabled in the directory (userAccountControl).`,
+`Account expired in the directory (accountExpires).`), and `ldap/sync`
+disables it as it disables a user the directory no longer has, with that
+reason: `- <username>: disabled in the directory → DISABLE (…)`. Its API
+tokens are deleted. Enabled again in the directory, the account comes
+back with the next `ldap/sync` or sign-in, without its tokens. Run
+`php yii ldap/sync --dry-run` after the update to see which accounts the
+first run disables.
+
+**Renamed directory users keep their account.** Up to 2.18.0
+`ldap/sync` looked every account up by its Ansilume username: a user
+renamed in the directory was disabled, with their API tokens deleted, at
+every run until they signed in again, and a new user given the freed
+name was refused. Now `ldap/sync` finds the account by its LDAP UID, and
+a sign-in or `ldap/sync` gives it the directory's new name (`username
+{from, to}` in `ldap.user.synced`). The username and the email address
+of an LDAP account that has signed in are the directory's: the Edit User
+form shows them read-only, and `PUT /api/v1/users/{id}` answers `422`
+(`The username of an LDAP account comes from the directory: change it
+there, and the next sign-in or ldap/sync brings it here.`) for another
+value. A script that renamed LDAP accounts through the API stops there.
+
+**ldap/sync stops before it disables many accounts.** A wrong
+`LDAP_BASE_DN` or `LDAP_USER_FILTER`, or a service account that lost its
+read rights, made the directory find nobody, and `ldap/sync` disabled
+every LDAP account, deleted their API tokens and exited with `0`. Now it
+looks every account up first and stops without a change when it would
+disable more than `LDAP_SYNC_MAX_MISSING_PERCENT` (`20`) of the active
+LDAP accounts as missing, at least 2: it prints
+`[ldap] <n> of <n> active LDAP account(s) would be disabled because the directory has no entry of them, more than LDAP_SYNC_MAX_MISSING_PERCENT (20%) allows: sync stopped, no user changed. …`,
+records `ldap.sync.refused` and exits with `1`. When those users did
+leave, run `php yii ldap/sync --force`. A run that disables the last
+active superadmin prints `[ldap] No active superadmin is left after this
+sync: …` and exits with `1`; a dry run warns before. With
+`LDAP_ENABLED=false`, `ldap/sync` now exits with `78` while active LDAP
+accounts exist, as they keep their sessions and API tokens and nothing
+disables them (ldap.md, "Turning LDAP off"). A connection the domain
+controller drops during a run is opened again once.
+
+**LDAP settings that cannot be used stop LDAP.** Up to 2.18.0 a value of
+`LDAP_ENCRYPTION` other than `starttls` and `ldaps` (`ssl`, `tls`,
+`start_tls`, `LDAPS`) connected in clear text and sent every password so,
+every value of `LDAP_VERIFY_PEER` but `true`, `1`, `yes` and `on` turned
+certificate verification off (and `false` for every LDAP connection of the
+process), `LDAP_TIMEOUT=5s` or `0` became no timeout, and `LDAP_BIND_DN`
+with an empty `LDAP_BIND_PASSWORD` bound anonymously, which Active
+Directory refuses, so every LDAP sign-in failed without a reason. Now such
+a value, an entry of `LDAP_HOST` that is no host name, address or URI, and
+an unreadable `LDAP_CA_CERT` or `LDAP_BIND_PASSWORD_FILE` stop every LDAP
+connection before any password is sent: every LDAP sign-in is refused
+with the setting's message as the reason of `ldap.login.failed` (such as
+`LDAP_ENCRYPTION is 'ssl', not none, starttls or ldaps. No connection to the directory is opened until it is fixed.`),
+`ldap/sync` exits with `78`, and `ldap/test-connection` and
+`GET /api/v1/admin/ldap/test` name it. Run
+`php yii ldap/test-connection` right after the update: it exits with `1`
+and an `Error:` line while a setting is refused. Local accounts sign in
+as before.
+
+**A domain controller that does not answer no longer holds the web UI.**
+Up to 2.18.0 `LDAP_TIMEOUT` bounded only the connect: a domain controller
+that accepted the connection and never answered held every LDAP sign-in,
+each with a PHP worker, until no worker was left and the web UI answered
+no one, local admins included. Now `LDAP_TIMEOUT` (1 to 120 seconds)
+bounds the TLS handshake, every bind and every search too (see the known
+limit of TLS 1.3 in [ldap.md](ldap.md#tls-and-the-ca-of-your-directory)).
+`LDAP_HOST` takes several domain controllers, separated by blanks or
+commas (quote the value), and a connection tries the next when one cannot
+be reached.
+
+**TLS: LDAP_CA_CERT and the reason of a failure.** `LDAP_CA_CERT` names
+the CA file of the directory, mounted into the containers (ldap.md, "TLS
+and the CA of your directory"); a failed TLS connection now says why
+(`certificate verify failed`, a host name the certificate does not name)
+with a hint, where it said only `Can't contact LDAP server`. A user bind
+that the connection broke or timed out is recorded as
+`User bind failed before the directory judged the password: …`, no longer
+as a wrong password. `LDAP_BIND_PASSWORD_FILE` reads the service
+account's password from a file, such as a Docker secret.
+
+**Checking the directory: test-connection and the API.**
+`ldap/test-connection` and `GET /api/v1/admin/ldap/test` read
+`LDAP_BASE_DN` (and `LDAP_GROUP_BASE_DN`) now: a base DN that does not
+exist, or that the service account may not read, fails them
+(`Base DN search: FAILED`, `Reading LDAP_BASE_DN failed: …`, exit code
+`1`), where they said `OK`. They show the port, the URIs, whether the
+certificate is checked, the CA file and the timeout, and warn of plain
+LDAP, of an unchecked certificate and of a missing service account. The
+connection of the API's answer has the new fields `port`, `uri`,
+`verify_peer`, `ca_cert`, `timeout`, `base_dn_search` and `warnings`.
+`GET` and `POST /api/v1/admin/ldap/test` answered `404` to every request
+in every release up to 2.18.0; they now answer as documented, to admins
+only.
+
+**Deactivating a user ends their sessions and API tokens.** This holds
+for local accounts too. Up to 2.18.0 **Deactivate**, the Edit User form
+and `PUT /api/v1/users/{id}` with a `status` other than 10 kept the
+account's API tokens and its `auth_key`: activated again, the user's old
+browser sessions, remember-me cookies (30 days) and API tokens worked
+again. Now deactivating gives the account a new `auth_key` and deletes
+its API tokens (`tokens_revoked` in the audit entry); activating it again
+brings neither back, and the user creates new tokens.
+
+**A source installation reads `.env` as PHP does.** On a git checkout
+(`docker-compose.yml`) the app container's entrypoint read `.env` with the
+shell (`. /var/www/.env`) to find the database: the documented Active
+Directory settings, such as `LDAP_USER_FILTER=(&(objectClass=user)…)`,
+stopped it with `Syntax error: "(" unexpected`, and the container
+restarted without end; a JSON value such as `LDAP_ROLE_MAPPING` lost its
+quotes, so the web UI ran with no mapping while the console read it
+right. The entrypoint now reads the database settings with phpdotenv, as
+the app does, and says which file it cannot read. phpdotenv refuses an
+unquoted value with a blank (`LDAP_BIND_DN=CN=svc ansilume,…`): quote
+such values in single quotes, as [ldap.md](ldap.md#configuration) shows.
+The prebuilt images read `.env` through Compose and are not affected.
+
+**LDAP accounts in the user form and the API.** **New User** creates an
+LDAP account without a password and refuses one (up to 2.18.0 it
+required one and dropped it). While `LDAP_ROLE_MAPPING` maps a group, the
+Edit User form shows the Role of an LDAP account disabled and
+`PUT /api/v1/users/{id}` answers `422` for a role the account does not
+have, as the next sign-in replaced it; a script that set roles of LDAP
+accounts through the API stops there. An LDAP UID that another account
+has answers `422` (`This LDAP UID belongs to another account.`) instead
+of `500`, and one that is no `objectGUID` while `LDAP_ATTR_UID` is
+`objectGUID` answers `422` (`The LDAP UID is no objectGUID: …`).
+`user.updated` records a change of the LDAP UID, the DN, the username or
+the email address as `identity: {<field>: {from, to}}`. A `username`,
+`email`, `password`, `auth_source`, `ldap_dn` or `ldap_uid` that is no
+string, and a `username` or `password` of `POST /api/v1/admin/ldap/test`
+that is no string, answer `422` (`username must be a string.`) where they
+answered `500`.
+
+**Finding users.** The users list searches username and email address on
+every page, with a filter by source; `GET /api/v1/users` takes `q` and
+`auth_source`. The old filter box, which hid rows of the page shown
+only, is gone.
+
+**What the audit log and the diagnostics say.** The `ldap.user.*` entries
+of `ldap/sync` name no user as the actor (`user_id` empty) and carry
+`via: sync`; those of a sign-in name the user and carry `via: sign-in`.
+Up to 2.18.0 `ldap/sync` entries named the user they concerned, so the
+audit log listed a deactivation as the deactivated user's own act. A
+report that reads `user_id` of these entries reads `object_id` instead.
+`ldap.test.performed` records what the user's bind gave (`user_bind`) and
+why a test failed (`error`). A test of `POST /api/v1/admin/ldap/test`
+with a password counts toward the lockout of the account in Active
+Directory, as a sign-in does, and so against the sign-in throttle of the
+account: while it is throttled the test sends no bind and answers
+`The sign-ins of the directory account are throttled.` `ldap/test-user` and the API's
+`default_roles` name the role every signed-in user holds (`viewer`).
+**Forgot password?** tells directory users, while LDAP is enabled, to
+reset their password in the directory. The OpenLDAP example of
+`LDAP_GROUP_FILTER` in `.env.example` named `posixGroup`, which lists its
+members by `memberUid` and never matched; it names `groupOfNames` now.
+
+**The deploy role sets LDAP and the sign-in throttle.** Up to 2.18.0 the
+role had no variable for any `LDAP_*` or `LOGIN_*` setting nor for the
+CA of the directory, and it writes `.env` anew on every run: a setting
+added to `.env` by hand was gone after the next run, and LDAP with it. It
+now has one variable for each (`ansilume_ldap_enabled`,
+`ansilume_ldap_host`, … `ansilume_login_max_failures`, with Ansilume's
+defaults and LDAP off), `ansilume_ldap_ca_cert_file`, a CA file on the
+controller that it copies, mounts at `/etc/ssl/ldap/ca.pem` and names in
+`LDAP_CA_CERT`, and `ansilume_extra_env` for any other setting of `.env`
+(list in [deployment.md](deployment.md#ldap-and-sign-in-settings)). It
+refuses, before it changes anything, a value `.env` cannot hold (a single
+quote, a line break, a backslash at the end), a key of
+`ansilume_extra_env` it writes itself and both of a pair, naming the
+variables only, and writes `.env` without showing its difference.
+**Who must act:** a role installation whose `.env` holds settings added
+by hand: move them into the role's variables (the bind password into
+Ansible Vault) before the next run, which writes `.env` without them.
+
+**The quickstart's update keeps the override.** `bin/quickstart --update`
+of an installation made from source named only
+`docker-compose.prebuilt.yml`, so the containers it recreated lost the
+mounts of a `docker-compose.override.yml` beside it, such as the CA of
+`LDAP_CA_CERT` or `OUTBOUND_CA_BUNDLE`: every LDAP sign-in over TLS failed
+after an update. It now names the first of `compose.override.yml`,
+`compose.override.yaml`, `docker-compose.override.yml` and
+`docker-compose.override.yaml` it finds. Commands you run by hand there
+still need `-f docker-compose.prebuilt.yml -f docker-compose.override.yml`;
+[ldap.md](ldap.md#tls-and-the-ca-of-your-directory) shows where the mount
+goes for each kind of installation and how to get the CA, whose root the
+command it showed up to 2.18.0 (`openssl s_client -showcerts`) never
+printed.
+
+**When ldap/sync last succeeded.** A migration
+(`m000100_000000_create_ldap_sync_status`) adds the table
+`ldap_sync_status`, where every `ldap/sync` with LDAP enabled that is no
+dry run records its time and exit code. `bin/diagnose` shows the last
+success under **LDAP Sync** and warns when none succeeded, it is more than
+25 hours old or the last run failed; `/metrics` gives
+`ansilume_ldap_sync_last_success_timestamp`,
+`ansilume_ldap_sync_last_run_timestamp` and
+`ansilume_ldap_sync_last_exit_code` while LDAP is enabled, and
+`GET /api/v1/admin/ldap/test` gives them as `sync`. Up to 2.18.0
+nothing showed whether the sync that offboarding depends on still ran,
+and the crontab entry of ldap.md wrote its output to a log, so a failing
+sync alerted no one. **Who must act:** replace that entry with the script
+of [ldap.md](ldap.md#console-commands), which mails the output of a
+failed run, and alert on
+`time() - ansilume_ldap_sync_last_success_timestamp > 90000`. The first
+`bin/diagnose` after the update warns `No ldap/sync has succeeded yet` until
+the next run.
+
+**Going back.** One schema change: the table `ldap_sync_status`, which
+2.18.0 does not read; leave it, as a later update keeps it. 2.18.0 ignores
+the `LOGIN_*`
+settings and accepts the sign-ins listed above again; accounts that
+`ldap/sync` disabled because their entry was replaced or is a computer
+stay inactive, and the email addresses of `@ldap.local` stay. 2.18.0
+reads neither `LDAP_GROUP_BASE_DN` nor a DN key of `LDAP_ROLE_MAPPING`,
+which maps no group there: with DN keys, every sign-in and `ldap/sync`
+of 2.18.0 revoke the mapped roles. Before going back, write the mapping
+with group names (`{"Ansilume Admins":"admin"}`), and remove
+`LDAP_GROUP_BASE_DN` or move it into `LDAP_BASE_DN`. A role granted to an
+LDAP user in Ansilume without a mapping is revoked at their next sign-in
+on 2.18.0.
+2.18.0 ignores `LDAP_SYNC_MAX_MISSING_PERCENT` and `--force` (an unknown
+option stops `ldap/sync`: remove it from cron), and its `ldap/sync`
+re-activates an account this release disabled because Active Directory
+disabled it or let it expire, as long as its user search finds the entry:
+before going back, add `(!(userAccountControl:1.2.840.113556.1.4.803:=2))`
+to `LDAP_USER_FILTER`. 2.18.0 ignores `LDAP_SYNC_MAX_ROLE_REMOVAL_PERCENT`
+too, and its `ldap/test-connection` does not look the keys of
+`LDAP_ROLE_MAPPING` up: run this release's `ldap/test-connection` before
+going back. An account renamed in the directory keeps its new
+username; 2.18.0 finds it by that name. 2.18.0 ignores `LDAP_CA_CERT` and
+`LDAP_BIND_PASSWORD_FILE` (set `LDAPTLS_CACERT` and `LDAP_BIND_PASSWORD`
+before going back), reads `LDAP_HOST` as one host, and takes a misspelled
+`LDAP_ENCRYPTION` or `LDAP_VERIFY_PEER` as clear text or no verification
+again: check both are spelled as ldap.md says.
+2.18.0 takes a role of an LDAP account again while the directory manages
+its roles (the next sign-in replaces it), answers `500` to an LDAP UID of
+another account and to a list where text belongs, ignores `q` and
+`auth_source` of `GET /api/v1/users`, and writes the entries of
+`ldap/sync` as the user's own again; entries this release wrote keep
+`via`. Its entrypoint of a source installation reads `.env` with the
+shell again: before going back, make sure no value of `.env` holds `(`,
+`)`, `&`, `|` or a blank unquoted, or the app container does not start.
+
+The deploy role of 2.18.0 has none of the LDAP and sign-in variables:
+its next run writes `.env` without them, so LDAP is off until you add
+its settings to `.env` by hand after every run, and it no longer mounts
+`docker/ldap/ca.pem`. Its quickstart recreates a
+source installation without the override again: run
+`docker compose -f docker-compose.prebuilt.yml -f docker-compose.override.yml up -d`
+after its update.
+
+## After updating from 2.18.0 or older: the queue runs on yii2-queue 3
+
+**The queue runs on yii2-queue 3.0.** The project syncs and lint runs of
+the queue-worker and the notification deliveries of the
+notification-worker run on yiisoft/yii2-queue 3.0.2 instead of 2.3.9.
+The compose files, the services and the settings stay as they are. The
+messages in Redis keep their keys and their format (`<ttr>;<job>`): what
+2.18.0 queued before the update runs after it, a delivery delayed for a
+retry at its time, and what the new release queues runs after going back
+to 2.18.0. Nothing needs to be drained before the update.
+
+**A job whose worker stopped still runs again.** yii2-queue 3.0 brings
+back the change of 2.3.8 that dropped such a job without running it (see
+[After updating from 2.16.4 or older](#after-updating-from-2164-or-older-composer-211-dependency-fixes-queue-jobs-of-a-worker-that-stopped)).
+Ansilume's jobs now tell the queue to run them again: a project sync or a
+lint run whose worker stopped while it ran it (a restart, an update, the
+kernel's OOM killer) runs again once its time limit has passed since a
+worker took it, 3600 seconds, and a notification delivery after 120
+seconds, as in 2.18.0. A job that failed does not run again, as before.
+
+**Source installations.** The steps of
+[Manual update — source](#manual-update--source-git) recreate every
+container, whose start installs the new packages. Whoever runs
+`composer install` in a running stack instead restarts the two processes
+that keep the queue's code loaded, so that they run the new code:
+`docker compose restart queue-worker notification-worker`. Until then a
+worker still runs 2.3.9, which reads the messages of either release.
+
+**Other packages.** yiisoft/yii2-symfonymailer 5.0.0 sends the mails, on
+Symfony Mailer 7.4 as before; the release requires yiisoft/yii2 2.0.55 and
+yiisoft/yii2-redis 2.1.3, which 2.18.0 ran already. The development stack
+gets yiisoft/yii2-debug 2.1.29 and yiisoft/yii2-gii 2.3.0. Nothing to do.
+
+**Without `SMTP_HOST` mail goes to files.** With `SMTP_HOST` empty
+or unset (the deploy role writes `SMTP_HOST=` when `ansilume_smtp_host` is
+empty), the mailer failed when it was created, with `Transport
+configuration array must contain either "dsn", or "scheme" and "host"
+keys.`: a password reset logged that error and sent nothing, and an email
+notification failed after its retries. Each mail is now written as a file
+to `runtime/mail` inside the container that sends it (the app for
+password resets, the notification-worker for email notifications, which
+count as delivered), as the configuration always meant. To send mail, set
+`SMTP_HOST` (see [installation.md](installation.md)).
+
+**Going back.** Nothing to do for the queue: it changes no schema and no
+setting, and 2.18.0 runs the messages the new release queued (see
+[Rollback](#rollback)).
+
+## After updating from 2.18.0 or older: a two-factor code signs in once
+
+**Each TOTP code is accepted once.** Up to 2.18.0 a code of the
+authenticator app was accepted again for as long as it was current, so a
+code read over someone's shoulder or relayed by a phishing proxy signed
+in a second time. Ansilume now keeps, for each account, the time step of
+the last code it accepted (the column `user.totp_last_used_step`, which
+the migration `m000099_000000_add_user_totp_last_used_step` adds) and
+takes a code only for a later step, as RFC 6238 section 5.2 requires: on
+the sign-in, when two-factor authentication is disabled, and for the code
+that confirms its setup, which therefore does not sign in afterwards. One
+conditional write takes the code, so two requests with the same code
+never both pass. A used code gets the error of a wrong one (`Invalid
+code. N attempts remaining.`) and counts toward the lockout (5 attempts,
+5 minutes). Disabling two-factor authentication forgets the step.
+
+**What users notice.** Whoever signs in twice within the same 30 seconds,
+or disables two-factor authentication right after signing in, waits for
+the next code of the app. Nothing else changes, and no setting turns it
+off.
+
+**Recovery codes are taken with one conditional write too.** They were
+single-use already, but two sign-ins with the same recovery code at the
+same moment could both pass, and two with different codes could bring the
+first one back. Two confirmations of one setup at the same moment enable
+it once: the second shows no recovery codes and says `Two-factor
+authentication is already enabled.`
+
+**Going back.** 2.18.0 ignores the new column, which stays, and accepts a
+code again while it is current.
+
 ## After updating from 2.17.2 or older: MariaDB 12.3
 
 **The bundled database runs MariaDB 12.3.** The db service of
@@ -3243,7 +3880,10 @@ numbers only, as before. See
   a rule correctly. A value that is no whole number, such as `" 3"`,
   `"3.0"`, `"3e0"` or `3.5`, is refused as before: `403` for a user
   without `approval-rule.update`, `422` `Approval rule must be an integer.`
-  for admins.
+  for admins. Since the update after 2.18.0 (yiisoft/yii2 2.0.56) `"3\n"`
+  is no whole number either, see **A whole number with a final line break
+  is refused** under
+  [After updating from 2.18.0 or older](#after-updating-from-2180-or-older-yii-2056-security-fixes-of-the-framework).
 - The date filters of the job list (`/job/index`, `GET /api/v1/jobs`) and
   of the analytics reports (`/analytics`, `/analytics/export`,
   `GET /api/v1/analytics/{report}`) ignore whitespace around a date, and a
@@ -9604,6 +10244,24 @@ To roll back from the update after 2.16.2 (MariaDB 10.11.20 of the
 bundled database; no migration), pin 2.16.2: it needs nothing else, and
 the database stays on 10.11.20. See **Going back** at the end of
 [After updating from 2.16.2 or older](#after-updating-from-2162-or-older-mariadb-101120).
+
+To roll back from the update after 2.18.0, which moves the framework to
+yiisoft/yii2 2.0.56, pin 2.18.0: it needs nothing else for the framework,
+but brings back the eleven advisories that 2.0.56 fixes. See **Going
+back** at the end of
+[After updating from 2.18.0 or older](#after-updating-from-2180-or-older-yii-2056-security-fixes-of-the-framework).
+
+To roll back from the update after 2.18.0 (each two-factor code accepted
+once, and the migration `m000099`, which adds the column
+`user.totp_last_used_step`), pin 2.18.0: it ignores the column, so the
+migration needs no revert. See **Going back** at the end of
+[After updating from 2.18.0 or older](#after-updating-from-2180-or-older-a-two-factor-code-signs-in-once).
+
+The same update moves the queue to yii2-queue 3.0. Going back to 2.18.0
+needs nothing for it: the project syncs, lint runs and notification
+deliveries queued in Redis run on either release. See **Going back** at
+the end of
+[After updating from 2.18.0 or older](#after-updating-from-2180-or-older-the-queue-runs-on-yii2-queue-3).
 
 To roll back from the update after 2.17.2 (MariaDB 12.3, and the
 migration `m000098`, which converts the tables to `utf8mb4_unicode_ci`),

@@ -25,11 +25,12 @@ section "Container user (worker runs as www-data)"
 
 # A worker's PID 1 runs as root while its entrypoint still runs: the
 # composer install, one container after the other under flock, and the
-# chown -R of runtime/. The check waits until each worker has reached its
-# command, and so does the seed after it: an entrypoint that ended after the
-# seed gave the seed's root file locked.txt to www-data, and
-# jobs/artifacts-unreadable.spec.ts read it (200 instead of 404, PR #32;
-# E2eSuiteWaitsForEntrypointsTest).
+# chown -R of runtime/. The check waits until each worker, the app and the
+# runners have reached their command, and so does the seed after it: an
+# entrypoint that ended after the seed gave the seed's root file locked.txt
+# to www-data, and jobs/artifacts-unreadable.spec.ts read it (200 instead of
+# 404: the queue-worker's in PR #32, runner-1's after a restart of the
+# runners right before the suite; E2eSuiteWaitsForEntrypointsTest).
 ENTRYPOINT_WAIT_SECONDS=${E2E_ENTRYPOINT_WAIT_SECONDS:-300}
 ENTRYPOINT_POLL_SECONDS=${E2E_ENTRYPOINT_POLL_SECONDS:-5}
 
@@ -48,6 +49,15 @@ worker_uids() {
     ' 2>/dev/null || true
 }
 
+# The entrypoint of docker/php/Dockerfile, which PID 1 runs until it execs
+# the service's command.
+ENTRYPOINT_SCRIPT=entrypoint.sh
+
+# Prints the command line of PID 1 of the service $1, or nothing.
+entrypoint_cmdline() {
+    docker compose exec -T "$1" sh -c 'tr "\0" " " < /proc/1/cmdline' 2>/dev/null || true
+}
+
 if [[ $DOCKER_AVAILABLE -eq 1 ]]; then
     entrypoint_deadline=$((SECONDS + ENTRYPOINT_WAIT_SECONDS))
     for svc in queue-worker notification-worker schedule-runner; do
@@ -55,8 +65,9 @@ if [[ $DOCKER_AVAILABLE -eq 1 ]]; then
             uids=$(worker_uids "$svc")
             pid1_uid=$(awk '{print $1}' <<< "$uids")
             wwwdata_uid=$(awk '{print $2}' <<< "$uids")
-            # A worker that is not running (CI starts no schedule-runner)
-            # answers nothing: skipped at once, not waited for.
+            # A worker that is not running answers nothing: skipped at once,
+            # not waited for. CI starts the schedule-runner for this suite
+            # (.github/workflows/ci.yaml), whose spec fails without it.
             if [[ -z "$uids" || "$pid1_uid" == "$wwwdata_uid" ]] || (( SECONDS >= entrypoint_deadline )); then
                 break
             fi
@@ -69,6 +80,27 @@ if [[ $DOCKER_AVAILABLE -eq 1 ]]; then
             ok "$svc main process runs as www-data (uid=$pid1_uid)"
         else
             fail "$svc main process uid=$pid1_uid (expected www-data uid=$wwwdata_uid) after ${ENTRYPOINT_WAIT_SECONDS}s — gosu drop missing"
+        fi
+    done
+
+    # The app and the runners run the same entrypoint, with its chown -R of
+    # runtime/artifacts, and the runners' composer install waits for the
+    # others' under the flock: a restart of the runners before the suite
+    # gave locked.txt to www-data one second after the seed, while the
+    # workers were done already. PID 1 runs entrypoint.sh until it execs the
+    # command, which keeps root for php-fpm's master, so these are waited
+    # for by PID 1's command line, not its UID. One that is not running
+    # answers nothing and is not waited for.
+    for svc in app runner-1 runner-2; do
+        while :; do
+            cmdline=$(entrypoint_cmdline "$svc")
+            if [[ -z "$cmdline" || "$cmdline" != *"$ENTRYPOINT_SCRIPT"* ]] || (( SECONDS >= entrypoint_deadline )); then
+                break
+            fi
+            sleep "$ENTRYPOINT_POLL_SECONDS"
+        done
+        if [[ -n "$cmdline" && "$cmdline" == *"$ENTRYPOINT_SCRIPT"* ]]; then
+            fail "$svc still runs $ENTRYPOINT_SCRIPT after ${ENTRYPOINT_WAIT_SECONDS}s — see docker compose logs $svc"
         fi
     done
 else
@@ -101,10 +133,12 @@ elif [[ $DOCKER_AVAILABLE -eq 1 ]]; then
         # The summary's last "N passed" / "N failed" / "N skipped" lines. A
         # run passes only with exit 0, a "N passed" line and no "N failed"
         # with N > 0: a run whose every test was skipped exits 0 and ran no
-        # test. The counts fill the message too.
-        E2E_PASSED=$(grep -oP '\d+(?= passed)' <<< "$E2E_OUT" | tail -1 || true)
-        E2E_FAILED=$(grep -oP '\d+(?= failed)' <<< "$E2E_OUT" | tail -1 || true)
-        E2E_SKIPPED=$(grep -oP '\d+(?= skipped)' <<< "$E2E_OUT" | tail -1 || true)
+        # test. The counts fill the message too. A summary line starts with
+        # its number; a test's line starts with its mark and may hold such
+        # words in its title ("after 5 failed sign-ins"), which no count is.
+        E2E_PASSED=$(grep -oP '^\s*\K\d+(?= passed\b)' <<< "$E2E_OUT" | tail -1 || true)
+        E2E_FAILED=$(grep -oP '^\s*\K\d+(?= failed\b)' <<< "$E2E_OUT" | tail -1 || true)
+        E2E_SKIPPED=$(grep -oP '^\s*\K\d+(?= skipped\b)' <<< "$E2E_OUT" | tail -1 || true)
         E2E_PASSED=${E2E_PASSED:-0}
         E2E_FAILED=${E2E_FAILED:-0}
         E2E_SKIPPED=${E2E_SKIPPED:-0}

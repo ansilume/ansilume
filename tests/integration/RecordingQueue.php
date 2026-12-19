@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace app\tests\integration;
 
 use app\components\AllowlistQueueSerializer;
+use yii\di\Instance;
 use yii\queue\JobInterface;
+use yii\queue\serializers\SerializerInterface;
 use yii\queue\sync\Queue as SyncQueue;
 
 /**
@@ -50,7 +52,7 @@ final class RecordingQueue extends SyncQueue
         if ($this->failWith !== null) {
             throw $this->failWith;
         }
-        $job = $this->serializer->unserialize($message);
+        $job = Instance::ensure($this->serializer, SerializerInterface::class)->unserialize($message);
         if ($job instanceof JobInterface) {
             $this->jobs[] = $job;
         }

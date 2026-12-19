@@ -301,6 +301,8 @@ class ScheduleControllerActionTest extends WebControllerTestCase
      * schedule run another team's template as that user. Every form the
      * integer rule accepts is checked as the int it is stored as; a sign
      * without a leading zero always passed filter_var() and stays pinned.
+     * A trailing newline ("%d\n") was such a form until yiisoft/yii2 2.0.56,
+     * whose integer rule refuses it.
      *
      * @return array<string, array{0: string}>
      */
@@ -311,7 +313,6 @@ class ScheduleControllerActionTest extends WebControllerTestCase
             'leading zeros' => ['000%d'],
             'plus sign and leading zero' => ['+0%d'],
             'plus sign' => ['+%d'],
-            'trailing newline' => ["%d\n"],
         ];
     }
 
@@ -339,6 +340,22 @@ class ScheduleControllerActionTest extends WebControllerTestCase
             $this->assertSame('You do not have permission to schedule the selected job template.', $e->getMessage());
         }
         $this->assertNull(Schedule::findOne(['name' => $this->scheduleName('form-viewed')]));
+    }
+
+    /**
+     * Regression (yiisoft/yii2 2.0.56): an ID with a trailing newline, which
+     * the integer rule took for the ID up to 2.0.55, is refused as no ID,
+     * that of the team's own template too, and nothing is stored.
+     */
+    public function testCreateRefusesAnIdWithATrailingNewline(): void
+    {
+        $scope = $this->loggedInScope();
+        foreach (['own', 'foreign'] as $which) {
+            $model = $this->submitCreate("form-newline-{$which}", $scope[$which]->id . "\n");
+
+            $this->assertSame(['job_template_id' => ['Job Template Id must be an integer.']], $model->getErrors(), $which);
+            $this->assertNull(Schedule::findOne(['name' => $this->scheduleName("form-newline-{$which}")]), $which);
+        }
     }
 
     #[DataProvider('storedIdFormProvider')]

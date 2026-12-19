@@ -88,7 +88,9 @@ class LdapDeactivationDocsContractTest extends TestCase
         }
         $sync = $this->source('commands/LdapController.php');
         $this->assertStringContainsString('$this->stdout(sprintf(self::SYNC_LEFT_INACTIVE, $username));', $sync, 'ldap/sync prints the line the item quotes.');
-        $this->assertStringContainsString("\$this->stdout(\"[ldap] Done. updated={\$counts['updated']} disabled={\$counts['disabled']} \"\n            . \"re-enabled={\$counts['reEnabled']}", $sync, 'The counts the item names.');
+        // The counts the item names; since GR-F14 of the update after 2.18.0
+        // an account the sync did not change counts as unchanged.
+        $this->assertStringContainsString(' updated=%d unchanged=%d disabled=%d re-enabled=%d ', LdapController::SYNC_DONE, 'The counts the item names.');
         $this->assertStringContainsString('if ($existing !== null && $provisioner->staysInactive($existing)) {', $this->source('models/LoginForm.php'), 'A sign-in checks the account before it changes it.');
     }
 
@@ -198,7 +200,7 @@ class LdapDeactivationDocsContractTest extends TestCase
             $fixes,
             'The fixes of updating.md'
         );
-        $this->assertStringContainsString('if (!$user->validatePassword($this->password) || !$user->isActive()) {', $this->source('models/LoginForm.php'), 'An inactive local user is refused.');
+        $this->assertStringContainsString('$valid = $user->validatePassword($this->password) && $user->isActive();', $this->source('models/LoginForm.php'), 'An inactive local user is refused.');
 
         $this->assertMentions(
             '- Every user that `GET /api/v1/users`, `GET /api/v1/users/{id}`, `POST /api/v1/users` and `PUT /api/v1/users/{id}` return has `' . LdapSyncDisabledBehavior::COLUMN

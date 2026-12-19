@@ -44,7 +44,7 @@ class PhpLdapClientTest extends TestCase
     }
 
     /**
-     * @param array{binds?: list<int>, searches?: list<array{code?: int, message?: string, entries?: list<array{dn: string, attrs: array<string, list<string>>}>}>} $script
+     * @param array{binds?: list<int|array{code: int, message: string}>, searches?: list<array{code?: int, message?: string, entries?: list<array{dn: string, attrs: array<string, list<string>>}>}>} $script
      * @return array<string, mixed>
      */
     private function directory(array $script): array
@@ -66,7 +66,7 @@ class PhpLdapClientTest extends TestCase
     }
 
     /**
-     * @param array{binds?: list<int>, searches?: list<array{code?: int, message?: string, entries?: list<array{dn: string, attrs: array<string, list<string>>}>}>} $script
+     * @param array{binds?: list<int|array{code: int, message: string}>, searches?: list<array{code?: int, message?: string, entries?: list<array{dn: string, attrs: array<string, list<string>>}>}>} $script
      */
     private function client(array $script): PhpLdapClient
     {
@@ -248,7 +248,7 @@ class PhpLdapClientTest extends TestCase
     // ── LdapService::lookup() with the production client ─────────────────────
 
     /**
-     * @param array{binds?: list<int>, searches?: list<array{code?: int, message?: string, entries?: list<array{dn: string, attrs: array<string, list<string>>}>}>} $script
+     * @param array{binds?: list<int|array{code: int, message: string}>, searches?: list<array{code?: int, message?: string, entries?: list<array{dn: string, attrs: array<string, list<string>>}>}>} $script
      */
     private function lookup(array $script, string $username): LdapLookupResult
     {

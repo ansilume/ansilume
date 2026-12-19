@@ -97,6 +97,43 @@ test.describe('Page crawl (admin)', () => {
     expect(crawler.problems()).toHaveLength(4);
   });
 
+  // Regression: in CI the first row of the approval rules was the rule that
+  // the first job template's page linked. The crawl had opened that rule's
+  // page as a link, whose links it does not follow, skipped it as the list's
+  // first row, and never opened an approval rule's edit page.
+  test('the crawl follows the links of a first row whose view page it opened before as a link of another page', async ({ page }) => {
+    await page.route('**/crawl-self-check/**', (route) => {
+      const url = new URL(route.request().url());
+      const pages: Record<string, string> = {
+        '/crawl-self-check/start': '<a href="/crawl-self-check/view?id=1">Rule 1</a>',
+        '/crawl-self-check/index': '<table><tbody><tr><td><a href="/crawl-self-check/view?id=1">Rule 1</a></td></tr></tbody></table>',
+        '/crawl-self-check/view': '<a href="/crawl-self-check/update?id=1">Edit</a>',
+        '/crawl-self-check/update': '<form></form>',
+      };
+      const content = pages[url.pathname];
+      if (content === undefined) {
+        return route.fulfill({ status: 404, contentType: 'text/html', body: '<html><body>Not found</body></html>' });
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: `<html><body><div id="page-content">${content}</div></body></html>`,
+      });
+    });
+    const crawler = new Crawler(page);
+
+    // The start page links the view page: opened, its links not followed.
+    await crawler.crawlSection({ text: 'Start', path: '/crawl-self-check/start' });
+    expect(crawler.visitedRoutes().has('/crawl-self-check/view')).toBe(true);
+    expect(crawler.visitedRoutes().has('/crawl-self-check/update')).toBe(false);
+
+    // The list's first row is that view page: its Edit link is opened now.
+    await crawler.crawlSection({ text: 'List', path: '/crawl-self-check/index' });
+    expect(crawler.visitedRoutes().has('/crawl-self-check/update')).toBe(true);
+    expect(crawler.visits.filter((v) => v.url === '/crawl-self-check/view?id=1'), 'one record of the view page').toHaveLength(1);
+    expect(crawler.problems()).toEqual([]);
+  });
+
   test('every sidebar page, the first row of every list, its edit page and their GET links answer below 500 without an error', async ({ page }, testInfo) => {
     test.setTimeout(600_000);
     const crawler = new Crawler(page);

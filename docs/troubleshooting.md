@@ -29,6 +29,12 @@ and warns while `APP_URL` leaves the links of notifications at a localhost
 address (see [Links in notifications lead to localhost](#links-in-notifications-lead-to-localhost)).
 Its **Diagnosis Summary** repeats both, as warnings.
 
+Under **LDAP Sync**, while LDAP is enabled, it says when `ldap/sync` last
+succeeded, and warns when none did, the last success is more than 25
+hours old or the last run failed (see
+[ldap/sync has not succeeded for a day](#ldapsync-has-not-succeeded-for-a-day));
+the summary repeats the warning.
+
 Where `docker compose` cannot tell the state of the containers, diagnose
 reports it as unknown, and where it cannot tell the port of the stack either,
 it skips the HTTP and port checks. Up to 2.13.1 it reported every variable of
@@ -3383,6 +3389,29 @@ in as that superadmin instead. See
 [updating.md](updating.md#after-updating-from-2101-or-older-workflow-steps-and-waiting-runs),
 **Security: who may change other users' accounts**.
 
+## Sign-ins are refused with the right password: the throttle
+
+**Symptom:** A sign-in with the right password is refused with
+`Incorrect username or password.`, for one user or for everyone, and the
+audit log records `user.login.throttled` for it.
+
+**Cause:** The throttle of failed sign-ins refuses it before the password
+is checked: the username, or its directory account under another name
+(`"throttled": "directory account"`), had `LOGIN_MAX_FAILURES` attempts,
+or the client address `LOGIN_MAX_FAILURES_PER_IP` failed ones, within
+`LOGIN_FAILURE_WINDOW` before the last one. When everyone is refused,
+the `ip_address` of the audit entries is the same for all: a reverse proxy,
+a NAT or Docker's userland proxy hands Ansilume one address for every
+client, and anyone's wrong passwords used up its limit.
+
+**Fix:** Clear the throttle:
+`docker compose exec -u www-data app php yii login/unthrottle <username>`,
+`--ip=<address>` or `--all`. Behind a reverse proxy, set
+`TRUSTED_PROXIES` to the address it connects from so that each client
+counts on its own, or size `LOGIN_MAX_FAILURES_PER_IP` for everyone behind
+the address; see [ldap.md](ldap.md#throttling). An account Active
+Directory locked stays locked until it is unlocked there.
+
 ## An LDAP user cannot sign in: the account was deactivated in Ansilume
 
 **Symptom:** The sign-in of an LDAP user is refused with
@@ -3418,7 +3447,8 @@ directory password and get the roles their groups map to. See
 `php yii ldap/sync` (at its first LDAP account) stop with
 `Error: PHP ldap extension is not loaded.` and exit with `1`. The sign-in
 of an LDAP user, or of a username that is no local account, shows the
-error page (`500`), and `/api/v1/admin/ldap/test` answers `500`. Local
+error page (`500`), and `/api/v1/admin/ldap/test` answers `500` (up to
+2.18.0 it answered `404` in any case, see [ldap.md](ldap.md#rest-api)). Local
 accounts sign in as before. The application log has an
 `app\services\ldap\LdapException` with `PHP ldap extension is not loaded.`
 
@@ -3440,7 +3470,7 @@ them from 2.11.0 on. See [ldap.md](ldap.md#container-images).
 **Symptom:** `php yii ldap/sync` exits with `1` and prints, for a user,
 `- jdoe: lookup failed → left unchanged (User search failed: No such object)`,
 or stops with
-`[ldap] Service bind failed (Service account bind failed: Can't contact LDAP server): sync stopped, 12 user(s) left unchanged.`;
+`[ldap] Service bind failed (Service account bind failed: Can't contact LDAP server; hint: no connection: …): sync stopped, 12 user(s) left unchanged.`;
 or it exits with `78` and prints
 `[ldap] LDAP is enabled but not fully configured (host or base DN missing): sync stopped, no user changed.`
 
@@ -3462,6 +3492,53 @@ and `LDAP_BASE_DN`: a referral means that another server holds the base
 DN. `LDAP_USER_FILTER` must match exactly one entry for each user, and
 `LDAP_GROUP_FILTER` must run without an error. Then run `ldap/sync` again.
 See [ldap.md](ldap.md#console-commands).
+
+## ldap/sync has not succeeded for a day
+
+**Symptom:** `bin/diagnose` warns under **LDAP Sync**
+`The last successful ldap/sync ended 49 hour(s) ago (2026-12-17 03:00 UTC): check its cron line and its log (docs/ldap.md, "Console commands").`,
+or `No ldap/sync has succeeded yet: …`, or
+`The last ldap/sync (…) exited with 1; …`; an alert on
+`ansilume_ldap_sync_last_success_timestamp` fires.
+
+**Cause:** The cron line of `ldap/sync` no longer runs (the crontab lost,
+the host replaced, a path that changed), or each run fails. Until a run
+succeeds, accounts the directory disabled or no longer has keep their
+sessions and API tokens.
+
+**Fix:** Check the crontab of the host that runs it and the log its script
+writes (the script of [ldap.md](ldap.md#console-commands) mails the output
+of every failed run to `MAILTO`). Run
+`docker compose exec -u www-data app php yii ldap/sync --dry-run` by hand:
+its last line and exit code name the failure (see
+[ldap/sync fails: a lookup or the service bind failed](#ldapsync-fails-a-lookup-or-the-service-bind-failed)).
+A dry run records nothing; the next real run clears the warning.
+
+## Every LDAP sign-in fails with "Incorrect username or password"
+
+**Symptom:** Every directory user is refused with
+`Incorrect username or password.`, local accounts sign in. The audit log's
+`ldap.login.failed` entries carry a reason that is no wrong password, such
+as `Service account bind failed: …`,
+`LDAP_ENCRYPTION is 'ssl', not none, starttls or ldaps. …` or
+`LDAP_BIND_DN is set but LDAP_BIND_PASSWORD (or LDAP_BIND_PASSWORD_FILE) is empty: …`;
+the application log has `LDAP sign-in failed before the user was looked up: …`.
+
+**Cause:** Ansilume could not ask the directory: a setting it refuses, a
+domain controller it cannot reach or that does not answer within
+`LDAP_TIMEOUT`, a certificate it does not trust, or a service account the
+directory refuses. The sign-in page says nothing more, so that it does not
+tell which usernames are local accounts.
+
+**Fix:** Run `php yii ldap/test-connection`: its `Error:` line names the
+reason, with a hint, and its `Warning:` lines what else to change. A
+certificate that is not trusted needs the CA in `LDAP_CA_CERT` (see
+[ldap.md](ldap.md#tls-and-the-ca-of-your-directory)). A wrong service
+account password, or one with `$` or `#` that `.env` changed, locks the
+service account in Active Directory after its lockout threshold, with
+every later sign-in: quote it in single quotes or use
+`LDAP_BIND_PASSWORD_FILE`, then have the account unlocked. Each refused
+sign-in counts against the throttle of its username and address.
 
 ## Changing a role is refused
 

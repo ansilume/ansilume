@@ -11,7 +11,7 @@ use app\services\LintService;
 use app\services\ProjectService;
 use app\services\VaultScanService;
 use yii\base\BaseObject;
-use yii\queue\JobInterface;
+use yii\queue\RetryableJobInterface;
 
 /**
  * Queue job that syncs a project's SCM repository.
@@ -22,8 +22,13 @@ use yii\queue\JobInterface;
  * badge. A failure in either must never push the project back into
  * SYNCING/ERROR or mask a successful sync.
  */
-class SyncProjectJob extends BaseObject implements JobInterface
+class SyncProjectJob extends BaseObject implements RetryableJobInterface
 {
+    use RedeliveredJobRunsAgain;
+
+    /** The queue component the job is pushed to (RedeliveredJobRunsAgain). */
+    public const QUEUE = 'queue';
+
     /**
      * Logged when the sync failed (ProjectService stored the error on the
      * project). sprintf(): the project's ID, then what may be said about the

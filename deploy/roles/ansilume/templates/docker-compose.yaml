@@ -28,6 +28,10 @@ services:
       - .:/var/www
       - ./docker/php/php.ini:/usr/local/etc/php/conf.d/local.ini
 {% endif %}
+{% if ansilume_ldap_ca_cert_file | length > 0 %}
+      # The CA of the directory (ansilume_ldap_ca_cert_file, LDAP_CA_CERT).
+      - ./docker/ldap/ca.pem:/etc/ssl/ldap/ca.pem:ro
+{% endif %}
     environment:
       - APP_ENV=${APP_ENV:-{{ ansilume_app_env }}}
     env_file:
@@ -157,10 +161,16 @@ services:
     working_dir: /var/www
     command: ["/bin/sh", "-c",
       "while true; do php yii schedule/run && php yii maintenance/run && touch /tmp/schedule-alive; sleep 60; done"]
-{% if not ansilume_use_prebuilt_images %}
+{% if not ansilume_use_prebuilt_images or ansilume_ldap_ca_cert_file | length > 0 %}
     volumes:
+{% endif %}
+{% if not ansilume_use_prebuilt_images %}
       - .:/var/www
       - ./docker/php/php.ini:/usr/local/etc/php/conf.d/local.ini
+{% endif %}
+{% if ansilume_ldap_ca_cert_file | length > 0 %}
+      # The CA of the directory (ansilume_ldap_ca_cert_file, LDAP_CA_CERT).
+      - ./docker/ldap/ca.pem:/etc/ssl/ldap/ca.pem:ro
 {% endif %}
     env_file:
       - .env
@@ -208,6 +218,10 @@ services:
       - .:/var/www
       - ./docker/php/php.ini:/usr/local/etc/php/conf.d/local.ini
 {% endif %}
+{% if ansilume_ldap_ca_cert_file | length > 0 %}
+      # The CA of the directory (ansilume_ldap_ca_cert_file, LDAP_CA_CERT).
+      - ./docker/ldap/ca.pem:/etc/ssl/ldap/ca.pem:ro
+{% endif %}
     env_file:
       - .env
 {% if ansilume_db_local or ansilume_redis_local %}
@@ -254,10 +268,16 @@ services:
     # job, which takes at most the notification queue's TTR of 120 seconds.
     stop_grace_period: 120s
     stop_signal: SIGTERM
-{% if not ansilume_use_prebuilt_images %}
+{% if not ansilume_use_prebuilt_images or ansilume_ldap_ca_cert_file | length > 0 %}
     volumes:
+{% endif %}
+{% if not ansilume_use_prebuilt_images %}
       - .:/var/www
       - ./docker/php/php.ini:/usr/local/etc/php/conf.d/local.ini
+{% endif %}
+{% if ansilume_ldap_ca_cert_file | length > 0 %}
+      # The CA of the directory (ansilume_ldap_ca_cert_file, LDAP_CA_CERT).
+      - ./docker/ldap/ca.pem:/etc/ssl/ldap/ca.pem:ro
 {% endif %}
     env_file:
       - .env

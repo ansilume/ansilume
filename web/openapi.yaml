@@ -2457,8 +2457,24 @@ paths:
     get:
       tags: [Users]
       summary: List users
-      description: Requires `user.view`.
-      parameters: [{ $ref: '#/components/parameters/Page' }]
+      description: |
+        Requires `user.view`. Newest first, 25 a page. `q` finds the users
+        whose username or email address holds it, without case (`%` and `_`
+        are taken as themselves); `auth_source` those of a source. A value
+        that is no text, and an `auth_source` that is neither `local` nor
+        `ldap`, filter nothing. Up to 2.18.0 the list could not be searched.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - name: q
+          in: query
+          required: false
+          description: A part of the username or the email address (at most 255 characters are used).
+          schema: { type: string }
+          example: jdoe
+        - name: auth_source
+          in: query
+          required: false
+          schema: { type: string, enum: [local, ldap] }
       responses:
         '200':
           description: Paginated list
@@ -2479,12 +2495,17 @@ paths:
         another role gets 403 `You cannot assign the role "admin": it is or
         contains the admin role, which only superadmins and admins may
         assign.` The answers come in this order: 403
-        `Forbidden.` without `user.create`; 422 for an unknown
+        `Forbidden.` without `user.create`; 422 `username must be a string.`
+        (and so on) for a `username`, `email`, `password`, `auth_source`,
+        `ldap_dn` or `ldap_uid` that is no string, such as a list (up to
+        2.18.0 such a value answered 500); 422 for an unknown
         `auth_source` or `role`; 403 for a role the caller may not assign;
         422 `Status is invalid.` for a `status` that is no whole number; 403
         for `is_superadmin: true` from a caller who is no superadmin; 422
-        for a password or another field that is not valid, such as a
-        `status` other than 0 and 10.
+        for a password, an `ldap_uid` that is no objectGUID or that another
+        account has (`This LDAP UID belongs to another account.`; up to
+        2.18.0 it answered 500), or another field that is not valid, such
+        as a `status` other than 0 and 10.
       requestBody:
         required: true
         content:
@@ -2560,7 +2581,29 @@ paths:
         superadmin does not count as another superadmin, and may be demoted
         or deactivated. A change of `status` clears `ldap_sync_disabled`, so
         an LDAP account deactivated this way stays inactive whatever the
-        directory says.
+        directory says. Deactivating a user (`status` from 10 to another
+        value) ends their access for good: the account gets a new
+        `auth_key`, which ends its sessions and remember-me cookies, and its
+        API tokens are deleted (`tokens_revoked` in the audit entry
+        `user.updated`); activating it again brings neither back.
+
+        The `username` and `email` of an LDAP account that stores an
+        `ldap_uid` come from the directory: a different value answers 422
+        `The username of an LDAP account comes from the directory: change it
+        there, and the next sign-in or ldap/sync brings it here.` (`email`
+        likewise), and nothing is written; the values `GET` returned are
+        accepted.
+
+        While `LDAP_ROLE_MAPPING` maps a group, the directory manages the
+        roles of LDAP accounts: each sign-in and `ldap/sync` set them to what
+        the user's groups map to. A `role` such an account does not have
+        answers 422 `The roles of this LDAP account come from its directory
+        groups (LDAP_ROLE_MAPPING): change its groups in the directory, and
+        the next sign-in or ldap/sync brings the roles here.`; up to 2.18.0
+        it was taken and replaced at the next sign-in. An `ldap_uid` decides
+        which directory entry signs in to the account: `user.updated`
+        records it, the `ldap_dn`, `username` and `email` as
+        `identity: {<field>: {from, to}}` when they change.
 
         A `role` the user already has, one of the roles assigned to them,
         keeps every role assigned to the user, so a `role` read with `GET`
@@ -2577,12 +2620,17 @@ paths:
         accepted. A refusal answers 403 and changes nothing. The answers come
         in this order: 403 `Forbidden.` without `user.update`; 404 for an
         unknown user; 403 for a user the caller may not change, for their
-        roles or their teams; 422 for a change of `auth_source` or an unknown
-        `role`; 403 for a role the caller may not assign; 422 `Status is
-        invalid.` for a `status` that is no whole number; 403 for a change of
-        `is_superadmin` from a caller who is no superadmin; 422 `Cannot
+        roles or their teams; 422 for a field that is no string (as for
+        `POST`), a change of `auth_source` or an unknown `role`; 403 for a
+        role the caller may not assign; 422 for a role of an LDAP account
+        whose roles the directory manages; 422 `Status is
+        invalid.` for a `status` that is no whole number; 422 for a new
+        `username` or `email` of an LDAP account that stores an `ldap_uid`;
+        403 for a change of `is_superadmin` from a caller who is no
+        superadmin; 422 `Cannot
         demote the only active superadmin.` or `Cannot deactivate the only
-        active superadmin.`; 422 for a password or another field that is not
+        active superadmin.`; 422 for a password, an `ldap_uid` that is no
+        objectGUID or another account's, or another field that is not
         valid, such as a `status` other than 0 and 10.
       requestBody:
         required: true
@@ -2598,10 +2646,11 @@ paths:
             Invalid input, such as a password that is too short, a `status`
             that is no whole number or neither 0 nor 10 (`Status is
             invalid.`), taking the superadmin flag from the only active
-            superadmin or deactivating them, or a `role` that is not the name
-            of one of the instance's roles, compared exactly; that answer
-            names the roles. Nothing was written: neither the user nor their
-            roles changed.
+            superadmin or deactivating them, a new `username` or `email` of
+            an LDAP account that stores an `ldap_uid` (the directory's), or a
+            `role` that is not the name of one of the instance's roles,
+            compared exactly; that answer names the roles. Nothing was
+            written: neither the user nor their roles changed.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -2616,6 +2665,26 @@ paths:
                   value:
                     error:
                       message: 'Cannot deactivate the only active superadmin.'
+                directory:
+                  summary: a new username of an LDAP account bound to its directory entry
+                  value:
+                    error:
+                      message: 'The username of an LDAP account comes from the directory: change it there, and the next sign-in or ldap/sync brings it here.'
+                directoryRole:
+                  summary: a new role of an LDAP account whose roles the directory manages
+                  value:
+                    error:
+                      message: 'The roles of this LDAP account come from its directory groups (LDAP_ROLE_MAPPING): change its groups in the directory, and the next sign-in or ldap/sync brings the roles here.'
+                ldapUidTaken:
+                  summary: an ldap_uid another account has
+                  value:
+                    error:
+                      message: 'This LDAP UID belongs to another account.'
+                notText:
+                  summary: a field that is no string
+                  value:
+                    error:
+                      message: 'auth_source must be a string.'
     delete:
       tags: [Users]
       summary: Delete a user
@@ -2662,8 +2731,11 @@ paths:
       summary: Run an LDAP connection diagnostic
       description: |
         Admin-only. Performs a service-account bind against the configured
-        directory and returns connection-level diagnostics. Never returns the
-        bind password or any other secret.
+        directory, reads `LDAP_BASE_DN` (and `LDAP_GROUP_BASE_DN`) as the
+        service account, and returns the settings as they are used, the
+        result, the first problem and warnings of settings that expose
+        passwords. Never returns the bind password or any other secret.
+        Up to 2.18.0 this endpoint answered 404: its route did not resolve.
       responses:
         '200':
           description: Diagnostic snapshot
@@ -2673,6 +2745,7 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/LdapDiagnosticResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/ServerError' }
     post:
@@ -2689,8 +2762,24 @@ paths:
         that failure as `error`; `User not found in directory.` means that
         the directory has no such user.
 
-        Audited via `ldap.test.performed`. The submitted password is **never**
-        logged, persisted, or returned.
+        A failure names its reason (see `user.found`). A test with a
+        `password` binds as the user: Active Directory counts a wrong
+        password toward the account's lockout (badPwdCount), as it counts a
+        failed sign-in, and so the test counts against the sign-in throttle
+        of the directory account (`LOGIN_MAX_FAILURES`): while the
+        account's sign-ins are throttled it sends no bind and answers
+        `found: false` with `The sign-ins of the directory account are
+        throttled.`; a test that passes starts the account's window again.
+
+        Audited via `ldap.test.performed`, with the username, whether a
+        password was sent, whether the user's bind was sent and what it
+        gave (`user_bind`: `accepted`, `refused`, `no_verdict`, or null when
+        none was sent) and the reason of a failure (`error`). The submitted
+        password is **never** logged, persisted, or returned.
+
+        A `username` or `password` that is no string answers 422
+        (`username must be a string.`) before the directory is asked; up to
+        2.18.0 it answered 500.
       requestBody:
         required: false
         content:
@@ -2716,7 +2805,9 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/LdapDiagnosticResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
         '503': { $ref: '#/components/responses/ServerError' }
 
   # ─────────────────────────── System ───────────────────────────
@@ -9108,7 +9199,22 @@ components:
         ldap_uid:
           type: string
           nullable: true
-          description: Optional stable directory identifier. Filled by directory sync if omitted.
+          description: |
+            Optional stable directory identifier (`LDAP_ATTR_UID`). Filled by the
+            first sign-in if omitted or empty. While `LDAP_ATTR_UID` is
+            `objectGUID`, a GUID in its string form
+            (`84be745b-3356-43eb-925d-f7968b9ec0f6`, with or without braces) is
+            stored as the directory sends it: the hexadecimal of its 16 bytes,
+            little-endian in its first three fields. An account belongs to the
+            directory entry of its UID: the sign-in of another entry with the
+            same username is refused (`ldap.user.uid_mismatch`). Send `""` to
+            bind the account to the entry of its name at the next sign-in.
+            While `LDAP_ATTR_UID` is `objectGUID`, a value that is neither the
+            32 hex digits nor the string form answers 422 `The LDAP UID is no
+            objectGUID: give the 32 hex digits Ansilume shows, or the GUID in
+            its string form (84be745b-3356-43eb-925d-f7968b9ec0f6).`, and one
+            that another account has answers 422 `This LDAP UID belongs to
+            another account.` (up to 2.18.0: 500).
     UserList:
       type: object
       properties:
@@ -9125,14 +9231,133 @@ components:
           type: object
           properties:
             enabled: { type: boolean }
-            host: { type: string }
+            host: { type: string, description: '`LDAP_HOST` as set: one domain controller, or several separated by blanks or commas.' }
+            port: { type: integer, description: '`LDAP_PORT`, the port of every entry of `host` that names none.' }
+            uri:
+              type: string
+              description: |
+                The URIs the client connects to, in order, separated by one
+                blank, e.g. `ldaps://dc1.example.com:636 ldaps://dc2.example.com:636`;
+                empty while `LDAP_HOST` cannot be used (`error` says why).
             encryption:
               type: string
-              enum: [none, starttls, ldaps]
+              description: |
+                `LDAP_ENCRYPTION`, lower case: `none`, `starttls` or `ldaps`
+                (`none` when it is not set). Any other value is refused: no
+                connection is opened, and `error` names it.
+            verify_peer: { type: boolean, description: 'Whether the certificate of the directory is checked (`LDAP_VERIFY_PEER`); only an explicit false, 0, no or off turns it off.' }
+            ca_cert: { type: string, description: '`LDAP_CA_CERT`, the CA file the certificate is checked against; empty for the system CAs.' }
+            timeout: { type: integer, description: '`LDAP_TIMEOUT` in seconds (1 to 120): the bound of the connect, the TLS handshake and every operation.' }
             base_dn: { type: string }
             bind_dn_configured: { type: boolean, description: True if a service account DN is set; the password itself is never returned. }
             service_bind: { type: boolean, description: Whether the service-account bind succeeded. }
-            error: { type: string, nullable: true, description: Human-readable error if the bind failed. }
+            base_dn_search:
+              type: boolean
+              nullable: true
+              description: |
+                Whether the service account reads `base_dn` (and
+                `LDAP_GROUP_BASE_DN` when it is set): false for a base that
+                does not exist or a bind that may not read it, with the
+                directory's error in `error`; null when the bind failed.
+            error:
+              type: string
+              nullable: true
+              description: |
+                Human-readable error if the bind or the read of a search base
+                failed, or why LDAP cannot be used as configured: a setting
+                that is refused, such as `LDAP_ENCRYPTION is 'ssl', not none,
+                starttls or ldaps. No connection to the directory is opened
+                until it is fixed.`, an invalid `LDAP_USER_FILTER` or
+                `LDAP_GROUP_FILTER`, or an `LDAP_ROLE_MAPPING` that is invalid
+                (`LDAP_ROLE_MAPPING is invalid: …`), each of which refuses
+                every LDAP sign-in until it is fixed; or, with the bind and
+                the bases read, the keys of `LDAP_ROLE_MAPPING` that name no
+                group of the directory (`role_mapping.missing_keys`), or the
+                error of looking one up. A failure on the
+                client's side names libldap's reason and a hint, such as
+                `Service account bind failed: Can't contact LDAP server
+                (error:0A000086:SSL routines::certificate verify failed
+                (unable to get local issuer certificate)); hint: the
+                certificate of the directory is not trusted: …`.
+            warnings:
+              type: array
+              items: { type: string }
+              description: |
+                Settings that work but expose passwords, or that Active
+                Directory refuses: `LDAP_ENCRYPTION` none, `LDAP_VERIFY_PEER`
+                false, no `LDAP_BIND_DN`.
+            group_base_dn:
+              type: string
+              description: Where groups are searched, `LDAP_GROUP_BASE_DN` or, when it is not set, `LDAP_BASE_DN`.
+            role_mapping:
+              type: object
+              description: |
+                What `LDAP_ROLE_MAPPING` and `LDAP_DEFAULT_ROLE` say. `warnings`
+                lists what works but should be changed: a key that is a group
+                name, which every group of that name under `group_base_dn`
+                matches (map the group's DN instead), and a role that does not
+                exist.
+              properties:
+                groups: { type: integer, description: The number of groups or group DNs the mapping maps. }
+                managed:
+                  type: boolean
+                  description: |
+                    Whether the directory manages the roles of LDAP users: true
+                    while the mapping maps a group; each sign-in and `ldap/sync`
+                    then set an LDAP user's roles to what their groups map to.
+                    False: roles are managed in Ansilume, and a new account gets
+                    `default_role`.
+                default_role: { type: string, description: '`LDAP_DEFAULT_ROLE`, trimmed; empty for none.' }
+                error: { type: string, nullable: true, description: 'Why the mapping is invalid (`LDAP_ROLE_MAPPING is invalid: …`), or null.' }
+                warnings: { type: array, items: { type: string } }
+                missing_keys:
+                  type: array
+                  nullable: true
+                  description: |
+                    The keys of `LDAP_ROLE_MAPPING` that name no group of the
+                    directory: a DN key whose entry does not exist (a group
+                    moved to another OU or renamed has another DN) or that
+                    lies outside `group_base_dn`, and a name key that no
+                    entry under `group_base_dn` has. No user gets the role of
+                    such a key, and each sign-in and `ldap/sync` revoke it
+                    from those who hold it through the key, so a missing key
+                    fails the test: `error` names each (`<n> key(s) of
+                    LDAP_ROLE_MAPPING name no group of the directory: …`).
+                    Empty when every key names a group; null when the keys
+                    were not checked (the bind or the read of a search base
+                    failed, or LDAP cannot be used).
+                  items:
+                    type: object
+                    properties:
+                      key: { type: string, description: The key as configured. }
+                      role: { type: string, description: The role the key maps to. }
+                      reason:
+                        type: string
+                        description: |
+                          Why: `the directory has no entry of this DN`, `this DN
+                          lies outside the group search base <base>, where the
+                          group search never finds it`, or `no entry under
+                          <base> has this <LDAP_GROUP_NAME_ATTR>`.
+        sync:
+          type: object
+          nullable: true
+          description: |
+            The runs of `ldap/sync` as it records them, and what
+            `bin/diagnose` says of them; null while LDAP is not enabled.
+            Alert on `last_success_at`: accounts the directory disabled or
+            no longer has keep their sessions and API tokens until a sync
+            succeeds.
+          properties:
+            last_run_at: { type: integer, nullable: true, description: 'Unix time of the last run that was no dry run; null before the first.' }
+            last_exit_code: { type: integer, nullable: true, description: 'Its exit code; 0 for a success.' }
+            last_success_at: { type: integer, nullable: true, description: 'Unix time of the last successful run; null before the first.' }
+            level:
+              type: string
+              enum: [ok, warn]
+              description: '`warn` when no run succeeded, the last success is more than 25 hours old or the last run failed.'
+            text:
+              type: string
+              description: 'What `bin/diagnose` prints, such as `No ldap/sync has succeeded yet: …` or `Last successful ldap/sync ended 2026-12-19 03:00 UTC (5 hour(s) ago).`'
         user:
           type: object
           nullable: true
@@ -9149,17 +9374,46 @@ components:
                 search that fails answers that failure instead, such as
                 `User search failed: No such object` or `Group search
                 failed: Operations error`. With a `password`, a wrong one
-                answers `User bind failed (invalid credentials).`, a user
-                search that finds no entry or fails answers `User not found
-                in directory.`, and a failed group search answers the user as
-                found, without groups.
+                answers `User bind failed (invalid credentials).`, or the
+                reason Active Directory gives, such as `User bind failed
+                (account disabled (AD data 533)).`; a user search that finds
+                no entry answers `User not found in directory.`, one that
+                fails or matches more than one entry answers that failure; a
+                computer account answers `Directory entry is a computer
+                account, not a person.`; a bind the connection broke or
+                timed out answers `User bind failed before the directory
+                judged the password: …`, as the password may be right; an
+                account whose sign-ins are throttled answers `The sign-ins
+                of the directory account are throttled.` without a bind; and
+                a failed group search answers that failure, as the sign-in
+                is refused then.
             dn: { type: string, nullable: true }
             uid: { type: string, nullable: true }
             username: { type: string, nullable: true }
             email: { type: string, nullable: true }
             display_name: { type: string, nullable: true }
-            groups: { type: array, items: { type: string } }
-            mapped_roles: { type: array, items: { type: string } }
+            groups: { type: array, items: { type: string }, description: 'The names of the user''s groups (`LDAP_GROUP_NAME_ATTR`).' }
+            group_dns:
+              type: array
+              items: { type: string }
+              description: The distinguished names of the user's groups, which tell two groups of one name apart.
+            mapped_roles: { type: array, items: { type: string }, description: 'The roles the groups map to, as configured; a name that is no role gives none.' }
+            roles_managed:
+              type: boolean
+              description: |
+                Whether the directory manages the user's roles (see
+                `connection.role_mapping.managed`); when false, `mapped_roles`
+                is what a new account gets.
+            default_roles:
+              type: array
+              items: { type: string }
+              description: |
+                The roles every signed-in user holds whatever their groups map
+                to (Ansilume's default role, viewer), which `mapped_roles`
+                does not list: a user in no mapped group signs in with them
+                and reads everything no team restricts. Limit who may sign in
+                with `LDAP_USER_FILTER`. Up to 2.18.0 the answer did not name
+                them.
             error: { type: string, nullable: true, description: 'Set when found=false: why the user was not found, or why the lookup failed.' }
 
     Webhook:

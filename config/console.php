@@ -85,7 +85,10 @@ return [
             'htmlLayout' => '@app/mail/layouts/html',
             'textLayout' => '@app/mail/layouts/text',
             'useFileTransport' => empty($_ENV['SMTP_HOST']),
-            'transport' => empty($_ENV['SMTP_HOST']) ? [] : array_filter([
+            // Without SMTP_HOST no transport at all: the mailer builds one of every
+            // array it is given, and [] threw, so no mail reached a file
+            // (tests/unit/config/OptionalVariablesConfigTest.php).
+            ...(empty($_ENV['SMTP_HOST']) ? [] : ['transport' => array_filter([
                 'scheme' => ($_ENV['SMTP_ENCRYPTION'] ?? '') === 'ssl' ? 'smtps' : 'smtp',
                 'host' => $_ENV['SMTP_HOST'],
                 'port' => (int)($_ENV['SMTP_PORT'] ?? 587),
@@ -93,7 +96,7 @@ return [
                 // (tests/unit/config/OptionalVariablesConfigTest.php).
                 'username' => ($_ENV['SMTP_USER'] ?? '') ?: null,
                 'password' => ($_ENV['SMTP_PASSWORD'] ?? '') ?: null,
-            ]),
+            ])]),
         ],
         ...$services,
         'queue' => [

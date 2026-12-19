@@ -141,6 +141,7 @@ All configuration is via `.env`. Variables with no default are required; everyth
 | `APP_SECRET_KEY` | AES-256 key that encrypts credentials, TOTP secrets and password survey answers — at least 16 characters, 32 random characters recommended (`openssl rand -hex 32`); never change it once credentials, TOTP secrets or survey answers are stored, as that makes them unreadable |
 | `SESSION_COOKIE_SECURE` | Only send the session cookie over HTTPS (default: `true` in prod). Set to `false` if you deliberately terminate TLS outside Ansilume and cannot forward `X-Forwarded-Proto`. |
 | `SESSION_TIMEOUT` | Session lifetime in seconds (default: `43200` = 12h) |
+| `TRUSTED_PROXIES` | The reverse proxies in front of the bundled nginx whose `X-Forwarded-For` names the client, as comma-separated IP addresses or CIDR ranges (default: empty, no forwarding header is believed). Without it every client behind a proxy has its address, in the audit log and for the sign-in throttle; see [ldap.md](ldap.md#client-addresses-behind-a-proxy) |
 
 ### Database
 
@@ -175,7 +176,7 @@ All configuration is via `.env`. Variables with no default are required; everyth
 
 | Variable | Description |
 |---|---|
-| `SMTP_HOST` / `SMTP_PORT` | SMTP server (default: port `587`). Leave `SMTP_HOST` empty to disable email. |
+| `SMTP_HOST` / `SMTP_PORT` | SMTP server (default: port `587`). Leave `SMTP_HOST` empty to send no email: each mail is then written as a file to `runtime/mail` inside the container that sends it (the app for password resets, the notification-worker for email notifications, which count as delivered). |
 | `SMTP_ENCRYPTION` | `tls` (default), `ssl`, or empty for plaintext |
 | `SMTP_USER` / `SMTP_PASSWORD` | SMTP credentials (optional) |
 | `SENDER_EMAIL` | `From:` address on outgoing mail (default: `noreply@example.com`) |

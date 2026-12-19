@@ -625,6 +625,15 @@ class E2eControllerTest extends DbTestCase
         $this->assertNotNull($admin);
         $this->assertTrue($access->canView((int)$admin->id, (int)$hidden->project_id));
 
+        // Regression: users/disabled-login.spec.ts deactivated e2e-viewer,
+        // which ended the session of the viewer project (deactivation ends
+        // an account's sessions). It deactivates an account of its own.
+        $disabledLogin = User::findOne(['username' => 'e2e-disabled-login']);
+        $this->assertNotNull($disabledLogin, 'the account of users/disabled-login.spec.ts');
+        $this->assertSame(User::STATUS_ACTIVE, (int)$disabledLogin->status);
+        $this->assertTrue($disabledLogin->validatePassword('E2eDisabledLoginPass1!'));
+        $this->assertArrayHasKey('viewer', \Yii::$app->authManager->getRolesByUser((int)$disabledLogin->id));
+
         $e2eProject = Project::findOne(['name' => 'e2e-project']);
         $this->assertNotNull($e2eProject);
         foreach ([E2eProjectFilesSeeder::PROJECT, E2eProjectFilesSeeder::TEAM_PROJECT, E2eProjectFilesSeeder::REFUSED_PROJECT] as $name) {

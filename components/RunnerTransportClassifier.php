@@ -191,7 +191,7 @@ final class RunnerTransportClassifier
     /**
      * An IP address, optionally with a prefix length that fits its family.
      */
-    private static function isNetwork(string $entry): bool
+    public static function isNetwork(string $entry): bool
     {
         $parts = explode('/', $entry, 2);
         if (filter_var($parts[0], FILTER_VALIDATE_IP) === false) {

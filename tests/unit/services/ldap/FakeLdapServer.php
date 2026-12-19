@@ -10,13 +10,27 @@ namespace app\tests\unit\services\ldap;
  *
  * It speaks just enough LDAPv3 (RFC 4511, BER encoded) for a simple bind and
  * a search: every bind request takes the next result code of `binds`
- * (default 0, success), every search request the next answer of `searches`
+ * (default 0, success), or the code and diagnostic message of an entry
+ * `['code' => int, 'message' => string]` (Active Directory's sub-codes), every search request the next answer of `searches`
  * (default: no entry), an unbind request ends the connection. Other requests
  * get no answer. It serves one connection after another until stopped.
  *
  * A search answer is `['code' => int, 'message' => string, 'entries' => list<array{dn: string, attrs: array<string, list<string>>}>]`,
  * each key optional: the entries come first, then the result with the code
- * (0 success, 4 size limit exceeded, 32 no such object, ...).
+ * (0 success, 4 size limit exceeded, 32 no such object, ...). As Active
+ * Directory, an answer with `paged` answers a request without the paged
+ * results control (1.2.840.113556.1.4.319) with `Size limit exceeded` (4)
+ * and no entry; `cookie` answers that control with the cookie of the next
+ * page; `expectCookie` answers a request whose control does not carry that
+ * cookie with code 53; `base` answers a request that does not search under
+ * that base with `No such object` (32); `requires` (a list of strings)
+ * answers a request that does not carry each as an octet string (an
+ * attribute it asks for, the value of an equality filter) with code 53 and
+ * the missing one; `drop` closes the connection without an answer, as a
+ * domain controller that restarts does, and the server waits for the next;
+ * `hang` gives no answer and keeps the connection, as a domain controller
+ * that took the connection and stopped answering does. A bind entry `'hang'`
+ * or `'drop'` does the same to a bind. A StartTLS request gets no answer.
  */
 final class FakeLdapServer
 {
@@ -31,6 +45,8 @@ final class FakeLdapServer
     private const OP_SEARCH_REQUEST = 0x63;
     private const OP_SEARCH_ENTRY = 0x64;
     private const OP_SEARCH_DONE = 0x65;
+    private const TAG_CONTROLS = 0xA0;
+    public const PAGED_RESULTS_OID = '1.2.840.113556.1.4.319';
 
     /** @var resource */
     private $process;
@@ -52,7 +68,7 @@ final class FakeLdapServer
     }
 
     /**
-     * @param array{binds?: list<int>, searches?: list<array{code?: int, message?: string, entries?: list<array{dn: string, attrs: array<string, list<string>>}>}>} $script
+     * @param array{binds?: list<int|string|array{code: int, message: string}>, searches?: list<array<string, mixed>>, tls?: array{cert: string, key: string}} $script
      */
     public static function start(array $script): self
     {
@@ -85,11 +101,13 @@ final class FakeLdapServer
     /**
      * The server loop, run in the child process by start().
      *
-     * @param array{binds?: list<int>, searches?: list<array{code?: int, message?: string, entries?: list<array{dn: string, attrs: array<string, list<string>>}>}>} $script
+     * @param array{binds?: list<int|string|array{code: int, message: string}>, searches?: list<array<string, mixed>>, tls?: array{cert: string, key: string}} $script
      */
     public static function serve(array $script): void
     {
-        $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+        $tls = $script['tls'] ?? null;
+        $context = stream_context_create(is_array($tls) ? ['ssl' => ['local_cert' => $tls['cert'], 'local_pk' => $tls['key']]] : []);
+        $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, $context);
         if ($server === false) {
             fwrite(STDOUT, "error: {$errstr}\n");
             return;
@@ -99,15 +117,36 @@ final class FakeLdapServer
         $binds = $script['binds'] ?? [];
         $searches = $script['searches'] ?? [];
         while (($conn = stream_socket_accept($server, 30)) !== false) {
+            // LDAPS: the handshake first; a client that refuses the
+            // certificate ends it, and the server waits for the next one.
+            if (is_array($tls) && stream_socket_enable_crypto($conn, true, STREAM_CRYPTO_METHOD_TLS_SERVER) !== true) {
+                fclose($conn);
+                continue;
+            }
             while (($request = self::readRequest($conn)) !== null) {
-                [$id, $op] = $request;
+                [$id, $op, $body] = $request;
                 if ($op === self::OP_UNBIND_REQUEST) {
                     break;
                 }
                 if ($op === self::OP_BIND_REQUEST) {
-                    fwrite($conn, self::message($id, self::result(self::OP_BIND_RESPONSE, array_shift($binds) ?? 0, '')));
+                    $bind = array_shift($binds) ?? 0;
+                    if ($bind === 'hang') {
+                        continue;
+                    }
+                    if ($bind === 'drop') {
+                        break;
+                    }
+                    [$code, $message] = is_array($bind) ? [$bind['code'], $bind['message']] : [$bind, ''];
+                    fwrite($conn, self::message($id, self::result(self::OP_BIND_RESPONSE, $code, $message)));
                 } elseif ($op === self::OP_SEARCH_REQUEST) {
-                    fwrite($conn, self::searchAnswer($id, array_shift($searches) ?? []));
+                    $answer = self::asAnswered(array_shift($searches) ?? [], $body);
+                    if (!empty($answer['drop'])) {
+                        break;
+                    }
+                    if (!empty($answer['hang'])) {
+                        continue;
+                    }
+                    fwrite($conn, self::searchAnswer($id, $answer));
                 }
             }
             fclose($conn);
@@ -115,7 +154,34 @@ final class FakeLdapServer
     }
 
     /**
-     * @param array{code?: int, message?: string, entries?: list<array{dn: string, attrs: array<string, list<string>>}>} $answer
+     * The answer as the request $body gets it: a size limit for a request
+     * without the paged results control where the answer is `paged`, an
+     * error where the cookie or the base is not the one expected.
+     *
+     * @param array<string, mixed> $answer
+     * @return array<string, mixed>
+     */
+    private static function asAnswered(array $answer, string $body): array
+    {
+        if (!empty($answer['paged']) && !str_contains($body, self::PAGED_RESULTS_OID)) {
+            return ['code' => 4, 'message' => 'Size limit exceeded'];
+        }
+        if (isset($answer['expectCookie']) && !str_contains($body, self::tlv(self::TAG_OCTET_STRING, (string)$answer['expectCookie']))) {
+            return ['code' => 53, 'message' => 'wrong cookie'];
+        }
+        if (isset($answer['base']) && !str_contains($body, self::tlv(self::TAG_OCTET_STRING, (string)$answer['base']))) {
+            return ['code' => 32, 'message' => 'other base'];
+        }
+        foreach ((array)($answer['requires'] ?? []) as $required) {
+            if (!str_contains($body, self::tlv(self::TAG_OCTET_STRING, (string)$required))) {
+                return ['code' => 53, 'message' => 'missing ' . bin2hex((string)$required)];
+            }
+        }
+        return $answer;
+    }
+
+    /**
+     * @param array<string, mixed> $answer
      */
     private static function searchAnswer(int $id, array $answer): string
     {
@@ -123,7 +189,13 @@ final class FakeLdapServer
         foreach ($answer['entries'] ?? [] as $entry) {
             $out .= self::message($id, self::entry($entry['dn'], $entry['attrs']));
         }
-        return $out . self::message($id, self::result(self::OP_SEARCH_DONE, $answer['code'] ?? 0, $answer['message'] ?? ''));
+        $controls = '';
+        if (isset($answer['cookie'])) {
+            $value = self::tlv(self::TAG_SEQUENCE, self::integer(self::TAG_INTEGER, 0) . self::tlv(self::TAG_OCTET_STRING, (string)$answer['cookie']));
+            $control = self::tlv(self::TAG_SEQUENCE, self::tlv(self::TAG_OCTET_STRING, self::PAGED_RESULTS_OID) . self::tlv(self::TAG_OCTET_STRING, $value));
+            $controls = self::tlv(self::TAG_CONTROLS, $control);
+        }
+        return $out . self::message($id, self::result(self::OP_SEARCH_DONE, $answer['code'] ?? 0, $answer['message'] ?? ''), $controls);
     }
 
     /**
@@ -148,9 +220,9 @@ final class FakeLdapServer
             . self::tlv(self::TAG_OCTET_STRING, '') . self::tlv(self::TAG_OCTET_STRING, $message));
     }
 
-    private static function message(int $id, string $op): string
+    private static function message(int $id, string $op, string $controls = ''): string
     {
-        return self::tlv(self::TAG_SEQUENCE, self::integer(self::TAG_INTEGER, $id) . $op);
+        return self::tlv(self::TAG_SEQUENCE, self::integer(self::TAG_INTEGER, $id) . $op . $controls);
     }
 
     private static function integer(int $tag, int $value): string
@@ -177,11 +249,11 @@ final class FakeLdapServer
     }
 
     /**
-     * The message ID and the operation tag of the next request, or null when
-     * the client closed the connection.
+     * The message ID, the operation tag and the whole message of the next
+     * request, or null when the client closed the connection.
      *
      * @param resource $conn
-     * @return array{0: int, 1: int}|null
+     * @return array{0: int, 1: int, 2: string}|null
      */
     private static function readRequest($conn): ?array
     {
@@ -203,7 +275,7 @@ final class FakeLdapServer
         }
         $idLength = ord($body[1]);
         $id = (int)hexdec(bin2hex(substr($body, 2, $idLength)));
-        return [$id, ord($body[2 + $idLength])];
+        return [$id, ord($body[2 + $idLength]), $body];
     }
 
     /**

@@ -118,6 +118,15 @@ return [
         'mode' => getenv('JOB_RECLAIM_MODE') ?: 'fail',
         'queueTimeoutSeconds' => (int)(getenv('JOB_QUEUE_TIMEOUT') ?: 1800),
     ],
+    // Throttles password sign-ins per username and per client IP address
+    // (LoginRateLimiter). An empty or unset variable keeps the default, 0
+    // turns that limit off.
+    'loginRateLimiter' => [
+        'class' => 'app\services\LoginRateLimiter',
+        'maxFailuresPerUsername' => \app\services\LoginRateLimiter::setting('LOGIN_MAX_FAILURES', 5),
+        'maxFailuresPerIp' => \app\services\LoginRateLimiter::setting('LOGIN_MAX_FAILURES_PER_IP', 100),
+        'windowSeconds' => max(1, \app\services\LoginRateLimiter::setting('LOGIN_FAILURE_WINDOW', 900)),
+    ],
     'totpService' => [
         'class' => 'app\services\TotpService',
         'rateLimiter' => [

@@ -177,7 +177,8 @@ final class RedisSessionTest extends TestCase
 
     /**
      * With strict mode PHP asks the handler whether a session ID is stored
-     * (SessionTimestampHandler::validateId()): an unknown ID is replaced,
+     * (yii\web\SessionHandler::validateId() of SessionTimestampHandler, Yii
+     * 2.0.56 and later): an unknown ID is replaced,
      * a stored one kept.
      */
     public function testStrictModeReplacesAnUnknownSessionIdAndKeepsAStoredOne(): void

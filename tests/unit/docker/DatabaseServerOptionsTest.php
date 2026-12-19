@@ -148,7 +148,7 @@ final class DatabaseServerOptionsTest extends TestCase
                 }
             }
         }
-        $this->assertSame(['./docker/mysql/my.cnf', './docker/php/php.ini'], self::sorted(array_keys($checked)), 'the files that containers read as another user');
+        $this->assertSame(['./docker/ldap/ca.pem', './docker/mysql/my.cnf', './docker/php/php.ini'], self::sorted(array_keys($checked)), 'the files that containers read as another user');
     }
 
     /**
@@ -320,7 +320,8 @@ final class DatabaseServerOptionsTest extends TestCase
     {
         $mounts = [];
         foreach ([false, true] as $prebuilt) {
-            $compose = $this->renderDeployTemplate($prebuilt, ['ansilume_db_local' => true, 'ansilume_redis_local' => true]);
+            // With every file it can mount: the CA of the directory too.
+            $compose = $this->renderDeployTemplate($prebuilt, ['ansilume_db_local' => true, 'ansilume_redis_local' => true, 'ansilume_ldap_ca_cert_file' => '/srv/pki/corp-ca.pem']);
             foreach ($compose['services'] ?? [] as $service => $definition) {
                 foreach ($definition['volumes'] ?? [] as $volume) {
                     $source = explode(':', (string)$volume)[0];

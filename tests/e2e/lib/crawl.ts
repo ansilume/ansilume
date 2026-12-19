@@ -85,6 +85,8 @@ export function mayFollow(path: string): boolean {
 export class Crawler {
   readonly visits: Visit[] = [];
   private readonly seen = new Set<string>();
+  /** Path and query of the view pages whose links the crawl followed. */
+  private readonly expanded = new Set<string>();
   private events: string[] = [];
   /** Path and query of the document being opened. */
   private current = '';
@@ -312,11 +314,21 @@ export class Crawler {
       queue.push({ path, from: list.url, follow: false });
     }
     for (const item of queue) {
-      const visit = await this.visit(item.path, item.from);
+      let visit = await this.visit(item.path, item.from);
+      const fresh = visit !== null;
+      if (visit === null && item.follow) {
+        // The first row's view page was opened before as a link of another
+        // page, whose links the crawl does not follow: open it again for its
+        // links (Edit), without a second record. Regression: in CI the first
+        // approval rule was the rule of the first job template's page, so the
+        // crawl never opened an approval rule's edit page.
+        visit = await this.reopenUnexpanded(item.path);
+      }
       if (visit === null) {
         continue;
       }
       if (item.follow && visit.status === 200) {
+        this.expanded.add(visit.url);
         for (const path of await this.followableLinks()) {
           const linked = await this.visit(path, visit.url);
           if (linked !== null) {
@@ -324,8 +336,25 @@ export class Crawler {
           }
         }
       }
-      await this.confirmNotFound(visit);
+      if (fresh) {
+        await this.confirmNotFound(visit);
+      }
     }
+  }
+
+  /**
+   * The record of a page the crawl opened before without following its
+   * links, with that page open again; null when it followed them already or
+   * never opened it.
+   */
+  private async reopenUnexpanded(path: string): Promise<Visit | null> {
+    const key = pathAndQuery(new URL(path, 'http://crawl.local'));
+    const earlier = this.visits.find((v) => v.url === key) ?? null;
+    if (earlier === null || this.expanded.has(key) || earlier.status !== 200) {
+      return null;
+    }
+    await this.page.goto(key);
+    return earlier;
   }
 
   /**

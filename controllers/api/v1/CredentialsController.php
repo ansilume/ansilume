@@ -79,6 +79,7 @@ class CredentialsController extends BaseApiController
     public function actionCreate(): array
     {
         $model = new Credential();
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $this->applyBody($model, $body);
         $model->created_by = (int)\Yii::$app->user->id;
@@ -99,6 +100,7 @@ class CredentialsController extends BaseApiController
     public function actionUpdate(int $id): array
     {
         $model = $this->findModel($id);
+        /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
         $this->applyBody($model, $body);
 

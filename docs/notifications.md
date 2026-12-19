@@ -145,7 +145,9 @@ Each of them reads `.env` when it starts.
   In an installation the quickstart made from source, run
   `docker compose -f docker-compose.prebuilt.yml -f docker-compose.override.yml up -d`:
   there a plain `docker compose up -d` starts the development stack of
-  `docker-compose.yml`.
+  `docker-compose.yml`. `bin/quickstart --update` names the override
+  itself since the update after 2.18.0; up to 2.18.0 it recreated the
+  containers without it, so the mount was gone after each update.
 - A source installation started from `docker-compose.yml` sees its checkout
   at `/var/www`: put the file into the checkout and name it at
   `/var/www/<its path>`. Its services name no `env_file`, so
