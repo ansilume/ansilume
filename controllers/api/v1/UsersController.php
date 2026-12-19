@@ -119,7 +119,6 @@ class UsersController extends BaseApiController
 
     /**
      * The users, newest first, 25 a page, as `?q=` and `?auth_source=` find them (UserSearch).
-     *
      * @return array{data: array<int, mixed>, meta: array{total: int, page: int, per_page: int, pages: int}}|array{error: array{message: string}}
      */
     public function actionIndex(): array
@@ -532,8 +531,7 @@ class UsersController extends BaseApiController
         if (array_key_exists('is_superadmin', $body)) {
             $model->is_superadmin = (bool)$body['is_superadmin'];
         }
-        $refusal = LdapManagedNames::changeRefusal($model);
-        return $refusal === null ? null : $this->error($refusal, 422);
+        return $this->unprocessable(LdapManagedNames::changeRefusal($model));
     }
 
     /**

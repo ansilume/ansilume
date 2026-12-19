@@ -106,10 +106,16 @@ jobs:
       # fires the schedules of schedules/schedule-runner.spec.ts. Without
       # them the runner group default does not exist and no job runs
       # (CiE2eRunnersTest). A runner's health check passes once it holds the
-      # token of its registration.
+      # token of its registration. A runner registers only once a user
+      # exists ("No users exist yet. Run setup/admin first."): the first
+      # setup creates the admin, as on a development stack, with a password
+      # nobody needs, masked in the log.
       - name: Start runners and the schedule-runner
         if: matrix.suite == 'e2e'
         run: |
+          ADMIN_PASSWORD=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+          echo "::add-mask::${ADMIN_PASSWORD}"
+          docker compose exec -T -u www-data app php yii setup/admin admin admin@example.com "${ADMIN_PASSWORD}" > /dev/null
           docker compose up -d runner-1 runner-2 schedule-runner
           for container in ansilume_runner_1 ansilume_runner_2; do
             STATUS=unknown

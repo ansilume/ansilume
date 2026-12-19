@@ -488,10 +488,8 @@ class SiteController extends BaseController
             }
         }
         if ($model->hasErrors()) {
-            // The object is the account the typed username names, when one
-            // exists (up to 2.18.0 none was recorded); nobody is signed in.
-            // A name of no account has no object, so that the audit log's
-            // object_type filter lists only entries that name a user.
+            // The object is the account the typed name names, if any (none up to
+            // 2.18.0): the object_type filter lists only entries naming a user.
             $account = $model->getNamedAccount();
             \Yii::$app->get('auditService')->log(
                 AuditLog::ACTION_USER_LOGIN_FAILED,

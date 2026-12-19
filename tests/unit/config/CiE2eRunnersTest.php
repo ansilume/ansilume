@@ -20,6 +20,12 @@ use Symfony\Component\Yaml\Yaml;
  * #jobtemplate-runner_group_id" (run 50374031823), while they passed on the
  * development stack, which runs every service.
  *
+ * Regression: a runner registers only once a user exists, and CI's fresh
+ * database has none: both runners kept answering "No users exist yet. Run
+ * setup/admin first." and the E2E job of 2.19.0 failed after 300 s (run
+ * 50499623436). The step creates the admin first, as a development stack
+ * has one.
+ *
  * The step runs as on GitHub (bash -e), with stand-ins for docker and sleep.
  */
 final class CiE2eRunnersTest extends TestCase
@@ -35,12 +41,13 @@ final class CiE2eRunnersTest extends TestCase
     /** What a spec may import from run-helpers.ts without needing a runner. */
     private const NEEDS_NO_RUNNER = ['uniqueName'];
 
-    /** docker for the step: every runner's health is STUB_HEALTH; notes each call in STUB_CALLS. */
+    /** docker for the step: setup/admin exits STUB_SETUP_EXIT, every runner's health is STUB_HEALTH; notes each call in STUB_CALLS. */
     private const DOCKER = <<<'BASH'
         #!/usr/bin/env bash
         # docker for CiE2eRunnersTest
         printf '%s\n' "$*" >> "$STUB_CALLS"
         case "$*" in
+            "compose exec -T -u www-data app php yii setup/admin "*) echo "Superadmin created."; exit "${STUB_SETUP_EXIT:-0}" ;;
             "inspect --format {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} "*) echo "$STUB_HEALTH" ;;
             "compose logs "*) echo "the logs of $3" ;;
         esac
@@ -107,7 +114,7 @@ final class CiE2eRunnersTest extends TestCase
         [$exit, $output, $calls] = $this->runStep('healthy');
 
         $this->assertSame(0, $exit, $output);
-        $this->assertSame('compose up -d runner-1 runner-2 schedule-runner', $calls[0] ?? null);
+        $this->assertSame('compose up -d runner-1 runner-2 schedule-runner', $calls[1] ?? null);
         $this->assertContains('inspect --format {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ansilume_runner_1', $calls);
         $this->assertContains('inspect --format {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} ansilume_runner_2', $calls);
         $this->assertStringContainsString("ansilume_runner_1 registered (healthy)\nansilume_runner_2 registered (healthy)", $output);
@@ -116,6 +123,30 @@ final class CiE2eRunnersTest extends TestCase
         $this->assertIsArray($compose);
         $this->assertSame('ansilume_runner_1', $compose['services']['runner-1']['container_name'] ?? null, 'the container the step waits for');
         $this->assertSame('ansilume_runner_2', $compose['services']['runner-2']['container_name'] ?? null, 'the container the step waits for');
+    }
+
+    public function testRegressionTheAdminExistsBeforeTheRunnersStartAndItsPasswordIsMasked(): void
+    {
+        [$exit, $output, $calls] = $this->runStep('healthy');
+
+        $this->assertSame(0, $exit, $output);
+        $this->assertSame(1, preg_match('/^compose exec -T -u www-data app php yii setup\/admin admin admin@example\.com ([0-9a-f]{48})$/', $calls[0] ?? '', $admin), 'setup/admin runs first, as www-data: ' . ($calls[0] ?? ''));
+        $password = $admin[1] ?? '';
+        $this->assertSame('compose up -d runner-1 runner-2 schedule-runner', $calls[1] ?? null, 'the runners start after it');
+        $this->assertStringStartsWith("::add-mask::{$password}\n", $output, 'GitHub masks the password before anything prints it');
+        $this->assertSame(1, substr_count($output, $password), 'only the mask names it');
+
+        [, , $again] = $this->runStep('healthy');
+        $this->assertNotSame($calls[0], $again[0] ?? null, 'a new password every run');
+    }
+
+    public function testAFailedSetupFailsTheStepBeforeTheRunnersStart(): void
+    {
+        [$exit, $output, $calls] = $this->runStep('healthy', 1);
+
+        $this->assertNotSame(0, $exit, $output);
+        $this->assertCount(1, $calls, 'nothing after setup/admin');
+        $this->assertStringStartsWith('compose exec -T -u www-data app php yii setup/admin ', $calls[0] ?? '');
     }
 
     public function testARunnerThatDoesNotRegisterFailsTheJobAfterFiveMinutesWithItsLogs(): void
@@ -177,7 +208,7 @@ final class CiE2eRunnersTest extends TestCase
      *
      * @return array{0: int, 1: string, 2: list<string>}
      */
-    private function runStep(string $health): array
+    private function runStep(string $health, int $setupExit = 0): array
     {
         $calls = $this->directory() . '/calls';
         touch($calls);
@@ -187,7 +218,7 @@ final class CiE2eRunnersTest extends TestCase
         [$exit, $stdout, $stderr] = $this->runScriptWithShell(
             $shell,
             (string)($step['run'] ?? ''),
-            ['STUB_CALLS' => $calls, 'STUB_HEALTH' => $health],
+            ['STUB_CALLS' => $calls, 'STUB_HEALTH' => $health, 'STUB_SETUP_EXIT' => (string)$setupExit],
             ['docker' => self::DOCKER, 'sleep' => self::SLEEP],
         );
         $lines = array_values(array_filter(explode("\n", (string)file_get_contents($calls)), static fn (string $line): bool => $line !== ''));

@@ -38,6 +38,14 @@ use PHPUnit\Framework\TestCase;
  * printed nothing and the check, which fails on every line PHPMD prints,
  * passed. The check now judges PHPMD by its exit code, and PHP shows the
  * error (StyleSuiteExitStatusTest).
+ *
+ * Regression: pdepend, which PHPMD runs, reuses what it read of a file from
+ * its cache in ~/.cache/pdepend while the hash stored with the entry matches
+ * the file; an entry written while the file changed under it holds the old
+ * code under the new hash. On 2026-12-19 the app container's cache held such
+ * entries, and the suite passed three classes of 600 and 606 lines that the
+ * CI, which starts without a cache, failed. Every run reads the code anew
+ * into a cache of its own.
  */
 class StyleSuitePhpmdTest extends TestCase
 {
@@ -142,6 +150,54 @@ class StyleSuitePhpmdTest extends TestCase
         );
         $this->assertStringNotContainsString('did not complete for services/', $output, 'the check stops at the first directory');
         $this->assertStringNotContainsString('PHPMD passed', $output);
+    }
+
+    public function testRegressionAStaleCacheOfPdependCannotPassTheCheck(): void
+    {
+        $this->file('controllers/Grows.php', self::classOfLines('Grows', 590));
+        [$status, $output] = $this->runCheck();
+        $this->assertSame(0, $status, $output);
+        $this->assertSame("  ✔  PHPMD passed (no violations)\n", $output, 'a class of 590 lines passes');
+        $before = (string)md5_file($this->dir . '/controllers/Grows.php');
+
+        // The class grows past the limit, and the cache of the run before
+        // holds its old code under the hash of the new one, as an entry
+        // written while the file changed does.
+        $this->file('controllers/Grows.php', self::classOfLines('Grows', 610));
+        $this->poisonCache($before, (string)md5_file($this->dir . '/controllers/Grows.php'));
+
+        [$status, $output] = $this->runCheck();
+
+        $this->assertSame(0, $status, $output);
+        $this->assertStringContainsString('ExcessiveClassLength  The class Grows has 610 lines of code.', $output);
+        $this->assertDirectoryDoesNotExist($this->dir . '/.cache/pdepend', 'no run reads or writes the cache in the home directory');
+    }
+
+    /**
+     * Gives every entry of pdepend's cache in the test's home directory that
+     * was stored with hash $from the hash $to.
+     */
+    private function poisonCache(string $from, string $to): void
+    {
+        $root = $this->dir . '/.cache/pdepend';
+        if (!is_dir($root)) {
+            return;
+        }
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)) as $entry) {
+            if (!$entry instanceof \SplFileInfo || !$entry->isFile()) {
+                continue;
+            }
+            $raw = (string)file_get_contents($entry->getPathname());
+            if (!str_starts_with($raw, 'a:')) {
+                continue;
+            }
+            // Its objects stay incomplete, which serialize() writes back as they were.
+            $data = unserialize($raw, ['allowed_classes' => false]);
+            if (is_array($data) && ($data['hash'] ?? null) === $from) {
+                $data['hash'] = $to;
+                file_put_contents($entry->getPathname(), serialize($data));
+            }
+        }
     }
 
     /** The commands of the section "PHPMD (complexity + unused code)" of bin/tests-style.sh. */

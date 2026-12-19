@@ -599,8 +599,17 @@ class LdapControllerTest extends DbTestCase
         $this->assertSame(sprintf(LdapController::SYNC_BIND_FAILED, $reason, $total), $ctrl->errors);
     }
 
+    /**
+     * The lookup of an account with a UID binds twice: for the search by its
+     * UID and for the lookup of the name it found. The third bind, the first
+     * of the later user, fails. Regression: the test counted on the other
+     * LDAP users of the test database; on the fresh database of the CI the
+     * second bind was the earlier user's own, and the run stopped before it.
+     * The users of other tests are local while it runs (rolled back).
+     */
     public function testTheRunStopsAtTheFirstServiceBindThatFails(): void
     {
+        User::updateAll(['auth_source' => User::AUTH_SOURCE_LOCAL], ['auth_source' => User::AUTH_SOURCE_LDAP]);
         $this->makeLdapUser('earlier-');
         $later = $this->makeLdapUserWithAccess('later-', 'operator');
         $params = $this->defaultParams(['roleMapping' => self::ROLE_MAPPING]);
@@ -610,7 +619,7 @@ class LdapControllerTest extends DbTestCase
             public function bindServiceAccount(): bool
             {
                 $this->binds++;
-                $this->failServiceBind($this->binds > 1);
+                $this->failServiceBind($this->binds > 2);
                 return parent::bindServiceAccount();
             }
         };
@@ -622,8 +631,9 @@ class LdapControllerTest extends DbTestCase
         $exit = $ctrl->actionSync();
 
         $this->assertSame(ExitCode::UNSPECIFIED_ERROR, $exit);
-        $this->assertSame(2, $client->binds, 'No lookup after the failed bind.');
-        $this->assertStringContainsString(sprintf(LdapController::SYNC_BIND_FAILED, FakeLdapClient::SERVICE_BIND_FAILURE, $total - 1), $ctrl->errors);
+        $this->assertSame(2, $total);
+        $this->assertSame(3, $client->binds, 'No lookup after the failed bind.');
+        $this->assertStringContainsString(sprintf(LdapController::SYNC_BIND_FAILED, FakeLdapClient::SERVICE_BIND_FAILURE, 1), $ctrl->errors);
         $this->assertStringContainsString(' errors=1', $ctrl->captured);
         $this->assertUnchanged($later, ['operator'], 'The users after the failed bind are left as they are.');
     }

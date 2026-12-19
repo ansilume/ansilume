@@ -127,11 +127,26 @@ if tool_starts PHPMD vendor/bin/phpmd; then
     # find, which printed nothing and passed. The check stops at the first
     # directory PHPMD did not complete: a ruleset it cannot read fails every
     # directory alike.
+    # pdepend, which PHPMD runs, keeps what it read of each file in a cache
+    # under $XDG_CACHE_HOME or ~/.cache/pdepend and reuses it while the hash
+    # it stored with an entry matches the file. An entry written while the
+    # file changed under it holds the old code under the new hash: on
+    # 2026-12-19 the app container's /root/.cache/pdepend held such entries,
+    # and three classes of 600 and 606 lines passed here while the CI, which
+    # starts without a cache, failed them. Every run therefore reads the code
+    # anew into a cache of its own, removed afterwards
+    # (StyleSuitePhpmdTest::testRegressionAStaleCacheOfPdependCannotPassTheCheck).
     PHPMD_OUT=""
     PHPMD_INCOMPLETE=0
+    PHPMD_CACHE=""
+    if ! PHPMD_CACHE=$(dc mktemp -d) || [[ -z "$PHPMD_CACHE" ]]; then
+        fail "PHPMD did not complete: no directory for its cache (mktemp -d)"
+        PHPMD_INCOMPLETE=1
+    fi
     for phpmd_dir in controllers services commands jobs components helpers models; do
+        [[ $PHPMD_INCOMPLETE -eq 0 ]] || break
         PHPMD_RC=0
-        PHPMD_DIR_OUT=$(dc php -d display_errors=stderr vendor/bin/phpmd analyze "$phpmd_dir" \
+        PHPMD_DIR_OUT=$(dc env XDG_CACHE_HOME="$PHPMD_CACHE" php -d display_errors=stderr vendor/bin/phpmd analyze "$phpmd_dir" \
             --format text \
             --ruleset phpmd.xml \
             --suffixes php \
@@ -148,6 +163,9 @@ if tool_starts PHPMD vendor/bin/phpmd; then
             PHPMD_OUT+="${PHPMD_OUT:+$'\n'}${PHPMD_DIR_OUT}"
         fi
     done
+    if [[ -n "$PHPMD_CACHE" ]]; then
+        dc rm -rf "$PHPMD_CACHE" || true
+    fi
     if [[ -n "$PHPMD_OUT" ]]; then
         PHPMD_COUNT=$(grep -c . <<< "$PHPMD_OUT" || true)
         fail "PHPMD: ${PHPMD_COUNT} violation(s) found"

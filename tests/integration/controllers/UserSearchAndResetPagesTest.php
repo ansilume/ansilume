@@ -98,10 +98,14 @@ final class UserSearchAndResetPagesTest extends WebControllerTestCase
 
     public function testRegressionTheUsersListFindsAUserPastTheFirstPage(): void
     {
-        $needle = $this->createUser('surf14-web-needle');
+        // The list shows the oldest first, 30 a page: the 30 fillers come
+        // before the needle, so it is past the first page however many users
+        // the database holds. Created the other way round, it was on the
+        // first page of the CI's fresh database (2.19.0).
         for ($i = 0; $i < 30; $i++) {
             $this->createUser('surf14-web-filler-' . $i);
         }
+        $needle = $this->createUser('surf14-web-needle');
         [, $all] = $this->usersList([]);
         $this->assertNotContains($needle->username, $this->usernames($all), 'precondition: not on the first page');
 
