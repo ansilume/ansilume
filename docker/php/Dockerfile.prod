@@ -29,6 +29,13 @@ FROM php:8.5-fpm
 # rebuilt: php:8.5 of early December 2026 had OpenSSL 3.5.9-1~deb13u1 while
 # Debian 13 had 3.5.10-1~deb13u1 with fixes of high severity, and the release
 # scan stopped 2.16.3 (tests/unit/docker/DebianPackageUpgradeTest.php).
+# A value of its own for every run of the release pipeline
+# (.github/workflows/release.yml: the run's ID and attempt), so that the
+# upgrade below never comes from the build cache: up to 2.19.0 the cached
+# layer of an earlier build kept the packages of that day, and a re-run of
+# 2.18.0 and 2.19.0 after Alpine had fixed busybox still shipped
+# 1.37.0-r32 (tests/unit/config/ReleasePackageUpgradeCacheTest.php).
+ARG PACKAGE_UPGRADE_RUN
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 
 # Debian's Python libraries that modules and plugins of playbooks use; Ansible

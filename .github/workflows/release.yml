@@ -104,6 +104,10 @@ jobs:
           outputs: type=image,name=${{ env.REGISTRY }}/${{ matrix.target.image }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ matrix.target.slug }}-${{ matrix.platform.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target.slug }}-${{ matrix.platform.arch }}
+          # The package upgrade of each Dockerfile runs anew in every run, never
+          # from the cache (ReleasePackageUpgradeCacheTest).
+          build-args: |
+            PACKAGE_UPGRADE_RUN=${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Export digest
         run: |

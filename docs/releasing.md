@@ -117,7 +117,9 @@ When the smoke test or the scan fails, the images keep their version tag,
 but `latest`, the floating tags and the GitHub release stay with the
 previous release: fix the cause and release the next version, or re-run the
 failed jobs when the cause was passing, such as a registry error, as long
-as no later version is released. The next release carries the notes and the
+as no later version is released. When the scan failed on a package that the
+distribution has fixed since, re-run all jobs: only a new build takes the
+fix (see [Vulnerability scan](#vulnerability-scan)). The next release carries the notes and the
 changes of the version that got no release (`bin/release-notes`). When the promote job fails for one image
 only, the others have moved already, and `latest` names images of two
 versions: re-run its failed jobs at once.
@@ -151,7 +153,18 @@ build of 2.16.1 failed. The images built on `php:8.5` install the updates
 of their Debian release the same way (`apt-get upgrade`, right after the
 `FROM` of the stage that ships, `DebianPackageUpgradeTest`): the scan
 stopped 2.16.3 for OpenSSL 3.5.9-1~deb13u1 of `php:8.5-fpm` and
-`php:8.5-cli`, which Debian 13 had fixed. Scan an image you built yourself before the tag
+`php:8.5-cli`, which Debian 13 had fixed. Both upgrades run anew in every
+run of the pipeline, a re-run too: the build job hands each Dockerfile
+`PACKAGE_UPGRADE_RUN` (the run's ID and attempt), which the stage that ships
+declares before its upgrade, so that the build cache never keeps the
+packages of an earlier build (`ReleasePackageUpgradeCacheTest`). Up to
+2.19.0 it did: the re-run of 2.18.0 after Alpine had fixed busybox took the
+upgrade from the cache and failed its scan on busybox 1.37.0-r32 again. A
+tag of 2.19.0 or older runs its own workflow without the value: delete the
+image's cache of the tag before you re-run it (find its `index-<image>-<arch>-…`
+entries with `gh api "repos/ansilume/ansilume/actions/caches?per_page=100" --paginate`
+and remove each with `gh api -X DELETE repos/ansilume/ansilume/actions/caches/<id>`).
+Scan an image you built yourself before the tag
 with the same grype image, through the Docker socket:
 `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src:ro" -w /src <GRYPE_IMAGE of release.yml> docker:<image> --only-fixed --fail-on high`.
 A finding that does not apply to Ansilume

@@ -19,6 +19,13 @@ FROM nginx:1.30-alpine-slim
 # nginx.org's package, which no repository of the image has. Since Alpine 3.24
 # has an nginx of the same version, the upgrade replaced it with Alpine's,
 # which reads http.d instead of conf.d, and the build of 2.16.1 failed.
+# A value of its own for every run of the release pipeline
+# (.github/workflows/release.yml: the run's ID and attempt), so that the
+# upgrade below never comes from the build cache: up to 2.19.0 the cached
+# layer of an earlier build kept the packages of that day, and a re-run of
+# 2.18.0 and 2.19.0 after Alpine had fixed busybox still shipped
+# 1.37.0-r32 (tests/unit/config/ReleasePackageUpgradeCacheTest.php).
+ARG PACKAGE_UPGRADE_RUN
 RUN apk upgrade --no-cache --ignore nginx
 
 # Remove default config
