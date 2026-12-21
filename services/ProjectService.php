@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\services;
 
 use app\components\ErrorText;
+use app\components\GitEnvBuilder;
 use app\components\GitSyncDiagnostics;
 use app\jobs\SyncProjectJob;
 use app\models\Credential;
@@ -343,7 +344,8 @@ class ProjectService extends Component
     /**
      * Apply HTTPS credential env vars for git authentication.
      * Uses GIT_CONFIG_* env vars to inject a credential helper that echoes
-     * username and password — no secrets on disk or in URLs.
+     * username and password — no secrets on disk or in URLs. The helper is
+     * GitEnvBuilder's, which the runner uses for its own syncs.
      *
      * @param array<string, string> $env
      */
@@ -360,43 +362,14 @@ class ProjectService extends Component
 
         /** @var CredentialService $cs */
         $cs = \Yii::$app->get('credentialService');
-        $secrets = $cs->getSecrets($credential);
 
-        $username = '';
-        $password = '';
-
-        if ($credential->credential_type === Credential::TYPE_TOKEN) {
-            $username = !empty($credential->username) ? (string)$credential->username : 'x-access-token';
-            $password = $secrets['token'] ?? '';
-        } elseif ($credential->credential_type === Credential::TYPE_USERNAME_PASSWORD) {
-            $username = (string)$credential->username;
-            $password = $secrets['password'] ?? '';
-        }
-
-        if ($username === '' || $password === '') {
-            return;
-        }
-
-        $count = (int)($env['GIT_CONFIG_COUNT'] ?? '0');
-        $env['GIT_CONFIG_KEY_' . $count] = 'credential.helper';
-        $env['GIT_CONFIG_VALUE_' . $count] = $this->buildCredentialHelperScript($username, $password);
-        $env['GIT_CONFIG_COUNT'] = (string)($count + 1);
-    }
-
-    /**
-     * Build a shell credential-helper script that echoes username and secret.
-     *
-     * Constructed dynamically so static analysis does not flag the
-     * concatenated secret as a hardcoded credential literal.
-     */
-    private function buildCredentialHelperScript(string $user, #[\SensitiveParameter] string $secret): string
-    {
-        // credential helper protocol: each field on its own line.
-        // printf %s avoids shell metacharacter interpretation in user/password.
-        $safeUser = escapeshellarg('username=' . $user);
-        $safePass = escapeshellarg('password=' . $secret); // noqa: not a hardcoded secret
-
-        return '!f() { printf "%s\n" ' . $safeUser . ' ' . $safePass . '; }; f';
+        // The runner builds the same credential helper from its claim
+        // payload: one implementation keeps both paths in sync.
+        (new GitEnvBuilder())->applyHttpsCredentialEnv([
+            'credential_type' => (string)$credential->credential_type,
+            'username' => $credential->username,
+            'secrets' => $cs->getSecrets($credential),
+        ], $env);
     }
 
     /**

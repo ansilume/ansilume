@@ -19,7 +19,6 @@ use app\services\LocalPathPolicy;
 use app\services\ProjectAccessChecker;
 use app\services\ProjectDeletionService;
 use app\services\ProjectService;
-use yii\data\ActiveDataProvider;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
@@ -85,15 +84,7 @@ class ProjectController extends BaseController
         $query = Project::find()->with('creator')->orderBy(['id' => SORT_DESC]);
 
         $filter = $checker->buildProjectFilter(\Yii::$app->user->isGuest ? null : (int)\Yii::$app->user->id);
-        if ($filter !== null) {
-            $query->andWhere($filter);
-        }
-
-        $dataProvider = new ActiveDataProvider([
-            'query' => $query,
-            'pagination' => ['pageSize' => 20],
-        ]);
-        return $this->render('index', ['dataProvider' => $dataProvider]);
+        return $this->renderScopedIndex($query, $filter);
     }
 
     public function actionView(int $id): string

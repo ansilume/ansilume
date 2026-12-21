@@ -79,25 +79,8 @@ return [
             'class' => 'app\components\AuthManager',
             'defaultRoles' => ['viewer'],
         ],
-        'mailer' => [
-            'class' => 'yii\symfonymailer\Mailer',
-            'viewPath' => '@app/mail',
-            'htmlLayout' => '@app/mail/layouts/html',
-            'textLayout' => '@app/mail/layouts/text',
-            'useFileTransport' => empty($_ENV['SMTP_HOST']),
-            // Without SMTP_HOST no transport at all: the mailer builds one of every
-            // array it is given, and [] threw, so no mail reached a file
-            // (tests/unit/config/OptionalVariablesConfigTest.php).
-            ...(empty($_ENV['SMTP_HOST']) ? [] : ['transport' => array_filter([
-                'scheme' => ($_ENV['SMTP_ENCRYPTION'] ?? '') === 'ssl' ? 'smtps' : 'smtp',
-                'host' => $_ENV['SMTP_HOST'],
-                'port' => (int)($_ENV['SMTP_PORT'] ?? 587),
-                // Optional, as for a relay that takes mail without a password
-                // (tests/unit/config/OptionalVariablesConfigTest.php).
-                'username' => ($_ENV['SMTP_USER'] ?? '') ?: null,
-                'password' => ($_ENV['SMTP_PASSWORD'] ?? '') ?: null,
-            ])]),
-        ],
+        // One definition for the web and the console application.
+        'mailer' => require __DIR__ . '/mailer.php',
         ...$services,
         'queue' => [
             'class' => 'yii\queue\redis\Queue',

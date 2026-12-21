@@ -168,6 +168,32 @@ class FakeLdapClientTest extends TestCase
         $this->assertSame([], $client->findUserGroups('uid=ghost,dc=test'));
     }
 
+    public function testFindUserGroupsLeavesOutAGroupWithoutAName(): void
+    {
+        $client = new FakeLdapClient($this->makeConfig());
+        $client->addGroupMembership('uid=jdoe,dc=test', '', 'cn=unnamed,dc=test');
+        $client->addGroupMembership('uid=jdoe,dc=test', 'Ops');
+
+        $this->assertSame(['Ops'], $client->findUserGroups('uid=jdoe,dc=test'));
+        $this->assertCount(2, $client->findUserGroupEntries('uid=jdoe,dc=test'));
+    }
+
+    public function testAGroupSearchOfABoundServiceAccountBindsNoMoreAndClearsTheLastError(): void
+    {
+        $client = new FakeLdapClient($this->makeConfig());
+        $client->addGroupMembership('uid=jdoe,dc=test', 'Admins');
+        $this->assertTrue($client->bindServiceAccount());
+
+        // A bind now would fail: the search must go on with the bound account.
+        $client->failServiceBind(true);
+        $client->failSearch(true);
+        $this->assertNull($client->findUser('jdoe'));
+        $this->assertSame(FakeLdapClient::SEARCH_FAILURE, $client->getLastError());
+
+        $this->assertSame(['Admins'], $client->findUserGroups('uid=jdoe,dc=test'));
+        $this->assertNull($client->getLastError(), 'A group search reports only its own outcome.');
+    }
+
     public function testRemoveUserDeletesEntry(): void
     {
         $client = new FakeLdapClient($this->makeConfig());

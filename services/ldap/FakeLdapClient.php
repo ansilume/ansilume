@@ -19,6 +19,8 @@ namespace app\services\ldap;
  */
 class FakeLdapClient implements LdapClientInterface
 {
+    use LdapGroupSearchTrait;
+
     /** The last error of a service bind that {@see failServiceBind()} makes fail. */
     public const SERVICE_BIND_FAILURE = 'Simulated service bind failure.';
 
@@ -35,8 +37,6 @@ class FakeLdapClient implements LdapClientInterface
 
     /** @var array<string, list<LdapGroup>> Map of user DN → their groups. */
     private array $groupMemberships = [];
-
-    private bool $serviceBound = false;
 
     private bool $serviceBindShouldFail = false;
 
@@ -58,8 +58,6 @@ class FakeLdapClient implements LdapClientInterface
 
     /** How many user searches were asked for ({@see findUser()}). */
     public int $userSearches = 0;
-
-    private ?string $lastError = null;
 
     public function __construct(LdapConfig $config)
     {
@@ -306,21 +304,9 @@ class FakeLdapClient implements LdapClientInterface
         return false;
     }
 
-    public function findUserGroups(string $userDn): array
-    {
-        $names = [];
-        foreach ($this->findUserGroupEntries($userDn) as $group) {
-            if ($group->name !== '') {
-                $names[] = $group->name;
-            }
-        }
-        return $names;
-    }
-
     public function findUserGroupEntries(string $userDn): array
     {
-        $this->lastError = null;
-        if (!$this->serviceBound && !$this->bindServiceAccount()) {
+        if (!$this->startGroupSearch()) {
             return [];
         }
         if ($this->groupSearchShouldFail) {

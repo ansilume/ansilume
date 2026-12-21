@@ -7,7 +7,6 @@ namespace app\controllers\api\v1;
 use app\models\AuditLog;
 use app\models\Webhook;
 use yii\data\ActiveDataProvider;
-use yii\db\ActiveRecord;
 use yii\web\NotFoundHttpException;
 
 /**
@@ -83,20 +82,15 @@ class WebhooksController extends BaseApiController
         $this->applyBody($model, $body);
         $model->created_by = (int)\Yii::$app->user->id;
 
-        if (!$model->validate()) {
-            return $this->error($this->firstError($model), 422);
-        }
-        if (!$model->save(false)) {
-            return $this->error('Failed to save webhook.', 422);
-        }
-
-        \Yii::$app->get('auditService')->log(
+        $refusal = $this->saveAndAuditNamed(
+            $model,
+            'Failed to save webhook.',
             AuditLog::ACTION_WEBHOOK_CREATED,
-            'webhook',
-            $model->id,
-            null,
-            ['name' => $model->name, 'source' => 'api']
+            'webhook'
         );
+        if ($refusal !== null) {
+            return $refusal;
+        }
 
         return $this->success($this->serialize($model), 201);
     }
@@ -115,20 +109,15 @@ class WebhooksController extends BaseApiController
         $body = (array)\Yii::$app->request->bodyParams;
         $this->applyBody($model, $body);
 
-        if (!$model->validate()) {
-            return $this->error($this->firstError($model), 422);
-        }
-        if (!$model->save(false)) {
-            return $this->error('Failed to save webhook.', 422);
-        }
-
-        \Yii::$app->get('auditService')->log(
+        $refusal = $this->saveAndAuditNamed(
+            $model,
+            'Failed to save webhook.',
             AuditLog::ACTION_WEBHOOK_UPDATED,
-            'webhook',
-            $model->id,
-            null,
-            ['name' => $model->name, 'source' => 'api']
+            'webhook'
         );
+        if ($refusal !== null) {
+            return $refusal;
+        }
 
         return $this->success($this->serialize($model));
     }
@@ -209,16 +198,5 @@ class WebhooksController extends BaseApiController
             throw new NotFoundHttpException("Webhook #{$id} not found.");
         }
         return $w;
-    }
-
-    /**
-     * @param ActiveRecord $model
-     */
-    private function firstError($model): string
-    {
-        foreach ($model->errors as $errors) {
-            return $errors[0] ?? 'Validation failed.';
-        }
-        return 'Validation failed.';
     }
 }

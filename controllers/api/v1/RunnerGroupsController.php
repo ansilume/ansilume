@@ -8,7 +8,6 @@ use app\models\AuditLog;
 use app\models\RunnerGroup;
 use app\services\RunnerGroupDeletionService;
 use yii\data\ActiveDataProvider;
-use yii\db\ActiveRecord;
 use yii\web\NotFoundHttpException;
 
 /**
@@ -74,23 +73,18 @@ class RunnerGroupsController extends BaseApiController
         $model = new RunnerGroup();
         /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
-        $this->applyBody($model, $body);
+        $this->applyNameAndDescription($model, $body);
         $model->created_by = (int)\Yii::$app->user->id;
 
-        if (!$model->validate()) {
-            return $this->error($this->firstError($model), 422);
-        }
-        if (!$model->save(false)) {
-            return $this->error('Failed to save runner group.', 422);
-        }
-
-        \Yii::$app->get('auditService')->log(
+        $refusal = $this->saveAndAuditNamed(
+            $model,
+            'Failed to save runner group.',
             AuditLog::ACTION_RUNNER_GROUP_CREATED,
-            'runner_group',
-            $model->id,
-            null,
-            ['name' => $model->name, 'source' => 'api']
+            'runner_group'
         );
+        if ($refusal !== null) {
+            return $refusal;
+        }
 
         return $this->success($this->serialize($model), 201);
     }
@@ -107,22 +101,17 @@ class RunnerGroupsController extends BaseApiController
         $model = $this->findModel($id);
         /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
-        $this->applyBody($model, $body);
+        $this->applyNameAndDescription($model, $body);
 
-        if (!$model->validate()) {
-            return $this->error($this->firstError($model), 422);
-        }
-        if (!$model->save(false)) {
-            return $this->error('Failed to save runner group.', 422);
-        }
-
-        \Yii::$app->get('auditService')->log(
+        $refusal = $this->saveAndAuditNamed(
+            $model,
+            'Failed to save runner group.',
             AuditLog::ACTION_RUNNER_GROUP_UPDATED,
-            'runner_group',
-            $model->id,
-            null,
-            ['name' => $model->name, 'source' => 'api']
+            'runner_group'
         );
+        if ($refusal !== null) {
+            return $refusal;
+        }
 
         return $this->success($this->serialize($model));
     }
@@ -156,24 +145,6 @@ class RunnerGroupsController extends BaseApiController
     }
 
     /**
-     * @param array<string, mixed> $body
-     */
-    private function applyBody(RunnerGroup $model, array $body): void
-    {
-        foreach (['name', 'description'] as $field) {
-            if (!array_key_exists($field, $body)) {
-                continue;
-            }
-            $value = $body[$field];
-            if ($value === null && $field === 'description') {
-                $model->$field = null;
-            } else {
-                $model->$field = (string)$value;
-            }
-        }
-    }
-
-    /**
      * @return array{id: int, name: string, description: string|null, runner_count: int, created_at: int}
      */
     private function serialize(RunnerGroup $g): array
@@ -195,16 +166,5 @@ class RunnerGroupsController extends BaseApiController
             throw new NotFoundHttpException("Runner group #{$id} not found.");
         }
         return $g;
-    }
-
-    /**
-     * @param ActiveRecord $model
-     */
-    private function firstError($model): string
-    {
-        foreach ($model->errors as $errors) {
-            return $errors[0] ?? 'Validation failed.';
-        }
-        return 'Validation failed.';
     }
 }

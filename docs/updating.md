@@ -1409,7 +1409,7 @@ which keeps the database to those who know its password. Its login form
 names the server `db`; type the user, the password and the database of
 `.env` (`DB_USER`, `DB_PASSWORD`, `DB_NAME`).
 
-**Mailpit 1.34.1 replaces MailHog.** MailHog (`mailhog/mailhog:latest`)
+**Mailpit 1.35.1 replaces MailHog.** MailHog (`mailhog/mailhog:latest`)
 has had no release since 2020 (CVE-2022-50908) and ran on amd64 only.
 Mailpit takes its place under the service name `mailhog`, so
 `SMTP_HOST=mailhog` and `SMTP_PORT=1025` of `.env` stay, and serves its web
@@ -1418,7 +1418,7 @@ MailHog's `/api/v2`, and a POST to a page of its web port answers 405
 where MailHog answered 404. The messages MailHog held are gone: it kept
 them in memory only.
 
-**swagger-ui 5.36.0 and Playwright 1.65.2.** Up to 2.17.0 swagger-ui
+**swagger-ui 5.36.0 and Playwright 1.66.1.** Up to 2.17.0 swagger-ui
 5.17.14 ran on Alpine 3.19, past its end of life, and the image of the E2E
 suite was Playwright 1.52.0, whose `npm install` took the newest
 `@playwright/test` 1.x and downloaded its browsers again. Now the image,

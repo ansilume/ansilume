@@ -6,15 +6,20 @@ namespace app\tests\integration\controllers\api\v1;
 
 use app\controllers\api\v1\BaseApiController;
 use app\models\ApiToken;
+use app\models\AuditLog;
+use app\models\RunnerGroup;
+use app\models\Team;
 use app\tests\integration\controllers\WebControllerTestCase;
 use yii\base\Action;
+use yii\db\ActiveRecord;
 use yii\web\Response;
 use yii\web\UnauthorizedHttpException;
 
 /**
  * Exercises the abstract BaseApiController via a minimal concrete subclass
  * so every protected helper (authenticateRequest, success, error, paginated,
- * behaviors, beforeAction) is covered.
+ * behaviors, beforeAction, saveAndAuditNamed, applyNameAndDescription) is
+ * covered.
  */
 class BaseApiControllerTest extends WebControllerTestCase
 {
@@ -196,6 +201,113 @@ class BaseApiControllerTest extends WebControllerTestCase
 
         $this->assertTrue($this->gate('open'));
     }
+    /**
+     * saveAndAuditNamed() is how the API's create and update of teams,
+     * webhooks and runner groups save: a valid record is saved and audited
+     * with its name and the source api, and nothing is answered.
+     */
+    public function testSaveAndAuditNamedSavesAndAuditsAValidRecord(): void
+    {
+        $user = $this->createUser('saver');
+        $group = new RunnerGroup();
+        $group->name = 'saved-group-' . uniqid();
+        $group->created_by = (int)$user->id;
+
+        $refusal = (new StubApiController('stub', \Yii::$app))
+            ->callSaveAndAuditNamed($group, 'Failed to save runner group.', AuditLog::ACTION_RUNNER_GROUP_CREATED, 'runner_group');
+
+        $this->assertNull($refusal);
+        $this->assertFalse($group->isNewRecord);
+        $entry = $this->auditEntryOf(AuditLog::ACTION_RUNNER_GROUP_CREATED, 'runner_group', (int)$group->id);
+        $this->assertNotNull($entry, 'the save is audited');
+        $this->assertSame(['name' => $group->name, 'source' => 'api'], json_decode((string)$entry->metadata, true));
+    }
+
+    /** An invalid record answers 422 with its first validation error; nothing is saved or audited. */
+    public function testSaveAndAuditNamedAnswersTheFirstValidationError(): void
+    {
+        $team = new Team();
+        $team->name = '';
+
+        $refusal = (new StubApiController('stub', \Yii::$app))
+            ->callSaveAndAuditNamed($team, 'Failed to save team.', AuditLog::ACTION_TEAM_CREATED, 'team');
+
+        $this->assertSame(['error' => ['message' => 'Name cannot be blank.']], $refusal);
+        $this->assertSame(422, \Yii::$app->response->statusCode);
+        $this->assertTrue($team->isNewRecord);
+        $this->assertFalse(AuditLog::find()->where(['action' => AuditLog::ACTION_TEAM_CREATED, 'object_type' => 'team'])->exists());
+    }
+
+    /** A validation that fails without an error (beforeValidate() refused) answers 'Validation failed.'. */
+    public function testSaveAndAuditNamedAnswersValidationFailedWithoutAnError(): void
+    {
+        $group = new class () extends RunnerGroup {
+            public function beforeValidate(): bool
+            {
+                return false;
+            }
+        };
+        $group->name = 'unvalidated-' . uniqid();
+
+        $refusal = (new StubApiController('stub', \Yii::$app))
+            ->callSaveAndAuditNamed($group, 'Failed to save runner group.', AuditLog::ACTION_RUNNER_GROUP_CREATED, 'runner_group');
+
+        $this->assertSame(['error' => ['message' => 'Validation failed.']], $refusal);
+        $this->assertSame(422, \Yii::$app->response->statusCode);
+        $this->assertTrue($group->isNewRecord);
+    }
+
+    /** A save that fails after the validation passed answers the caller's message; nothing is audited. */
+    public function testSaveAndAuditNamedAnswersTheSaveFailure(): void
+    {
+        $user = $this->createUser('unsaved');
+        $group = new class () extends RunnerGroup {
+            public function beforeSave($insert): bool
+            {
+                return false;
+            }
+        };
+        $group->name = 'unsaved-' . uniqid();
+        $group->created_by = (int)$user->id;
+
+        $refusal = (new StubApiController('stub', \Yii::$app))
+            ->callSaveAndAuditNamed($group, 'Failed to save runner group.', AuditLog::ACTION_RUNNER_GROUP_CREATED, 'runner_group');
+
+        $this->assertSame(['error' => ['message' => 'Failed to save runner group.']], $refusal);
+        $this->assertSame(422, \Yii::$app->response->statusCode);
+        $this->assertTrue($group->isNewRecord);
+        $this->assertFalse(RunnerGroup::find()->where(['name' => $group->name])->exists());
+    }
+
+    /**
+     * applyNameAndDescription() sets only the fields the body has, each as
+     * text, and clears the description for null (a null name becomes '',
+     * which the required rule then refuses).
+     */
+    public function testApplyNameAndDescriptionSetsOnlyTheGivenFieldsAsText(): void
+    {
+        $ctrl = new StubApiController('stub', \Yii::$app);
+        $team = new Team();
+        $team->name = 'kept';
+        $team->description = 'kept too';
+
+        $ctrl->callApplyNameAndDescription($team, ['enabled' => true]);
+        $this->assertSame(['kept', 'kept too'], [$team->name, $team->description], 'fields the body lacks stay');
+
+        $ctrl->callApplyNameAndDescription($team, ['name' => 42, 'description' => 7]);
+        $this->assertSame(['42', '7'], [$team->name, $team->description], 'every value is taken as text');
+
+        $ctrl->callApplyNameAndDescription($team, ['name' => null, 'description' => null]);
+        $this->assertSame('', $team->name, 'a null name becomes empty text');
+        $this->assertNull($team->description, 'a null description clears it');
+    }
+
+    private function auditEntryOf(string $action, string $objectType, int $objectId): ?AuditLog
+    {
+        return AuditLog::find()
+            ->where(['action' => $action, 'object_type' => $objectType, 'object_id' => $objectId])
+            ->one();
+    }
 }
 
 /**
@@ -234,5 +346,21 @@ class StubApiController extends BaseApiController // phpcs:ignore PSR1.Classes.C
     public function callPaginated(array $items, int $total, int $page, int $perPage): array
     {
         return $this->paginated($items, $total, $page, $perPage);
+    }
+
+    /**
+     * @return array{error: array{message: string}}|null
+     */
+    public function callSaveAndAuditNamed(ActiveRecord $model, string $saveFailed, string $auditAction, string $objectType): ?array
+    {
+        return $this->saveAndAuditNamed($model, $saveFailed, $auditAction, $objectType);
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    public function callApplyNameAndDescription(ActiveRecord $model, array $body): void
+    {
+        $this->applyNameAndDescription($model, $body);
     }
 }

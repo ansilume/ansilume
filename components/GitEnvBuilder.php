@@ -11,10 +11,12 @@ namespace app\components;
  *
  * Extracted from RunnerController so the ~100-LOC credential-handling
  * logic lives in one focused unit rather than bloating the CLI command.
- * The server-side ProjectService does the equivalent work through a
- * different shape (ActiveRecord + CredentialService); this class takes
- * the runner-payload shape (already-decrypted secret arrays) so the
- * runner doesn't need DB access.
+ * This class takes the runner-payload shape (already-decrypted secret
+ * arrays) so the runner doesn't need DB access. The server-side
+ * ProjectService decrypts its project's credential (ActiveRecord +
+ * CredentialService) and hands it over in that shape to
+ * applyHttpsCredentialEnv(), so that both paths inject the same HTTPS
+ * credential helper.
  *
  * Security: private keys are written to a 0600 temp file, and the
  * tempfile path is returned via an out-parameter so the caller can
@@ -113,10 +115,17 @@ final class GitEnvBuilder
     }
 
     /**
+     * Append a credential helper to the GIT_CONFIG_* entries of $env for a
+     * token or username/password credential: git reads the username and the
+     * password from it, so neither is written to disk or into a URL. A
+     * credential of another type, or one without a username or a secret,
+     * adds nothing. Used by build() on the runner and by ProjectService on
+     * the server.
+     *
      * @param array{credential_type: string, username: string|null, env_var_name?: string|null, secrets: array<string, string>} $scmCredential
      * @param array<string, string> $env
      */
-    private function applyHttpsCredentialEnv(
+    public function applyHttpsCredentialEnv(
         #[\SensitiveParameter] array $scmCredential,
         #[\SensitiveParameter] array &$env
     ): void {

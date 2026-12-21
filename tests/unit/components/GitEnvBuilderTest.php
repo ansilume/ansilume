@@ -189,6 +189,84 @@ class GitEnvBuilderTest extends TestCase
         $this->assertFalse($builder->isHttpsUrl('git@github.com:foo/bar.git'));
     }
 
+    public function testCredentialHelperIsAppendedAfterTheExistingConfigEntries(): void
+    {
+        $env = ['GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => 'safe.directory', 'GIT_CONFIG_VALUE_0' => '*'];
+        (new GitEnvBuilder())->applyHttpsCredentialEnv($this->credential('username_password', 'myuser', ['password' => 'mypass']), $env);
+
+        $this->assertSame('2', $env['GIT_CONFIG_COUNT']);
+        $this->assertSame('safe.directory', $env['GIT_CONFIG_KEY_0']);
+        $this->assertSame('credential.helper', $env['GIT_CONFIG_KEY_1']);
+        $this->assertSame(
+            '!f() { printf "%s\n" \'username=myuser\' \'password=mypass\'; }; f',
+            $env['GIT_CONFIG_VALUE_1']
+        );
+    }
+
+    public function testTokenCredentialWithUsernameKeepsIt(): void
+    {
+        $env = ['GIT_CONFIG_COUNT' => '1'];
+        (new GitEnvBuilder())->applyHttpsCredentialEnv($this->credential('token', 'bot', ['token' => 'tok3n']), $env);
+
+        $this->assertMatchesRegularExpression('/^!f\(\) \{.*\}; f$/', $env['GIT_CONFIG_VALUE_1']);
+        $this->assertStringContainsString("'username=bot'", $env['GIT_CONFIG_VALUE_1']);
+        $this->assertStringContainsString("'password=tok3n'", $env['GIT_CONFIG_VALUE_1']);
+    }
+
+    /**
+     * Regression: shell metacharacters in credentials must be escaped.
+     * A password like $(rm -rf /) or `cmd` must not execute in the shell.
+     */
+    public function testCredentialHelperEscapesShellMetachars(): void
+    {
+        $env = ['GIT_CONFIG_COUNT' => '1'];
+        (new GitEnvBuilder())->applyHttpsCredentialEnv(
+            $this->credential('username_password', 'user', ['password' => 'p@ss$(rm -rf /)']),
+            $env
+        );
+
+        // escapeshellarg wraps values in single quotes, preventing execution.
+        $this->assertStringContainsString("'password=p@ss\$(rm -rf /)'", $env['GIT_CONFIG_VALUE_1']);
+        $this->assertStringContainsString("'username=user'", $env['GIT_CONFIG_VALUE_1']);
+        // Must NOT use unquoted double-quote echo (the old vulnerable pattern)
+        $this->assertStringNotContainsString('echo "password=', $env['GIT_CONFIG_VALUE_1']);
+    }
+
+    /**
+     * Regression: double-quote and single-quote injection in credentials must be escaped.
+     */
+    public function testCredentialHelperEscapesQuotes(): void
+    {
+        $env = ['GIT_CONFIG_COUNT' => '1'];
+        (new GitEnvBuilder())->applyHttpsCredentialEnv(
+            $this->credential('username_password', 'user"name', ['password' => "pass'word"]),
+            $env
+        );
+
+        $this->assertStringContainsString("'username=user\"name'", $env['GIT_CONFIG_VALUE_1']);
+        $this->assertStringContainsString("'password=pass'\\''word'", $env['GIT_CONFIG_VALUE_1']);
+    }
+
+    public function testSshKeyCredentialAddsNoCredentialHelper(): void
+    {
+        $env = ['GIT_CONFIG_COUNT' => '1'];
+        (new GitEnvBuilder())->applyHttpsCredentialEnv(
+            $this->credential('ssh_key', 'git', ['private_key' => 'KEY', 'password' => 'x']),
+            $env
+        );
+
+        $this->assertSame(['GIT_CONFIG_COUNT' => '1'], $env);
+    }
+
+    /**
+     * @param array<string, string> $secrets
+     * @return array{credential_type: string, username: string|null, secrets: array<string, string>}
+     */
+    private function credential(string $type, ?string $username, array $secrets): array
+    {
+        return ['credential_type' => $type, 'username' => $username, 'secrets' => $secrets];
+    }
+
     /**
      * @param array<string, string> $env
      */

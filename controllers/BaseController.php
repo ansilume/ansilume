@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace app\controllers;
 
 use app\components\SuperadminAccessRule;
+use yii\data\ActiveDataProvider;
+use yii\db\ActiveQuery;
 use yii\filters\AccessControl;
 use yii\filters\VerbFilter;
 use yii\web\Controller;
@@ -76,6 +78,27 @@ abstract class BaseController extends Controller
         }
 
         return $behaviors;
+    }
+
+    /**
+     * Renders the view "index" with a data provider of the query, 20 rows a
+     * page, narrowed to the rows the user may see where the filter names
+     * them (null: every row, as ProjectAccessChecker answers for those who
+     * see all).
+     *
+     * @param array<int|string, mixed>|null $filter
+     */
+    protected function renderScopedIndex(ActiveQuery $query, ?array $filter): string
+    {
+        if ($filter !== null) {
+            $query->andWhere($filter);
+        }
+
+        $dataProvider = new ActiveDataProvider([
+            'query' => $query,
+            'pagination' => ['pageSize' => 20],
+        ]);
+        return $this->render('index', ['dataProvider' => $dataProvider]);
     }
 
     /**

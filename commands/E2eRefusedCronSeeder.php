@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace app\commands;
 
-use app\models\Schedule;
-
 /**
  * The fixtures of the E2E spec for schedules whose stored cron expression a
  * save refuses (tests/e2e/tests/schedules/refused-cron.spec.ts): versions up
@@ -49,7 +47,8 @@ final class E2eRefusedCronSeeder
     public function seed(int $userId, int $templateId): void
     {
         foreach ([self::SCHEDULE, self::FIX_SCHEDULE] as $name) {
-            $schedule = $this->restore($name, $userId, $templateId);
+            // Without the cron rules, as versions up to 2.12.2 saved it.
+            $schedule = E2eDisabledSchedule::restore($name, $templateId, self::CRON, $userId);
             ($this->logger)(sprintf(
                 "  Restored %s (ID %d): disabled, with the cron expression %s, which a save refuses.\n",
                 $name,
@@ -57,24 +56,5 @@ final class E2eRefusedCronSeeder
                 self::CRON
             ));
         }
-    }
-
-    private function restore(string $name, int $userId, int $templateId): Schedule
-    {
-        $schedule = Schedule::findOne(['name' => $name]) ?? new Schedule();
-        $schedule->name = $name;
-        $schedule->job_template_id = $templateId;
-        $schedule->cron_expression = self::CRON;
-        $schedule->timezone = 'UTC';
-        $schedule->extra_vars = null;
-        $schedule->setSealedSecretExtraVars(null);
-        $schedule->enabled = false;
-        $schedule->last_run_at = null;
-        $schedule->next_run_at = null;
-        $schedule->created_by = $userId;
-        // Without the cron rules, as versions up to 2.12.2 saved it.
-        $schedule->save(false);
-
-        return $schedule;
     }
 }

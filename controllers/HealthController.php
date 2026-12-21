@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace app\controllers;
 
 use app\components\PendingMigrations;
+use app\components\RunnerCounts;
 use app\models\Job;
-use app\models\Runner;
-use app\models\RunnerGroup;
 use app\models\Schedule;
 use app\models\User;
 use yii\filters\ContentNegotiator;
@@ -283,19 +282,7 @@ class HealthController extends Controller
      */
     protected function getRunnerCounts(): array
     {
-        try {
-            $cutoff = time() - RunnerGroup::STALE_AFTER;
-            $total = (int)Runner::find()->count();
-            $online = (int)Runner::find()->where(['>=', 'last_seen_at', $cutoff])->count();
-
-            return [
-                'total' => $total,
-                'online' => $online,
-                'offline' => $total - $online,
-            ];
-        } catch (\Throwable) {
-            return ['total' => 0, 'online' => 0, 'offline' => 0];
-        }
+        return (new RunnerCounts())->count();
     }
 
     /**

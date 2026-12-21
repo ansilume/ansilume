@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\models;
 
+use app\models\traits\TotpCodeFormTrait;
 use app\services\TotpService;
 use yii\base\Model;
 
@@ -17,14 +18,14 @@ use yii\base\Model;
  */
 class TotpVerifyForm extends Model
 {
+    use TotpCodeFormTrait;
+
     /** A wrong, used or outdated code (sprintf: the attempts left). */
     public const INVALID_CODE = 'Invalid code. %d attempts remaining.';
 
     public const TOO_MANY_ATTEMPTS = 'Too many failed attempts. Please wait a few minutes before trying again.';
 
     public const NOT_CONFIGURED = 'Two-factor authentication is not configured for this account.';
-
-    public string $code = '';
 
     private ?User $_user;
     private bool $_usedRecoveryCode = false;
@@ -33,15 +34,6 @@ class TotpVerifyForm extends Model
     {
         $this->_user = $user;
         parent::__construct($config);
-    }
-
-    public function rules(): array
-    {
-        return [
-            [['code'], 'required'],
-            [['code'], 'string', 'max' => 12],
-            [['code'], 'validateCode'],
-        ];
     }
 
     public function attributeLabels(): array

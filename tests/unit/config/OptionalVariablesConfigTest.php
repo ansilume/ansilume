@@ -30,6 +30,8 @@ use PHPUnit\Framework\TestCase;
  * logged the error, an email notification failed). The deploy role writes
  * `SMTP_HOST=` when no SMTP host is set.
  *
+ * Both configs take their mailer from config/mailer.php.
+ *
  * A fresh PHP process (PROBE) loads each config as the entry scripts do, but
  * without .env: its environment and $_ENV hold the variables of the case and
  * nothing else. Its error handler records every error, deprecations

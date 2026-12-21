@@ -7,6 +7,7 @@ namespace app\controllers\api\v1;
 use app\models\ApiToken;
 use app\models\User;
 use yii\data\DataProviderInterface;
+use yii\db\ActiveRecord;
 use yii\filters\ContentNegotiator;
 use yii\web\Controller;
 use yii\web\Response;
@@ -227,5 +228,68 @@ abstract class BaseApiController extends Controller
                 'pages' => (int)ceil(max(0, $total) / $perPage),
             ],
         ];
+    }
+
+    /**
+     * Validates and saves a named record that a create or an update of the
+     * API wrote, then audits $auditAction on it with its name and the source
+     * api. Null once it is saved and audited, else the 422 to answer: the
+     * record's first validation error, or $saveFailed when the save fails
+     * after the validation passed (nothing is audited then).
+     *
+     * @return array{error: array{message: string}}|null
+     */
+    protected function saveAndAuditNamed(
+        ActiveRecord $model,
+        string $saveFailed,
+        string $auditAction,
+        string $objectType
+    ): ?array {
+        if (!$model->validate()) {
+            return $this->error($this->firstValidationError($model), 422);
+        }
+        if (!$model->save(false)) {
+            return $this->error($saveFailed, 422);
+        }
+
+        \Yii::$app->get('auditService')->log(
+            $auditAction,
+            $objectType,
+            (int)$model->getAttribute('id'),
+            null,
+            ['name' => $model->getAttribute('name'), 'source' => 'api']
+        );
+
+        return null;
+    }
+
+    /**
+     * Sets the name and the description of a record from a request body,
+     * each only when the body has it: a null description clears it, every
+     * other value is taken as text.
+     *
+     * @param array<string, mixed> $body
+     */
+    protected function applyNameAndDescription(ActiveRecord $model, array $body): void
+    {
+        foreach (['name', 'description'] as $field) {
+            if (!array_key_exists($field, $body)) {
+                continue;
+            }
+            $value = $body[$field];
+            $model->setAttribute($field, $value === null && $field === 'description' ? null : (string)$value);
+        }
+    }
+
+    /**
+     * The first validation error of a record, 'Validation failed.' when it
+     * has none.
+     */
+    private function firstValidationError(ActiveRecord $model): string
+    {
+        foreach ($model->errors as $errors) {
+            return $errors[0] ?? 'Validation failed.';
+        }
+        return 'Validation failed.';
     }
 }

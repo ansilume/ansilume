@@ -14,7 +14,6 @@ use app\services\InventoryRuleAssignment;
 use app\services\InventoryUsageService;
 use app\services\InventoryWriteRefusedException;
 use app\services\InventoryWriteService;
-use yii\data\ActiveDataProvider;
 use yii\web\ForbiddenHttpException;
 use yii\web\HttpException;
 use yii\web\NotFoundHttpException;
@@ -84,15 +83,7 @@ class InventoryController extends BaseController
         $query = Inventory::find()->with(['creator', 'project', 'approvalRule'])->orderBy(['id' => SORT_DESC]);
 
         $filter = $this->checker()->buildChildResourceFilter($this->currentUserId(), 'inventory.project_id');
-        if ($filter !== null) {
-            $query->andWhere($filter);
-        }
-
-        $dataProvider = new ActiveDataProvider([
-            'query' => $query,
-            'pagination' => ['pageSize' => 20],
-        ]);
-        return $this->render('index', ['dataProvider' => $dataProvider]);
+        return $this->renderScopedIndex($query, $filter);
     }
 
     public function actionView(int $id): string

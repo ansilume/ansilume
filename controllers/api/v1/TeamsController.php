@@ -12,7 +12,6 @@ use app\models\TeamProject;
 use app\models\User;
 use app\models\Project;
 use yii\data\ActiveDataProvider;
-use yii\db\ActiveRecord;
 use yii\web\NotFoundHttpException;
 
 /**
@@ -104,23 +103,13 @@ class TeamsController extends BaseApiController
         $model = new Team();
         /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
-        $this->applyBody($model, $body);
+        $this->applyNameAndDescription($model, $body);
         $model->created_by = (int)\Yii::$app->user->id;
 
-        if (!$model->validate()) {
-            return $this->error($this->firstError($model), 422);
+        $refusal = $this->saveAndAuditNamed($model, 'Failed to save team.', AuditLog::ACTION_TEAM_CREATED, 'team');
+        if ($refusal !== null) {
+            return $refusal;
         }
-        if (!$model->save(false)) {
-            return $this->error('Failed to save team.', 422);
-        }
-
-        \Yii::$app->get('auditService')->log(
-            AuditLog::ACTION_TEAM_CREATED,
-            'team',
-            $model->id,
-            null,
-            ['name' => $model->name, 'source' => 'api']
-        );
 
         return $this->success($this->serializeDetail($model), 201);
     }
@@ -137,22 +126,12 @@ class TeamsController extends BaseApiController
         $model = $this->findModel($id);
         /** @var array<string, mixed> $body */
         $body = (array)\Yii::$app->request->bodyParams;
-        $this->applyBody($model, $body);
+        $this->applyNameAndDescription($model, $body);
 
-        if (!$model->validate()) {
-            return $this->error($this->firstError($model), 422);
+        $refusal = $this->saveAndAuditNamed($model, 'Failed to save team.', AuditLog::ACTION_TEAM_UPDATED, 'team');
+        if ($refusal !== null) {
+            return $refusal;
         }
-        if (!$model->save(false)) {
-            return $this->error('Failed to save team.', 422);
-        }
-
-        \Yii::$app->get('auditService')->log(
-            AuditLog::ACTION_TEAM_UPDATED,
-            'team',
-            $model->id,
-            null,
-            ['name' => $model->name, 'source' => 'api']
-        );
 
         return $this->success($this->serializeDetail($model));
     }
@@ -314,24 +293,6 @@ class TeamsController extends BaseApiController
     }
 
     /**
-     * @param array<string, mixed> $body
-     */
-    private function applyBody(Team $model, array $body): void
-    {
-        foreach (['name', 'description'] as $field) {
-            if (!array_key_exists($field, $body)) {
-                continue;
-            }
-            $value = $body[$field];
-            if ($value === null && $field === 'description') {
-                $model->$field = null;
-            } else {
-                $model->$field = (string)$value;
-            }
-        }
-    }
-
-    /**
      * @return array{id: int, name: string, description: string|null, member_count: int, project_count: int, created_at: int}
      */
     private function serialize(Team $t): array
@@ -384,16 +345,5 @@ class TeamsController extends BaseApiController
             throw new NotFoundHttpException("Team #{$id} not found.");
         }
         return $t;
-    }
-
-    /**
-     * @param ActiveRecord $model
-     */
-    private function firstError($model): string
-    {
-        foreach ($model->errors as $errors) {
-            return $errors[0] ?? 'Validation failed.';
-        }
-        return 'Validation failed.';
     }
 }

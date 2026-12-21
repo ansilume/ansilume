@@ -396,7 +396,6 @@ class SensitiveParametersTest extends TestCase
         'app\services\LaunchContext::keysOf($secrets)',
         'app\services\LintService::runProcess($env)',
         'app\services\ProjectService::applyHttpsCredentialEnv($env)',
-        'app\services\ProjectService::buildCredentialHelperScript($secret)',
         'app\services\ProjectService::cloneOrPull($env)',
         'app\services\ProjectService::gitClone($env)',
         'app\services\ProjectService::gitClone($url)',

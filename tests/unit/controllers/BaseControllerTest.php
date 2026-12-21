@@ -6,7 +6,11 @@ namespace app\tests\unit\controllers;
 
 use app\components\SuperadminAccessRule;
 use app\controllers\BaseController;
+use app\models\Inventory;
+use app\models\Project;
 use PHPUnit\Framework\TestCase;
+use yii\data\ActiveDataProvider;
+use yii\db\ActiveQuery;
 use yii\filters\AccessControl;
 use yii\filters\VerbFilter;
 
@@ -109,6 +113,71 @@ class BaseControllerTest extends TestCase
         $this->assertInstanceOf(\yii\web\Session::class, $ctrl->exposeSession());
 
         \Yii::$app->clear('session');
+    }
+
+    public function testScopedIndexNarrowsTheQueryToTheFilter(): void
+    {
+        $ctrl = $this->makeIndexController();
+        $query = Inventory::find()->orderBy(['id' => SORT_DESC]);
+
+        $this->assertSame('rendered:index', $ctrl->exposeScopedIndex($query, ['inventory.project_id' => [3, 7]]));
+
+        $this->assertSame('index', $ctrl->renderedView);
+        $provider = $ctrl->renderedParams['dataProvider'];
+        $this->assertInstanceOf(ActiveDataProvider::class, $provider);
+        $this->assertSame($query, $provider->query);
+        $this->assertSame(['inventory.project_id' => [3, 7]], $query->where);
+        $this->assertSame(['id' => SORT_DESC], $query->orderBy);
+        $pagination = $provider->getPagination();
+        $this->assertNotFalse($pagination);
+        $this->assertSame(20, $pagination->pageSize);
+    }
+
+    public function testScopedIndexWithoutFilterKeepsEveryRow(): void
+    {
+        $ctrl = $this->makeIndexController();
+        $query = Project::find()->where(['deleted_at' => null]);
+
+        $this->assertSame('rendered:index', $ctrl->exposeScopedIndex($query, null));
+
+        $provider = $ctrl->renderedParams['dataProvider'];
+        $this->assertInstanceOf(ActiveDataProvider::class, $provider);
+        $this->assertSame($query, $provider->query);
+        // No filter: the query keeps the condition it had, and nothing is added.
+        $this->assertSame(['deleted_at' => null], $query->where);
+        $pagination = $provider->getPagination();
+        $this->assertNotFalse($pagination);
+        $this->assertSame(20, $pagination->pageSize);
+    }
+
+    /**
+     * A BaseController whose render() records the view and its parameters.
+     */
+    private function makeIndexController(): object
+    {
+        return new class ('test', \Yii::$app) extends BaseController {
+            public string $renderedView = '';
+            /** @var array<string, mixed> */
+            public array $renderedParams = [];
+
+            /**
+             * @param array<int|string, mixed>|null $filter
+             */
+            public function exposeScopedIndex(ActiveQuery $query, ?array $filter): string
+            {
+                return $this->renderScopedIndex($query, $filter);
+            }
+
+            /**
+             * @param array<string, mixed> $params
+             */
+            public function render($view, $params = []): string
+            {
+                $this->renderedView = $view;
+                $this->renderedParams = $params;
+                return 'rendered:' . $view;
+            }
+        };
     }
 
     /**

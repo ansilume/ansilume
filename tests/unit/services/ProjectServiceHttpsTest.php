@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace app\tests\unit\services;
 
+use app\components\GitEnvBuilder;
 use app\models\Credential;
 use app\models\Project;
 use app\services\CredentialService;
 use app\services\ProjectService;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use yii\db\BaseActiveRecord;
 
@@ -207,5 +209,45 @@ class ProjectServiceHttpsTest extends TestCase
         $this->applyHttpsEnv($project, $env, $cred, ['password' => 'secret']);
 
         $this->assertSame('1', $env['GIT_CONFIG_COUNT']);
+    }
+
+    // ── Same helper as the runner ────────────────────────────────────────────
+
+    /**
+     * The server (ProjectService) and the runner (GitEnvBuilder) must inject
+     * the same GIT_CONFIG_* credential helper for the same credential.
+     *
+     * @return array<string, array{0: string, 1: string|null, 2: array<string, string>}>
+     */
+    public static function credentialCases(): array
+    {
+        return [
+            'token with username' => [Credential::TYPE_TOKEN, 'bot', ['token' => 'ghp_abc123']],
+            'token without username' => [Credential::TYPE_TOKEN, null, ['token' => 'ghp_abc123']],
+            'username and password' => [Credential::TYPE_USERNAME_PASSWORD, 'deploy', ['password' => "s3'cr\"et"]],
+            'empty password' => [Credential::TYPE_USERNAME_PASSWORD, 'deploy', ['password' => '']],
+            'ssh key' => [Credential::TYPE_SSH_KEY, 'git', ['private_key' => 'KEY']],
+        ];
+    }
+
+    /**
+     * @param array<string, string> $secrets
+     */
+    #[DataProvider('credentialCases')]
+    public function testServerAndRunnerInjectTheSameCredentialHelper(string $type, ?string $username, array $secrets): void
+    {
+        $serverEnv = ['GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => 'safe.directory', 'GIT_CONFIG_VALUE_0' => '*'];
+        $this->applyHttpsEnv($this->makeProject(1), $serverEnv, $this->makeCredential($type, $username), $secrets);
+
+        $sshKeyFile = null;
+        $runnerEnv = (new GitEnvBuilder())->build(
+            'https://github.com/org/repo.git',
+            ['credential_type' => $type, 'username' => $username, 'env_var_name' => null, 'secrets' => $secrets],
+            $sshKeyFile
+        );
+        unset($runnerEnv['HOME'], $runnerEnv['PATH'], $runnerEnv['GIT_TERMINAL_PROMPT']);
+
+        $this->assertSame($runnerEnv, $serverEnv);
+        $this->assertNull($sshKeyFile);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\models;
 
+use app\models\traits\TotpCodeFormTrait;
 use app\services\TotpService;
 use yii\base\Model;
 
@@ -15,11 +16,11 @@ use yii\base\Model;
  */
 class TotpDisableForm extends Model
 {
+    use TotpCodeFormTrait;
+
     public const INVALID_CODE = 'Invalid code. Enter a current authenticator code or a valid recovery code.';
 
     public const NOT_CONFIGURED = 'Two-factor authentication is not configured.';
-
-    public string $code = '';
 
     private User $_user;
 
@@ -27,15 +28,6 @@ class TotpDisableForm extends Model
     {
         $this->_user = $user;
         parent::__construct($config);
-    }
-
-    public function rules(): array
-    {
-        return [
-            [['code'], 'required'],
-            [['code'], 'string', 'max' => 12],
-            [['code'], 'validateCode'],
-        ];
     }
 
     public function attributeLabels(): array

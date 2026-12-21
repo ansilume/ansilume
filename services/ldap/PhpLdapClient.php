@@ -18,6 +18,8 @@ namespace app\services\ldap;
  */
 class PhpLdapClient implements LdapClientInterface
 {
+    use LdapGroupSearchTrait;
+
     /** Why the client cannot be built: the PHP process has no ldap extension. */
     public const EXTENSION_NOT_LOADED = 'PHP ldap extension is not loaded.';
 
@@ -88,8 +90,6 @@ class PhpLdapClient implements LdapClientInterface
     /** @var \LDAP\Connection|null Lazily opened connection handle. */
     private $connection = null;
 
-    private bool $serviceBound = false;
-
     /**
      * Whether the directory answered on the open connection: a bind or a
      * search succeeded on it. Only such a connection can have been lost, so
@@ -103,8 +103,6 @@ class PhpLdapClient implements LdapClientInterface
      * after LDAP_TIMEOUT failed for want of an answer ({@see LdapErrorText}).
      */
     private float $lastWait = 0.0;
-
-    private ?string $lastError = null;
 
     public function __construct(LdapConfig $config)
     {
@@ -366,17 +364,6 @@ class PhpLdapClient implements LdapClientInterface
         return true;
     }
 
-    public function findUserGroups(string $userDn): array
-    {
-        $names = [];
-        foreach ($this->findUserGroupEntries($userDn) as $group) {
-            if ($group->name !== '') {
-                $names[] = $group->name;
-            }
-        }
-        return $names;
-    }
-
     /**
      * The groups of the user, read page by page with the paged results
      * control (RFC 2696, {@see GROUP_PAGE_SIZE} a page): Active Directory
@@ -387,8 +374,7 @@ class PhpLdapClient implements LdapClientInterface
      */
     public function findUserGroupEntries(string $userDn): array
     {
-        $this->lastError = null;
-        if (!$this->serviceBound && !$this->bindServiceAccount()) {
+        if (!$this->startGroupSearch()) {
             return [];
         }
         $filter = $this->fillFilter(LdapConfig::GROUP_FILTER_SETTING, $this->config->groupFilter, $userDn);

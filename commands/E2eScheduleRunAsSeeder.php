@@ -6,7 +6,6 @@ namespace app\commands;
 
 use app\models\Job;
 use app\models\JobTemplate;
-use app\models\Schedule;
 use yii\db\Query;
 
 /**
@@ -53,7 +52,7 @@ final class E2eScheduleRunAsSeeder
     {
         $template = $this->template($userId, $jobTemplateId, $ruleId);
         $this->deleteJobs((int)$template->id);
-        $schedule = $this->schedule($userId, (int)$template->id);
+        $schedule = E2eDisabledSchedule::restore(self::SCHEDULE, (int)$template->id, self::CRON, $userId);
 
         ($this->logger)(sprintf(
             "  Restored %s (ID %d) of %s (ID %d), gated by approval rule #%d: disabled, runs as user #%d.\n",
@@ -109,27 +108,5 @@ final class E2eScheduleRunAsSeeder
             $db->createCommand()->delete('{{%job_task}}', ['job_id' => $jobIds])->execute();
             Job::deleteAll(['id' => $jobIds]);
         }
-    }
-
-    /**
-     * The schedule, restored by name: disabled, owned by $userId, without
-     * extra vars, password answers or runs.
-     */
-    private function schedule(int $userId, int $templateId): Schedule
-    {
-        $schedule = Schedule::findOne(['name' => self::SCHEDULE]) ?? new Schedule();
-        $schedule->name = self::SCHEDULE;
-        $schedule->job_template_id = $templateId;
-        $schedule->cron_expression = self::CRON;
-        $schedule->timezone = 'UTC';
-        $schedule->extra_vars = null;
-        $schedule->setSealedSecretExtraVars(null);
-        $schedule->enabled = false;
-        $schedule->last_run_at = null;
-        $schedule->next_run_at = null;
-        $schedule->created_by = $userId;
-        $schedule->save(false);
-
-        return $schedule;
     }
 }
