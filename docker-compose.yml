@@ -130,7 +130,7 @@ services:
     # auto-login that handed the database to whoever reached the port, and
     # that Adminer 5 and later cannot run. The container holds no credential.
     profiles: ["internal-db"]
-    image: adminer:6.3.2-standalone@sha256:c03e38bb39280e0dd0fac4d7ecc444ab7a7640e6137cc923ec16dd85937ac766
+    image: adminer:6.3.2-standalone@sha256:9e38317aec122ba839744361d2d05d0ada789a2374973c78692473cb7b3785ae
     container_name: ansilume_adminer
     restart: unless-stopped
     ports:
